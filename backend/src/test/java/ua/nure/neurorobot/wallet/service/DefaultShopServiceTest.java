@@ -59,6 +59,7 @@ import ua.nure.neurorobot.wallet.model.Purchase;
 import ua.nure.neurorobot.wallet.repository.PurchaseRepository;
 import ua.nure.neurorobot.worlds.sdk.UpgradeDefinition;
 import ua.nure.neurorobot.worlds.sdk.UpgradeKind;
+import ua.nure.neurorobot.worlds.sdk.WorldAdapter;
 import ua.nure.neurorobot.worlds.service.WorldConfigService;
 import ua.nure.neurorobot.worlds.service.WorldRegistry;
 
@@ -93,7 +94,10 @@ class DefaultShopServiceTest {
         events = mock(ApplicationEventPublisher.class);
         worldConfig = mock(WorldConfigService.class);
         PurchaseBook book = new PurchaseBook(purchases, events, Clock.fixed(NOW, ZoneOffset.UTC), JsonMapper.builder().build());
-        WalletCatalogue catalogue = new WalletCatalogue(mock(WorldRegistry.class), worldConfig, mock(SessionQuery.class));
+        WorldRegistry registry = mock(WorldRegistry.class);
+        WorldAdapter adapter = RoboticsShop.adapter(RoboticsShop.ECONOMY);
+        when(registry.get(anyString(), anyString())).thenReturn(adapter);
+        WalletCatalogue catalogue = new WalletCatalogue(registry, worldConfig, mock(SessionQuery.class));
         shop = new DefaultShopService(executor, directory, stateMachine, catalogue, book, ledger, modelCommands);
         when(worldConfig.getAllowedUpgrades(anyString(), anyString(), anyInt())).thenAnswer(invocation -> {
             Integer stage = invocation.getArgument(2);
