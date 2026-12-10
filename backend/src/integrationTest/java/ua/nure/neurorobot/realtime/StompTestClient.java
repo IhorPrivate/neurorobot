@@ -89,7 +89,7 @@ public final class StompTestClient implements AutoCloseable {
 
     /** Sends a SEND frame (which the server must refuse). */
     public void send(String destination, String body) {
-        session.send(destination, body);
+        session.send(destination, body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     /** @return the headers of the next ERROR frame, or null when none came in time */
@@ -141,7 +141,7 @@ public final class StompTestClient implements AutoCloseable {
 
         @Override
         public java.lang.reflect.Type getPayloadType(StompHeaders headers) {
-            return String.class;
+            return byte[].class;
         }
 
         @Override
@@ -172,12 +172,12 @@ public final class StompTestClient implements AutoCloseable {
 
         @Override
         public java.lang.reflect.Type getPayloadType(StompHeaders headers) {
-            return String.class;
+            return byte[].class;
         }
 
         @Override
         public void handleFrame(StompHeaders headers, Object payload) {
-            frames.add(new Frame(headers, payload == null ? "" : payload.toString()));
+            frames.add(new Frame(headers, payload == null ? "" : new String((byte[]) payload, java.nio.charset.StandardCharsets.UTF_8)));
         }
     }
 }
