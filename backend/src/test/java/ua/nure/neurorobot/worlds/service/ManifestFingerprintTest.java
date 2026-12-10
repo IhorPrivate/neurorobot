@@ -13,10 +13,10 @@ import ua.nure.neurorobot.worlds.sdk.WorldManifest;
 class ManifestFingerprintTest {
 
     /**
-     * The stored {@code content_sha256} of robotics 1.0.0. Computed with the same canonical settings (sorted properties
-     * and map keys) and confirmed by the line {@code ROBOTICS_1_0_0_FINGERPRINT=} of the CI log of this test.
+     * The stored {@code content_sha256} of robotics 1.0.0, taken from the line {@code ROBOTICS_1_0_0_FINGERPRINT=} that
+     * this test printed in the CI log (commit 59ed21a; the canonical JSON of Jackson 3 differs from Jackson 2's).
      */
-    private static final String ROBOTICS_1_0_0_FINGERPRINT = "168763c788dd10c3e4d7d029e4b0da83b73fae5b2010e6bff1a9ba121a89652d";
+    private static final String ROBOTICS_1_0_0_FINGERPRINT = "fda0da055fbe7f198404d7a5459129a407bc9575f1e75141d274df877151f637";
 
     @Test
     @DisplayName("T47 sha256 is equal for equal content, differs for a changed title or a changed environment digest, 64 lower-case hex")
