@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.security.Principal;
 import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.HandlerMapping;
 import ua.nure.neurorobot.infra.config.NeurorobotProperties;
 import ua.nure.neurorobot.infra.error.RateLimitedException;
 import ua.nure.neurorobot.infra.web.ApiPaths;
@@ -11,7 +12,9 @@ import ua.nure.neurorobot.infra.web.ApiPaths;
 /**
  * Applies the rate limits of architecture section b.6 to REST requests: the public entry routes per client
  * address, every authenticated principal, and player commands per participant. A refused request ends as
- * 429 {@code RATE_LIMITED} with {@code Retry-After}.
+ * 429 {@code RATE_LIMITED} with {@code Retry-After}. Routes are recognised by the pattern of the matched handler
+ * mapping, the form Spring MVC and the security rules decide on, so an encoded spelling of a path
+ * ({@code /api/v1/admin/logi%6E}) falls into the same bucket as the plain one.
  */
 public class RateLimitInterceptor implements HandlerInterceptor {
 
@@ -36,7 +39,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        String path = request.getRequestURI().substring(request.getContextPath().length());
+        String path = routeOf(request);
         String method = request.getMethod();
         String address = request.getRemoteAddr();
         if ("POST".equals(method) && LOGIN.equals(path)) {
@@ -56,6 +59,17 @@ public class RateLimitInterceptor implements HandlerInterceptor {
             }
         }
         return true;
+    }
+
+    /**
+     * The matched mapping pattern, for example {@code /api/v1/sessions/by-code/{code}}; the raw path when no
+     * mapping exposed one.
+     */
+    private static String routeOf(HttpServletRequest request) {
+        if (request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE) instanceof String pattern) {
+            return pattern;
+        }
+        return request.getRequestURI().substring(request.getContextPath().length());
     }
 
     private static boolean isPlayerCommand(String method, String path) {

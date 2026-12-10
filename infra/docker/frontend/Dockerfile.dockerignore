@@ -1,0 +1,17 @@
+# Allow-list of the frontend image (BuildKit prefers this file to the root .dockerignore).
+*
+!frontend/package.json
+!frontend/yarn.lock
+!frontend/.yarnrc.yml
+!frontend/index.html
+!frontend/tsconfig.json
+!frontend/tsconfig.app.json
+!frontend/tsconfig.node.json
+!frontend/vite.config.ts
+!frontend/public
+!frontend/src
+!infra/docker/frontend/nginx
+# tests are not part of the bundle: leaving them out keeps the build layer cached when only a test changes
+frontend/src/test
+frontend/src/**/*.test.ts
+frontend/src/**/*.test.tsx

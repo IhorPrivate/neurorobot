@@ -2,6 +2,7 @@ name: ci
 
 # Verifies every pull request and every push to develop and main.
 # A job runs only when its part of the tree changed, to keep Actions minutes low.
+# Actions: GitHub's own by major tag; third-party ones by commit SHA with the tag in a comment.
 
 on:
   push:
@@ -19,7 +20,7 @@ permissions:
 
 jobs:
   changes:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
       contents: read
@@ -27,9 +28,10 @@ jobs:
     outputs:
       backend: ${{ steps.filter.outputs.backend == 'true' && steps.exists.outputs.backend == 'true' }}
       frontend: ${{ steps.filter.outputs.frontend == 'true' && steps.exists.outputs.frontend == 'true' }}
+      stack: ${{ steps.filter.outputs.stack == 'true' && steps.exists.outputs.stack == 'true' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
           filters: |
@@ -42,32 +44,56 @@ jobs:
               - 'docs/contracts/openapi.yaml'
               - 'tools/**'
               - '.github/workflows/ci.yml'
+            # infra/docker and infra/compose, not infra/**: Terraform has a workflow of its own
+            stack:
+              - 'backend/**'
+              - 'frontend/**'
+              - 'infra/docker/**'
+              - 'infra/compose/**'
+              - 'e2e/**'
+              - '.dockerignore'
+              - '.github/workflows/ci.yml'
       - id: exists
         run: |
           echo "backend=$([ -f backend/pom.xml ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "frontend=$([ -f frontend/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "stack=$([ -f infra/compose/docker-compose.yml ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
   backend:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
           cache: maven
       # verify = unit tests (surefire) + integration tests (failsafe, Testcontainers) + JaCoCo gate
-      - run: mvn -B -ntp verify
+      - if: ${{ !startsWith(github.ref, 'refs/heads/sabotage/') }}
+        run: mvn -B -ntp verify
+      # On a sabotage/** branch a failed test does not stop Maven, so one run shows both the unit and
+      # the integration tests the sabotage turns red; the last step of the job then fails it.
+      - if: ${{ startsWith(github.ref, 'refs/heads/sabotage/') }}
+        run: mvn -B -ntp verify -Dmaven.test.failure.ignore=true
       # every class a feature lists in backend/coverage-gates/*.gate must reach 90 % lines and branches
       - run: python3 ../tools/coverage_gate.py jacoco target/site/jacoco/jacoco.csv coverage-gates
+      - name: Fail the sabotage run when a test failed
+        if: ${{ !cancelled() && startsWith(github.ref, 'refs/heads/sabotage/') }}
+        run: |
+          failed=$(grep -lE '<(failure|error)[ >]' target/surefire-reports/TEST-*.xml target/failsafe-reports/TEST-*.xml 2>/dev/null || true)
+          if [ -n "$failed" ]; then
+            echo "Test classes with failures or errors:"
+            echo "$failed"
+            exit 1
+          fi
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: backend-reports
           path: |
@@ -80,14 +106,14 @@ jobs:
   frontend:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
       - run: corepack enable
@@ -99,9 +125,80 @@ jobs:
       - run: python3 ../tools/coverage_gate.py vitest coverage/coverage-summary.json coverage-gates
       - run: yarn build
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: frontend-coverage
           path: frontend/coverage
           if-no-files-found: ignore
           retention-days: 7
+
+  # The three images, the compose stack and the Playwright project against it. The expensive job:
+  # it starts only after `backend` and `frontend` succeeded or were skipped, never on a sabotage/**
+  # branch, and it is one job so that the images are not moved between runners.
+  stack:
+    needs: [changes, backend, frontend]
+    if: >-
+      ${{ !cancelled()
+          && needs.changes.outputs.stack == 'true'
+          && !startsWith(github.ref, 'refs/heads/sabotage/')
+          && (needs.backend.result == 'success' || needs.backend.result == 'skipped')
+          && (needs.frontend.result == 'success' || needs.frontend.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      COMPOSE_FILE: infra/compose/docker-compose.yml
+      IMAGE_TAG: ci
+      E2E_BASE_URL: http://localhost:8088
+    steps:
+      - uses: actions/checkout@v7
+      # CI runs on the committed examples; real env files never enter the repository
+      - name: Env files from the examples
+        run: |
+          for example in infra/compose/env/*.env.example; do
+            cp "$example" "${example%.example}"
+          done
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # The compose file is the Bake definition, so CI builds exactly what `docker compose build` builds.
+      # Layers come from the GitHub Actions cache; only develop and main write it, pull requests read it.
+      - name: Build the images
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: ./infra/compose
+          files: docker-compose.yml
+          load: true
+          provenance: false
+          set: |
+            backend.cache-from=type=gha,scope=backend
+            frontend.cache-from=type=gha,scope=frontend
+            ${{ (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main') && 'backend.cache-to=type=gha,scope=backend,mode=max,ignore-error=true' || '' }}
+            ${{ (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main') && 'frontend.cache-to=type=gha,scope=frontend,mode=max,ignore-error=true' || '' }}
+      - name: Start the stack and wait for the health checks
+        run: docker compose up -d --no-build --wait --wait-timeout 240
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: corepack enable
+      - name: Install the end-to-end project and Chromium
+        working-directory: e2e
+        run: |
+          yarn install --immutable
+          yarn typecheck
+          yarn install:browsers
+      - name: Playwright against the stack
+        working-directory: e2e
+        run: yarn test
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Container state and logs
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --timestamps
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
