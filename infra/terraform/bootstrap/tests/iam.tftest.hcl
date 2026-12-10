@@ -1,4 +1,4 @@
-# Rows B04-B16: deploy role trust and limits, boundaries, manager and db-engineer policies, group to role mapping.
+# Rows B04-B18: deploy role trust and limits, boundaries, manager and db-engineer policies, group to role mapping.
 
 mock_provider "aws" {
   override_during = plan
@@ -220,7 +220,30 @@ run "b16_group_role_mapping" {
   }
 
   assert {
-    condition     = aws_iam_group_policy_attachment.viewers_readonly.policy_arn == "arn:aws:iam::aws:policy/ReadOnlyAccess"
-    error_message = "B16: viewers must carry ReadOnlyAccess"
+    condition     = aws_iam_group_policy.viewers_read.group == "neurorobot-viewers" && toset(flatten([one([for s in jsondecode(aws_iam_group_policy.viewers_read.policy).Statement : s if s.Sid == "ReadOnly"]).Action])) == toset(flatten([one([for s in jsondecode(aws_iam_policy.manager.policy).Statement : s if s.Sid == "ReadOnly"]).Action]))
+    error_message = "B16: viewers must carry exactly the manager's ReadOnly list"
+  }
+}
+
+run "b17_viewers_no_object_reads" {
+  command = plan
+
+  assert {
+    condition     = alltrue([for a in flatten([for s in concat(jsondecode(aws_iam_group_policy.viewers_read.policy).Statement, jsondecode(aws_iam_policy.manager.policy).Statement) : flatten([try(s.Action, [])]) if s.Effect == "Allow"]) : alltrue([for d in ["s3:GetObject", "s3:GetObjectVersion", "secretsmanager:GetSecretValue", "ssm:GetParameter", "ssm:GetParameters", "rds:DownloadDBLogFilePortion"] : length(regexall("^${replace(a, "*", ".*")}$", d)) == 0])])
+    error_message = "B17: no Allow reachable through viewers or the manager boundary may read objects, secrets, parameters or RDS logs"
+  }
+
+  assert {
+    condition     = alltrue([for a in ["arn:aws:s3:::neurorobot-tfstate-123456789012/*", "arn:aws:s3:::neurorobot-dumps-123456789012/*"] : contains(flatten([one([for s in jsondecode(aws_iam_policy.manager.policy).Statement : s if s.Sid == "DenySecretsAndState"]).Resource]), a)])
+    error_message = "B17: DenySecretsAndState must cover the state and the dump objects"
+  }
+}
+
+run "b18_deploy_kms_describe" {
+  command = plan
+
+  assert {
+    condition     = contains(flatten([one([for s in jsondecode(aws_iam_policy.github_deploy.policy).Statement : s if s.Sid == "EnvServices"]).Action]), "kms:DescribeKey")
+    error_message = "B18: the deploy role needs kms:DescribeKey for RDS ManageMasterUserPassword"
   }
 }

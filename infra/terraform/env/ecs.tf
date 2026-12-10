@@ -32,6 +32,15 @@ resource "aws_launch_template" "ecs" {
     http_put_response_hop_limit = 1
   }
 
+  # standard credits throttle a burstable instance at its baseline instead of billing surplus credits
+  dynamic "credit_specification" {
+    for_each = startswith(var.ecs_instance_type, "t") ? ["standard"] : []
+
+    content {
+      cpu_credits = credit_specification.value
+    }
+  }
+
   network_interfaces {
     associate_public_ip_address = false
     security_groups             = [aws_security_group.ecs.id]
@@ -137,19 +146,21 @@ resource "aws_ecs_task_definition" "backend" {
       environment = [
         for key, value in merge(
           {
-            NEUROROBOT_ADMIN_USERNAME  = var.admin_username
-            NEUROROBOT_FILES_BUCKET    = aws_s3_bucket.files.bucket
-            SPRING_DATASOURCE_URL      = "jdbc:postgresql://${aws_db_instance.this.address}:5432/${var.db_name}"
-            SPRING_DATASOURCE_USERNAME = var.db_username
-            SPRING_PROFILES_ACTIVE     = "aws"
+            NEUROROBOT_AUTH_ADMIN_USERNAME = var.admin_username
+            NEUROROBOT_COOKIE_SECURE       = tostring(local.has_domain)
+            NEUROROBOT_FILES_BUCKET        = aws_s3_bucket.files.bucket
+            NEUROROBOT_PUBLIC_BASE_URL     = local.app_url
+            SPRING_DATASOURCE_URL          = "jdbc:postgresql://${aws_db_instance.this.address}:5432/${var.db_name}"
+            SPRING_DATASOURCE_USERNAME     = var.db_username
+            SPRING_PROFILES_ACTIVE         = "aws"
           },
           var.backend_extra_environment
         ) : { name = key, value = value }
       ]
 
       secrets = [
-        { name = "NEUROROBOT_ADMIN_PASSWORD", valueFrom = "${aws_secretsmanager_secret.app.arn}:adminPassword::" },
-        { name = "NEUROROBOT_RECOVERY_PEPPER", valueFrom = "${aws_secretsmanager_secret.app.arn}:recoveryPepper::" },
+        { name = "NEUROROBOT_AUTH_ADMIN_PASSWORD", valueFrom = "${aws_secretsmanager_secret.app.arn}:adminPassword::" },
+        { name = "NEUROROBOT_AUTH_RECOVERYPEPPER", valueFrom = "${aws_secretsmanager_secret.app.arn}:recoveryPepper::" },
         { name = "SPRING_DATASOURCE_PASSWORD", valueFrom = "${aws_db_instance.this.master_user_secret[0].secret_arn}:password::" },
       ]
 

@@ -1,4 +1,4 @@
-# Rows E08-E12 and E22: capacity provider and ASG, services, task definitions, ALB routing, app secret.
+# Rows E08-E12, E22 and E23: capacity provider and ASG, services, task definitions, ALB routing, app secret.
 
 mock_provider "aws" {
   override_during = plan
@@ -190,6 +190,11 @@ run "e11_task_definitions" {
   }
 
   assert {
+    condition     = one([for e in jsondecode(aws_ecs_task_definition.backend.container_definitions)[0].environment : e if e.name == "NEUROROBOT_PUBLIC_BASE_URL"]).value == output.app_url
+    error_message = "E11: NEUROROBOT_PUBLIC_BASE_URL must equal app_url (WebSocket origin, join and screen URLs)"
+  }
+
+  assert {
     condition     = length([for e in jsondecode(aws_ecs_task_definition.frontend.container_definitions)[0].environment : e if e.name == "NGINX_RESOLVER"]) == 1
     error_message = "E11: the frontend must set NGINX_RESOLVER"
   }
@@ -248,17 +253,31 @@ run "e22_app_secret" {
   command = plan
 
   assert {
-    condition     = alltrue([for n in ["NEUROROBOT_ADMIN_PASSWORD", "NEUROROBOT_RECOVERY_PEPPER"] : startswith(one([for e in jsondecode(aws_ecs_task_definition.backend.container_definitions)[0].secrets : e if e.name == n]).valueFrom, aws_secretsmanager_secret.app.arn)])
+    condition     = alltrue([for n in ["NEUROROBOT_AUTH_ADMIN_PASSWORD", "NEUROROBOT_AUTH_RECOVERYPEPPER"] : startswith(one([for e in jsondecode(aws_ecs_task_definition.backend.container_definitions)[0].secrets : e if e.name == n]).valueFrom, aws_secretsmanager_secret.app.arn)])
     error_message = "E22: admin password and pepper must come from the app secret in secrets"
   }
 
   assert {
-    condition     = length([for e in jsondecode(aws_ecs_task_definition.backend.container_definitions)[0].environment : e if contains(["NEUROROBOT_ADMIN_PASSWORD", "NEUROROBOT_RECOVERY_PEPPER"], e.name)]) == 0
+    condition     = length([for e in jsondecode(aws_ecs_task_definition.backend.container_definitions)[0].environment : e if contains(["NEUROROBOT_AUTH_ADMIN_PASSWORD", "NEUROROBOT_AUTH_RECOVERYPEPPER"], e.name)]) == 0
     error_message = "E22: admin password and pepper must never be in environment"
   }
 
   assert {
     condition     = aws_secretsmanager_secret.app.name == "neurorobot-demo/app" && aws_secretsmanager_secret.app.recovery_window_in_days == 0
     error_message = "E22: the app secret is named neurorobot-demo/app with recovery window 0"
+  }
+
+  assert {
+    condition     = one([for e in jsondecode(aws_ecs_task_definition.backend.container_definitions)[0].environment : e if e.name == "NEUROROBOT_AUTH_ADMIN_USERNAME"]).value == "teacher"
+    error_message = "E22: the admin user name goes to NEUROROBOT_AUTH_ADMIN_USERNAME"
+  }
+}
+
+run "e23_ecs_credit_specification" {
+  command = plan
+
+  assert {
+    condition     = one(aws_launch_template.ecs.credit_specification).cpu_credits == "standard"
+    error_message = "E23: the burstable ECS instance must run in standard credit mode"
   }
 }

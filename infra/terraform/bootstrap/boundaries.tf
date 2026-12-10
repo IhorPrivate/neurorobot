@@ -175,6 +175,7 @@ locals {
         Resource = [
           "arn:${local.partition}:secretsmanager:*:${local.account_id}:secret:*",
           local.state_objects_arn,
+          local.dump_objects_arn,
         ]
       },
     ]

@@ -30,7 +30,7 @@ resource "aws_iam_role_policy_attachment" "db_engineer" {
   policy_arn = aws_iam_policy.db_engineer.arn
 }
 
-# Groups: membership is the only thing a human needs to reach a role; viewers get read-only console access.
+# Groups: membership is the only thing a human needs to reach a role; viewers get the manager's read list.
 resource "aws_iam_group" "db_engineers" {
   name = "${var.app}-db-engineers"
   path = "/${var.app}/"
@@ -58,9 +58,11 @@ resource "aws_iam_group_policy" "managers_assume" {
   policy = local.managers_assume_policy
 }
 
-resource "aws_iam_group_policy_attachment" "viewers_readonly" {
-  group      = aws_iam_group.viewers.name
-  policy_arn = "arn:${local.partition}:iam::aws:policy/ReadOnlyAccess"
+# The manager can add any IAM user to viewers, so the group grants only the manager's own read list (no object, secret or parameter reads).
+resource "aws_iam_group_policy" "viewers_read" {
+  name   = "viewers-read"
+  group  = aws_iam_group.viewers.name
+  policy = local.viewers_policy
 }
 
 locals {
@@ -161,6 +163,18 @@ locals {
           "s3:ListBucket",
         ]
         Resource = [local.dump_bucket_arn, local.dump_objects_arn]
+      },
+    ]
+  })
+
+  viewers_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "ReadOnly"
+        Effect   = "Allow"
+        Action   = local.readonly_actions
+        Resource = "*"
       },
     ]
   })

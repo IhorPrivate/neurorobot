@@ -145,7 +145,7 @@ variable "backend_extra_environment" {
 }
 
 variable "admin_username" {
-  description = "Teacher admin user name passed to the backend as NEUROROBOT_ADMIN_USERNAME; the password is generated into Secrets Manager."
+  description = "Teacher admin user name passed to the backend as NEUROROBOT_AUTH_ADMIN_USERNAME; the password is generated into Secrets Manager."
   type        = string
   default     = "teacher"
 }

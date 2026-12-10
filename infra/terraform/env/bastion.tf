@@ -23,4 +23,9 @@ resource "aws_instance" "bastion" {
     Name = "${local.name}-bastion"
     role = "bastion"
   }
+
+  # a newer AL2023 image must not replace the live NAT instance on a second apply
+  lifecycle {
+    ignore_changes = [ami]
+  }
 }

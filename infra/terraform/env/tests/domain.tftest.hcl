@@ -63,6 +63,11 @@ run "e13_no_domain" {
     condition     = startswith(output.app_url, "http://")
     error_message = "E13: app_url must be plain http without a domain"
   }
+
+  assert {
+    condition     = one([for e in jsondecode(aws_ecs_task_definition.backend.container_definitions)[0].environment : e if e.name == "NEUROROBOT_COOKIE_SECURE"]).value == "false"
+    error_message = "E13: cookies must not be Secure on plain HTTP"
+  }
 }
 
 run "e14_domain" {
@@ -109,5 +114,10 @@ run "e14_domain" {
   assert {
     condition     = output.app_url == "https://example.org"
     error_message = "E14: app_url must be https://example.org"
+  }
+
+  assert {
+    condition     = one([for e in jsondecode(aws_ecs_task_definition.backend.container_definitions)[0].environment : e if e.name == "NEUROROBOT_COOKIE_SECURE"]).value == "true"
+    error_message = "E14: cookies must be Secure over HTTPS"
   }
 }

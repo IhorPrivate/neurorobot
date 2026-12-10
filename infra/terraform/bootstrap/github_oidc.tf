@@ -65,6 +65,7 @@ locals {
           "ssm:GetCommandInvocation",
           "ssm:DescribeInstanceInformation",
           "sts:GetCallerIdentity",
+          "kms:DescribeKey",
         ]
         Resource = "*"
       },
