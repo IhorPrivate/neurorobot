@@ -16,21 +16,21 @@ export interface BottomSheetProps {
 
 /** Modal panel that fills the bottom of a phone screen; renders nothing while closed. */
 export function BottomSheet({ open, title, onClose, children }: BottomSheetProps) {
-  const view = useBottomSheet({ onClose });
+  const { titleId, setDialog, onKeyDown } = useBottomSheet({ onClose });
   if (!open) return null;
   return (
     <div className={styles.backdrop}>
       <div
-        ref={view.setDialog}
+        ref={setDialog}
         className={styles.sheet}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={view.titleId}
+        aria-labelledby={titleId}
         tabIndex={-1}
-        onKeyDown={view.onKeyDown}
+        onKeyDown={onKeyDown}
       >
         <header className={styles.header}>
-          <h2 id={view.titleId} className={styles.title}>
+          <h2 id={titleId} className={styles.title}>
             {title}
           </h2>
           <PrimaryButton variant="secondary" onClick={onClose}>
