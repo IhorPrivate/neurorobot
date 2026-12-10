@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -80,5 +81,49 @@ describe('BottomSheet', () => {
     await user.tab();
 
     expect(close).toHaveFocus();
+  });
+
+  // Red when focus is given back only to HTML elements: the weight editor opens from an SVG circle.
+  it('T58g Escape and «Закрыть» return the focus to an SVG opener', async () => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <svg>
+            <circle
+              role="button"
+              aria-label="Узел"
+              tabIndex={0}
+              r={5}
+              onClick={() => {
+                setOpen(true);
+              }}
+            />
+          </svg>
+          <BottomSheet
+            open={open}
+            title="Вес"
+            onClose={() => {
+              setOpen(false);
+            }}
+          >
+            <p>тело</p>
+          </BottomSheet>
+        </>
+      );
+    }
+    render(<Harness />);
+    const opener = screen.getByRole('button', { name: 'Узел' });
+
+    await user.click(opener);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+
+    await user.click(opener);
+    await user.click(screen.getByRole('button', { name: UI_TEXTS.COMMON.CLOSE }));
+    expect(opener).toHaveFocus();
   });
 });

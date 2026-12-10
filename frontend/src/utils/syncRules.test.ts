@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { NETWORK_TEXTS } from '@/constants/networkTexts';
 import { aBoard, anEvent } from '@/test/uiKitBuilders';
 
-import { bannerState, initialSyncState, judgeEvent, SEEN_IDS_LIMIT } from './syncRules';
+import { bannerState, initialSyncState, judgeEvent, noteVersions, SEEN_IDS_LIMIT, skipToStep } from './syncRules';
 
 const fresh = (sessionVersion = 5, stateVersion: number | null = null, leaderboardVersion: number | null = null) =>
   initialSyncState({ sessionVersion, stateVersion, leaderboardVersion });
@@ -103,5 +103,24 @@ describe('syncRules', () => {
     expect(bannerState('connecting', false)).toEqual({ text: NETWORK_TEXTS.CONNECTING, retry: false });
     expect(bannerState('reconnecting', false)).toEqual({ text: NETWORK_TEXTS.RECONNECTING, retry: true });
     expect(bannerState('offline', false)).toEqual({ text: NETWORK_TEXTS.OFFLINE, retry: true });
+  });
+
+  // Red when a noted state version raises only the pending counter although participant counters exist.
+  it('T15d noteVersions only raises: session version, the pending state version, or every participant counter; skipToStep moves the step counter of an attempt', () => {
+    const base = fresh(5);
+    expect(noteVersions(base, { sessionVersion: 3 })).toBe(base);
+    expect(noteVersions(base, { sessionVersion: 8 }).sessionVersion).toBe(8);
+
+    expect(noteVersions(fresh(5, null), { stateVersion: 4 }).pendingStateVersion).toBe(4);
+    expect(noteVersions(fresh(5, 6), { stateVersion: 4 }).pendingStateVersion).toBe(6);
+
+    const withParticipants = { ...fresh(5, 3), stateVersions: { p1: 7, p2: 2 } };
+    const noted = noteVersions(withParticipants, { stateVersion: 5 });
+    expect(noted.stateVersions).toEqual({ p1: 7, p2: 5 });
+    expect(noted.pendingStateVersion).toBe(3);
+
+    const step = anEvent('attempt.step', 5, { attemptId: 'a1', step: { ...anEvent('attempt.step', 5).data.step, stepNo: 4 } });
+    expect(skipToStep(base, step).steps).toEqual({ a1: 4 });
+    expect(skipToStep(base, anEvent('session.paused', 5))).toBe(base);
   });
 });

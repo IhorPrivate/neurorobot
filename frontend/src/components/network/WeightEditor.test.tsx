@@ -1,8 +1,10 @@
 import { render, screen } from '@testing-library/react';
+
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { NETWORK_TEXTS } from '@/constants/networkTexts';
+import { UI_TEXTS } from '@/constants/uiTexts';
 import { WorldProvider } from '@/context/WorldContext';
 import { anArchitecture, aTrace, aWorld, moveSlider, someParameters } from '@/test/uiKitBuilders';
 import type { WeightEditorProps } from '@/types/network';
@@ -123,5 +125,49 @@ describe('WeightEditor', () => {
     expect(screen.getByRole('slider')).toBeDisabled();
     expect(screen.getByRole('button', { name: NETWORK_TEXTS.SAVE })).toBeDisabled();
     expect(screen.getByRole('button', { name: NETWORK_TEXTS.DISCARD })).toBeDisabled();
+  });
+
+  // Red when the activation stays the traced one while the slider moves, or the weight editor shows no sum line.
+  it('T48b a weight target shows the neuron sum line with the draft weight; a bias target recomputes the activation with the layer function', async () => {
+    const user = userEvent.setup();
+    const weight = renderEditor({ value: 0.3, dirty: true });
+    await user.click(screen.getByRole('button', { name: NETWORK_TEXTS.SHOW_MATH }));
+    // traced sum 1,5 with 0,5 x 0,5 from this edge; draft 0,3 gives 1,5 - 0,25 + 0,15 = 1,4
+    expect(screen.getByText(/^0,5 × \(\+0,30\) \+ .* = \+1,40$/)).toBeInTheDocument();
+    weight.unmount();
+
+    const bias = renderEditor({ target: { kind: 'bias', neuron: { layer: 1, index: 0 } }, value: 0.2 });
+    await user.click(screen.getByRole('button', { name: NETWORK_TEXTS.SHOW_MATH }));
+    expect(screen.getByText('0,83', { selector: 'dd' })).toBeInTheDocument();
+    bias.unmount();
+
+    const moved = renderEditor({ target: { kind: 'bias', neuron: { layer: 1, index: 0 } }, value: 0.4 });
+    await user.click(screen.getByRole('button', { name: NETWORK_TEXTS.SHOW_MATH }));
+    expect(screen.getByText('0,89', { selector: 'dd' })).toBeInTheDocument();
+    moved.unmount();
+  });
+
+  // Red when the saving state is not announced to assistive technology or has no text.
+  it('T50b pending sets aria-busy and shows «Подождите…»; not pending has aria-busy false and no text', () => {
+    const busy = renderEditor({ pending: true, dirty: true });
+    expect(screen.getByRole('region')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByText(UI_TEXTS.COMMON.PENDING)).toBeInTheDocument();
+    busy.unmount();
+
+    renderEditor();
+    expect(screen.getByRole('region')).toHaveAttribute('aria-busy', 'false');
+    expect(screen.queryByText(UI_TEXTS.COMMON.PENDING)).not.toBeInTheDocument();
+  });
+
+  // Red when the colour is chosen by the Russian sign word instead of the sign key.
+  it('T47b the value carries data-sign positive, negative or neutral', () => {
+    const signOf = (value: number): string | null => {
+      const { unmount } = renderEditor({ value, savedValue: value });
+      const sign = screen.getByRole('status').closest('p')?.getAttribute('data-sign') ?? null;
+      unmount();
+      return sign;
+    };
+
+    expect([signOf(0.7), signOf(-0.4), signOf(0.02)]).toEqual(['positive', 'negative', 'neutral']);
   });
 });

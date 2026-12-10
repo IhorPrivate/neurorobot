@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { anEvent } from '@/test/uiKitBuilders';
+import { anEvent, aStep } from '@/test/uiKitBuilders';
 import type { NeuroRobotEvent } from '@/types';
 
 import { type SnapshotVersions, useSnapshotSync } from './useSnapshotSync';
@@ -20,11 +20,11 @@ function controlledFetch() {
   return {
     fetchSnapshot,
     /** Answers the oldest unanswered fetch. */
-    answer: async (version = 5): Promise<void> => {
+    answer: async (version = 5, stateVersion: number | null = null): Promise<void> => {
       const next = resolvers.shift();
       rejecters.shift();
       await act(async () => {
-        next?.({ sessionVersion: version, stateVersion: null, leaderboardVersion: null });
+        next?.({ sessionVersion: version, stateVersion, leaderboardVersion: null });
         await Promise.resolve();
       });
     },
@@ -203,5 +203,193 @@ describe('useSnapshotSync', () => {
     await control.fail();
 
     expect(applyEvent).toHaveBeenCalledWith(buffered);
+  });
+
+  const finished = (stateVersion: number, participantId = 'p1') => anEvent('attempt.finished', 5, { participantId, stateVersion });
+  const stepEvent = (attemptId: string, stepNo: number) => anEvent('attempt.step', 5, { attemptId, step: { ...aStep(), stepNo } });
+  const loaded = async (options: { stateVersion?: number | null; onStepGap?: (id: string) => void } = {}) => {
+    const control = controlledFetch();
+    const applyEvent = vi.fn<(event: NeuroRobotEvent) => void>();
+    const hook = renderHook(() =>
+      useSnapshotSync({ fetchSnapshot: control.fetchSnapshot, applyEvent, ...(options.onStepGap ? { onStepGap: options.onStepGap } : {}) }),
+    );
+    act(() => {
+      void hook.result.current.resync();
+    });
+    await control.answer(5, options.stateVersion ?? null);
+    return { control, applyEvent, ...hook };
+  };
+
+  // Red when a resync during a load schedules nothing: events lost while the socket was down stay lost.
+  it('T29b resync() while a fetch runs causes one more fetch after it; a resync during a failing fetch retries once', async () => {
+    const control = controlledFetch();
+    const { result } = renderHook(() => useSnapshotSync({ fetchSnapshot: control.fetchSnapshot, applyEvent: vi.fn() }));
+    act(() => {
+      void result.current.resync();
+      void result.current.resync();
+    });
+    expect(control.fetchSnapshot).toHaveBeenCalledTimes(1);
+
+    await control.answer(5);
+    await waitFor(() => {
+      expect(control.fetchSnapshot).toHaveBeenCalledTimes(2);
+    });
+    expect(result.current.syncing).toBe(true);
+    await control.answer(5);
+    await waitFor(() => {
+      expect(result.current.syncing).toBe(false);
+    });
+
+    act(() => {
+      void result.current.resync();
+      void result.current.resync();
+    });
+    await control.fail();
+    await waitFor(() => {
+      expect(control.fetchSnapshot).toHaveBeenCalledTimes(4);
+    });
+    await control.answer(5);
+    await waitFor(() => {
+      expect(result.current.syncing).toBe(false);
+    });
+    expect(control.fetchSnapshot).toHaveBeenCalledTimes(4);
+  });
+
+  // Red when a session event applied from the buffer does not ask for the player refetch, or an event already in the snapshot does.
+  it('T28b refetchOnSessionEvent: a session event buffered during a load and newer than the snapshot starts a second fetch; one the snapshot holds does not', async () => {
+    const newer = controlledFetch();
+    const appliedNewer = vi.fn<(event: NeuroRobotEvent) => void>();
+    const a = renderHook(() => useSnapshotSync({ fetchSnapshot: newer.fetchSnapshot, applyEvent: appliedNewer, refetchOnSessionEvent: true }));
+    act(() => {
+      void a.result.current.resync();
+    });
+    const paused = anEvent('session.paused', 6);
+    act(() => {
+      a.result.current.accept(paused);
+    });
+    await newer.answer(5);
+    expect(appliedNewer).toHaveBeenCalledTimes(1);
+    expect(appliedNewer).toHaveBeenCalledWith(paused);
+    await waitFor(() => {
+      expect(newer.fetchSnapshot).toHaveBeenCalledTimes(2);
+    });
+    await newer.answer(6);
+
+    const same = controlledFetch();
+    const b = renderHook(() => useSnapshotSync({ fetchSnapshot: same.fetchSnapshot, applyEvent: vi.fn(), refetchOnSessionEvent: true }));
+    act(() => {
+      void b.result.current.resync();
+    });
+    act(() => {
+      b.result.current.accept(anEvent('session.paused', 6));
+    });
+    await same.answer(6);
+    await waitFor(() => {
+      expect(b.result.current.syncing).toBe(false);
+    });
+    expect(same.fetchSnapshot).toHaveBeenCalledTimes(1);
+  });
+
+  // Red when the step counter stays at the old value after a step gap: every later step is a gap again.
+  it('T30d with onStepGap, steps 1, 2, 4, 5, 6 give apply, apply, gap, apply, apply and one onStepGap; the same through the buffer of a load', async () => {
+    const onStepGap = vi.fn<(id: string) => void>();
+    const live = await loaded({ onStepGap });
+    let verdicts: string[] = [];
+    act(() => {
+      verdicts = [1, 2, 4, 5, 6].map((n) => live.result.current.accept(stepEvent('a1', n)));
+    });
+
+    expect(verdicts).toEqual(['apply', 'apply', 'gap', 'apply', 'apply']);
+    expect(onStepGap).toHaveBeenCalledTimes(1);
+    expect(onStepGap).toHaveBeenCalledWith('a1');
+    expect(live.control.fetchSnapshot).toHaveBeenCalledTimes(1);
+
+    const control = controlledFetch();
+    const applyEvent = vi.fn<(event: NeuroRobotEvent) => void>();
+    const gap = vi.fn<(id: string) => void>();
+    const buffered = renderHook(() => useSnapshotSync({ fetchSnapshot: control.fetchSnapshot, applyEvent, onStepGap: gap }));
+    act(() => {
+      void buffered.result.current.resync();
+    });
+    act(() => {
+      [1, 2, 4, 5, 6].forEach((n) => buffered.result.current.accept(stepEvent('a1', n)));
+    });
+    await control.answer(5);
+
+    expect(applyEvent.mock.calls.map(([event]) => (event.type === 'attempt.step' ? event.data.step.stepNo : 0))).toEqual([1, 2, 5, 6]);
+    expect(gap).toHaveBeenCalledTimes(1);
+  });
+
+  // Red when the gap event is thrown away: the player's own command raises the version, so every attempt result would be lost.
+  it('T30e a gap event is judged again against the fetched counters: equal version applies, still ahead gets one follow-up fetch, then it is dropped', async () => {
+    const equal = await loaded({ stateVersion: 5 });
+    const event = finished(7);
+    act(() => {
+      expect(equal.result.current.accept(event)).toBe('gap');
+    });
+    expect(equal.control.fetchSnapshot).toHaveBeenCalledTimes(2);
+    await equal.control.answer(7, 7);
+    await waitFor(() => {
+      expect(equal.result.current.syncing).toBe(false);
+    });
+    expect(equal.applyEvent).toHaveBeenCalledTimes(1);
+    expect(equal.applyEvent).toHaveBeenCalledWith(event);
+    expect(equal.control.fetchSnapshot).toHaveBeenCalledTimes(2);
+
+    const ahead = await loaded({ stateVersion: 5 });
+    act(() => {
+      ahead.result.current.accept(finished(7));
+    });
+    await ahead.control.answer(5, 5);
+    await waitFor(() => {
+      expect(ahead.control.fetchSnapshot).toHaveBeenCalledTimes(3);
+    });
+    await ahead.control.answer(5, 5);
+    await waitFor(() => {
+      expect(ahead.result.current.syncing).toBe(false);
+    });
+
+    expect(ahead.applyEvent).not.toHaveBeenCalled();
+    expect(ahead.control.fetchSnapshot).toHaveBeenCalledTimes(3);
+  });
+
+  // Red when noteVersions replaces a counter instead of raising it, or a note given during a load is lost.
+  it('T30f noteVersions raises the counters so the next event applies without a fetch, never lowers them, and also holds for a note given during a load', async () => {
+    const raised = await loaded({ stateVersion: 5 });
+    act(() => {
+      raised.result.current.noteVersions({ stateVersion: 6 });
+    });
+    act(() => {
+      expect(raised.result.current.accept(finished(7))).toBe('apply');
+    });
+    expect(raised.control.fetchSnapshot).toHaveBeenCalledTimes(1);
+
+    const lowered = await loaded({ stateVersion: 5 });
+    act(() => {
+      lowered.result.current.noteVersions({ stateVersion: 6 });
+      lowered.result.current.noteVersions({ stateVersion: 3 });
+    });
+    act(() => {
+      expect(lowered.result.current.accept(finished(7))).toBe('apply');
+      expect(lowered.result.current.accept(finished(5))).toBe('ignore');
+    });
+
+    const control = controlledFetch();
+    const applyEvent = vi.fn<(event: NeuroRobotEvent) => void>();
+    const during = renderHook(() => useSnapshotSync({ fetchSnapshot: control.fetchSnapshot, applyEvent }));
+    act(() => {
+      void during.result.current.resync();
+    });
+    act(() => {
+      during.result.current.noteVersions({ stateVersion: 6 });
+    });
+    await control.answer(5, 5);
+    await waitFor(() => {
+      expect(during.result.current.syncing).toBe(false);
+    });
+    act(() => {
+      expect(during.result.current.accept(finished(7))).toBe('apply');
+    });
+    expect(control.fetchSnapshot).toHaveBeenCalledTimes(1);
   });
 });

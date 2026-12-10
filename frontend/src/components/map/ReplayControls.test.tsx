@@ -89,4 +89,13 @@ describe('ReplayControls', () => {
     expect(screen.getByRole('button', { name: UI_TEXTS.REPLAY.NEXT })).toBeDisabled();
     expect(screen.getByRole('slider', { name: UI_TEXTS.REPLAY.STEP(1, 3) })).toBeDisabled();
   });
+
+  // Red when the group is named by the text of the play button.
+  it('T56d the replay group is named «Управление повтором», not by the play button text', () => {
+    render(<ReplayControls index={0} total={3} playing={false} onPlay={vi.fn()} onPause={vi.fn()} onSeek={vi.fn()} />);
+
+    expect(UI_TEXTS.REPLAY.CONTROLS).toBe('Управление повтором');
+    expect(screen.getByRole('group', { name: UI_TEXTS.REPLAY.CONTROLS })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: UI_TEXTS.REPLAY.PLAY })).not.toBeInTheDocument();
+  });
 });

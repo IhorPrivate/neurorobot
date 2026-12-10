@@ -98,4 +98,27 @@ describe('networkLayout', () => {
     });
     expect(chain.edges).toHaveLength(2);
   });
+
+  // Red when an architecture with empty layers or missing layer entries makes the layout throw or give NaN.
+  it('T07d computeLayout tolerates zero-unit layers and missing layer entries: no throw, finite positions', () => {
+    const arch = anArchitecture([4, 3, 3]);
+    const empty = computeLayout(anArchitecture([0, 0]), SIZE, titles);
+    const [input, , output] = arch.layers;
+    const sparse = (length: number, filled: Array<[number, typeof input]>): typeof arch.layers => {
+      const layers = new Array<NonNullable<typeof input>>(length);
+      filled.forEach(([i, spec]) => {
+        if (spec !== undefined) layers[i] = spec;
+      });
+      return layers;
+    };
+    const holes = computeLayout({ ...arch, layers: sparse(4, [[0, input], [2, output]]) }, SIZE, titles);
+    const edgeless = computeLayout({ ...arch, layers: sparse(2, [[0, input]]) }, SIZE, titles);
+
+    expect(empty.nodes).toHaveLength(0);
+    expect(edgeless.edges).toHaveLength(0);
+    [...holes.nodes, ...edgeless.nodes].forEach((n) => {
+      expect(Number.isFinite(n.x)).toBe(true);
+      expect(Number.isFinite(n.y)).toBe(true);
+    });
+  });
 });

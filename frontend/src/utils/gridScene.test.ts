@@ -68,4 +68,9 @@ describe('gridScene', () => {
     expect(pathData([0, 1, 6], 5, 10)).toBe('M5,5 L15,5 L15,15');
     expect(pathData([], 5, 10)).toBe('');
   });
+
+  // Red when every visited cell is joined with a line, drawing a jump the robot never made.
+  it('T18b pathData of the level-2 route with a revisit starts a new sub-path at the jump', () => {
+    expect(pathData([42, 43, 44, 37, 36, 45], 7, 10)).toBe('M5,65 L15,65 L25,65 L25,55 L15,55 M35,65');
+  });
 });

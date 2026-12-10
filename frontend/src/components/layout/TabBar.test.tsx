@@ -43,4 +43,18 @@ describe('TabBar', () => {
     expect(onSelect.mock.calls.map(([id]) => id)).toEqual(['map', 'history', 'history', 'map']);
     expect(screen.getByRole('tab', { name: /История/ })).toHaveTextContent('3');
   });
+
+  // Red when two tab bars on one page repeat the same DOM ids.
+  it('T58h two TabBars with the same tab ids render distinct DOM ids', () => {
+    const { container } = render(
+      <>
+        <TabBar tabs={tabs} activeId="map" onSelect={vi.fn()} label="Первый" />
+        <TabBar tabs={tabs} activeId="map" onSelect={vi.fn()} label="Второй" />
+      </>,
+    );
+
+    const ids = Array.from(container.querySelectorAll('[id]')).map((el) => el.id);
+    expect(ids).toHaveLength(6);
+    expect(new Set(ids).size).toBe(6);
+  });
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { anArchitecture, aTrace, someParameters } from '@/test/uiKitBuilders';
 
-import { edgeMath, mathLine, neuronMath, topContributions } from './contribution';
+import { activate, edgeMath, mathLine, neuronMath, topContributions } from './contribution';
 
 const arch = anArchitecture([4, 3, 3]);
 
@@ -45,5 +45,13 @@ describe('contribution', () => {
 
     expect(kept.map((e) => e.from).sort()).toEqual([1, 2]);
     expect(topContributions({ ...trace, edges }, 2)).toHaveLength(6 + 6);
+  });
+
+  // Red when RELU returns the sum unchanged (a negative sum must give 0).
+  it('T09b activate applies the layer function: LINEAR the sum, TANH tanh, RELU max(0, sum)', () => {
+    expect(activate('LINEAR', -0.5)).toBe(-0.5);
+    expect(activate('TANH', 0.5)).toBe(Math.tanh(0.5));
+    expect(activate('RELU', -0.5)).toBe(0);
+    expect(activate('RELU', 0.5)).toBe(0.5);
   });
 });

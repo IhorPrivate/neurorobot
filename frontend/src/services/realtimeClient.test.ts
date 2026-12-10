@@ -89,13 +89,26 @@ describe('createRealtimeClient', () => {
     const stomp = FakeStompClient.last();
     stomp.open();
     const valid = anEvent('participant.status', 6);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const dropped: Array<[string, string]> = [
+      ['{not json', 'not JSON'],
+      [JSON.stringify({ ...valid, type: 'nope.unknown' }), 'unknown type'],
+      ['null', 'not an object'],
+      ['7', 'not an object'],
+      [JSON.stringify({ ...valid, id: 5 }), 'missing envelope field'],
+      [JSON.stringify({ ...valid, data: null }), 'missing data'],
+    ];
 
-    ['{not json', JSON.stringify({ ...valid, type: 'nope.unknown' }), 'null', '7', JSON.stringify({ ...valid, id: 5 }), JSON.stringify({ ...valid, data: null })].forEach(
-      (body) => {
-        stomp.deliver('/topic/admin.s1', body);
-      },
-    );
+    dropped.forEach(([body]) => {
+      stomp.deliver('/topic/admin.s1', body);
+    });
+
     expect(onEvent).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(dropped.length);
+    dropped.forEach(([_body, reason], i) => {
+      expect(warn).toHaveBeenNthCalledWith(i + 1, `Realtime frame dropped on /topic/admin.s1: ${reason}`);
+    });
+    expect(warn.mock.calls.flat().join(' ')).not.toContain(valid.id);
 
     stomp.deliver('/topic/admin.s1', JSON.stringify(valid));
     expect(onEvent).toHaveBeenCalledWith(valid);
@@ -104,6 +117,30 @@ describe('createRealtimeClient', () => {
     stomp.deliver('/topic/admin.s1', JSON.stringify(valid));
     expect(onEvent).toHaveBeenCalledTimes(1);
     expect(parseEvent(JSON.stringify(valid))).toEqual(valid);
+  });
+
+  // Red when a short offline with the socket still open leaves the status on reconnecting for good.
+  it('T25i offline then online while the socket stayed open gives online again; with the socket dropped in between it gives reconnecting', () => {
+    const open = createRealtimeClient('player');
+    const seenOpen = statuses(open);
+    open.connect();
+    FakeStompClient.last().open();
+
+    window.dispatchEvent(new Event('offline'));
+    window.dispatchEvent(new Event('online'));
+    expect(seenOpen).toEqual(['connecting', 'online', 'offline', 'online']);
+    open.disconnect();
+
+    const dropped = createRealtimeClient('player');
+    const seenDropped = statuses(dropped);
+    dropped.connect();
+    const stomp = FakeStompClient.last();
+    stomp.open();
+    window.dispatchEvent(new Event('offline'));
+    stomp.drop();
+    window.dispatchEvent(new Event('online'));
+
+    expect(seenDropped).toEqual(['connecting', 'online', 'offline', 'reconnecting']);
   });
 
   // Red when the browser going offline is not shown as `offline`, or coming back is not shown as a new attempt.

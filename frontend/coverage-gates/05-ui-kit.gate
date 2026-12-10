@@ -10,6 +10,7 @@ src/utils/replay.ts
 src/utils/scoreFormat.ts
 src/utils/chartScale.ts
 src/utils/qrMatrix.ts
+src/utils/graphGeometry.ts
 src/hooks/useRealtime.ts
 src/hooks/useSnapshotSync.ts
 src/hooks/useConnectionStatus.ts

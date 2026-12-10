@@ -131,6 +131,51 @@ describe('ConnectionContext', () => {
       return expect(result.current.resync()).resolves.toBeUndefined();
     });
 
+    // Red when the published noteVersions does not reach the hook, or throws without sync options.
+    it('T32c ConnectionProvider publishes a noteVersions that reaches the hook; without sync and in the idle state it is a no-op', async () => {
+      const fetchSnapshot = vi.fn(() => Promise.resolve({ sessionVersion: 5, stateVersion: 5, leaderboardVersion: null }));
+      const applyEvent = vi.fn();
+      const wrapper = ({ children }: { children: ReactNode }): ReactElement => (
+        <ConnectionProvider role="player" destinations={['/topic/session.s1']} sync={{ fetchSnapshot, applyEvent }}>
+          {children}
+        </ConnectionProvider>
+      );
+      const { result } = renderHook(() => useConnectionContext(), { wrapper });
+      act(() => {
+        lastFakeClient().setStatus('online');
+      });
+      await waitFor(() => {
+        expect(result.current.lastSyncAt).not.toBeNull();
+      });
+      await waitFor(() => {
+        expect(result.current.syncing).toBe(false);
+      });
+      const event = anEvent('attempt.finished', 5, { participantId: 'p1', stateVersion: 7 });
+
+      act(() => {
+        result.current.noteVersions({ stateVersion: 6 });
+      });
+      act(() => {
+        lastFakeClient().emit('/topic/session.s1', event);
+      });
+
+      expect(applyEvent).toHaveBeenCalledWith(event);
+      expect(fetchSnapshot).toHaveBeenCalledTimes(1);
+
+      const bare = renderHook(() => useConnectionContext(), {
+        wrapper: ({ children }: { children: ReactNode }): ReactElement => (
+          <ConnectionProvider role="screen" destinations={[]}>
+            {children}
+          </ConnectionProvider>
+        ),
+      });
+      const idle = renderHook(() => useConnectionContext(), { wrapper: ConnectionProvider });
+      expect(() => {
+        bare.result.current.noteVersions({ stateVersion: 1 });
+        idle.result.current.noteVersions({ sessionVersion: 1 });
+      }).not.toThrow();
+    });
+
     // Red when a delivered live event is judged but its applying is skipped, or the retry does not resync.
     it('T32b a live event that passes the rules is applied; resync of the context fetches again', async () => {
       const fetchSnapshot = vi.fn(() => Promise.resolve(VERSIONS));

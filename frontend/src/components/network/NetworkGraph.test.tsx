@@ -1,7 +1,7 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { NETWORK_TEXTS } from '@/constants/networkTexts';
 import { WorldProvider } from '@/context/WorldContext';
@@ -165,5 +165,119 @@ describe('NetworkGraph', () => {
     renderGraph({ parameters: someParameters(anArchitecture([4, 2, 3])) });
     expect(screen.getByRole('alert')).toHaveTextContent(NETWORK_TEXTS.NETWORK_INVALID);
     expect(within(document.body).queryByRole('img')).not.toBeInTheDocument();
+  });
+
+  // Red when the accessible name loses before and after, a changed bias is not marked, or crowded labels are not shortened.
+  it('T45c a changed weight reads +0,70 → +0,20 and says было → стало in its name; a changed bias marks its node; a crowded diff keeps the after value', () => {
+    const one = renderGraph({ onSelect: vi.fn(), diff: aDiff() });
+    expect(screen.getByText('+0,70 → +0,20')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /было → стало \+0,70 → \+0,20$/ })).toBeInTheDocument();
+    one.unmount();
+
+    const bias = renderGraph({
+      onSelect: vi.fn(),
+      diff: aDiff({ weights: [], biases: [{ layer: 0, index: 1, before: 0.5, after: 0.1, delta: -0.4 }] }),
+    });
+    const node = screen.getByRole('button', { name: /^Смещение .*было → стало \+0,50 → \+0,10$/ });
+    expect(node).toHaveAttribute('data-changed', 'true');
+    expect(bias.container.querySelectorAll('circle[data-changed="true"]')).toHaveLength(1);
+    bias.unmount();
+
+    const big = anArchitecture([6, 3, 3]);
+    const every = someParameters(big, 0.2);
+    const weights = every.weights.flatMap((tensor, layer) =>
+      Array.from({ length: tensor.rows * tensor.cols }, (_v, i) => ({ layer, to: Math.floor(i / tensor.cols), from: i % tensor.cols, before: 0.7, after: 0.2, delta: -0.5 })),
+    );
+    const dense = render(
+      <WorldProvider world={aWorld()}>
+        <NetworkGraph architecture={big} parameters={every} title={TITLE} diff={aDiff({ weights })} />
+      </WorldProvider>,
+    );
+    const texts = Array.from(dense.container.querySelectorAll('text[data-sign]')).map((t) => t.textContent);
+    expect(texts).toHaveLength(27);
+    texts.forEach((text) => {
+      expect(text).toMatch(/^\+0,20$|^\+0,70 → \+0,20$/);
+    });
+    expect(texts.some((text) => !text.includes('→'))).toBe(true);
+  });
+
+  // Red when an edge that carried no signal pulses.
+  it('T46b pulse skips a trace edge with contribution 0 and marks one with a non-zero contribution', () => {
+    const trace = aTrace(arch, parameters);
+    const edges = trace.edges.map((e, i) => (i === 0 ? { ...e, contribution: 0 } : e));
+    const { container } = renderGraph({ trace: { ...trace, edges }, pulse: true });
+
+    const lines = container.querySelectorAll('line[data-sign]');
+    expect(lines[0]).not.toHaveAttribute('data-pulse');
+    expect(lines[1]).toHaveAttribute('data-pulse', 'true');
+    expect(container.querySelectorAll('line[data-pulse="true"]')).toHaveLength(20);
+  });
+
+  describe('taps picked by geometry', () => {
+    afterEach(() => {
+      Reflect.deleteProperty(SVGSVGElement.prototype, 'getScreenCTM');
+      vi.unstubAllGlobals();
+    });
+
+    const stubPointer = (): void => {
+      Object.defineProperty(SVGSVGElement.prototype, 'getScreenCTM', { value: () => ({ inverse: () => ({}) }), configurable: true });
+      vi.stubGlobal(
+        'DOMPoint',
+        class {
+          x: number;
+          y: number;
+          constructor(x: number, y: number) {
+            this.x = x;
+            this.y = y;
+          }
+          matrixTransform(): { x: number; y: number } {
+            return { x: this.x, y: this.y };
+          }
+        },
+      );
+    };
+
+    // Red when the click handler stays on each hit line: overlapping bands make the last drawn one win.
+    it('T63 a click at a label picks its own edge (12 of 12), at a node its bias target, in empty space nothing; without a pointer matrix the clicked hit line decides; read-only has no handler', () => {
+      const arch2 = anArchitecture([4, 3]);
+      const two = someParameters(arch2, 0.3);
+      const onSelect = vi.fn();
+      const { container, unmount } = render(
+        <WorldProvider world={aWorld()}>
+          <NetworkGraph architecture={arch2} parameters={two} title={TITLE} onSelect={onSelect} />
+        </WorldProvider>,
+      );
+      const svg = screen.getByRole('group', { name: TITLE });
+      stubPointer();
+
+      const labels = Array.from(container.querySelectorAll('text[data-sign]'));
+      expect(labels).toHaveLength(12);
+      labels.forEach((label, i) => {
+        fireEvent.click(svg, { clientX: Number(label.getAttribute('x')), clientY: Number(label.getAttribute('y')) });
+        expect(onSelect).toHaveBeenLastCalledWith({ kind: 'weight', edge: { layer: 0, from: i % 4, to: Math.floor(i / 4) } });
+      });
+      expect(onSelect).toHaveBeenCalledTimes(12);
+
+      const circle = screen.getAllByRole('button', { name: new RegExp(`^${NETWORK_TEXTS.BIAS}`) })[0];
+      fireEvent.click(svg, { clientX: Number(circle?.getAttribute('cx')), clientY: Number(circle?.getAttribute('cy')) });
+      expect(onSelect).toHaveBeenLastCalledWith({ kind: 'bias', neuron: { layer: 1, index: 0 } });
+      onSelect.mockClear();
+      fireEvent.click(svg, { clientX: 2, clientY: 270 });
+      expect(onSelect).not.toHaveBeenCalled();
+
+      Reflect.deleteProperty(SVGSVGElement.prototype, 'getScreenCTM');
+      vi.unstubAllGlobals();
+      fireEvent.click(screen.getAllByRole('button', { name: /вес/ })[5] ?? svg);
+      expect(onSelect).toHaveBeenCalledWith({ kind: 'weight', edge: { layer: 0, from: 1, to: 1 } });
+      unmount();
+
+      const readOnly = render(
+        <WorldProvider world={aWorld()}>
+          <NetworkGraph architecture={arch2} parameters={two} title={TITLE} />
+        </WorldProvider>,
+      );
+      expect(screen.getByRole('img', { name: TITLE })).not.toHaveAttribute('data-selectable');
+      expect(readOnly.container.querySelector('[data-target]')).toBeNull();
+    });
   });
 });
