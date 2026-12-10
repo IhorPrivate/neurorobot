@@ -49,6 +49,20 @@ class DefaultWorldConfigServiceTest {
 
         assertThat(stage1).containsExactly("train.demo");
         assertThat(stage2).containsExactly("train.small", "train.medium", "train.large", "sensor.hazard_ahead", "sensor.bonus_side");
+
+        // an item that a level lists but that is not sold at that stage is not offered (the registry's validator forbids
+        // such a manifest, the service must still not trust it)
+        ManifestBuilder builder = ManifestBuilder.from(world.manifest());
+        LevelDefinition level = world.manifest().levels().get(0);
+        builder.firstLevel(new LevelDefinition(level.stageNo(), level.name(), level.maxAttempts(), level.tickLimit(),
+                level.tickIntervalMs(), level.baseObservationKeys(), level.allowedArchitectures(), level.defaultArchitecture(),
+                level.editableWeightSelectors(), List.of("train.demo", "train.small"), level.allowedStrategies(),
+                level.challengeSeed()));
+        DelegatingWorld inconsistent = new DelegatingWorld(world, builder.build(), "");
+        DefaultWorldConfigService lenient =
+                new DefaultWorldConfigService(new WorldTestSupport.FixedRegistry(inconsistent, List.of(inconsistent.manifest())));
+        assertThat(lenient.getAllowedUpgrades("robotics", "1.0.0", 1).stream().map(UpgradeDefinition::key).toList())
+                .containsExactly("train.demo");
         // red when the stages of the upgrades are ignored (stage 1 would list the stage-2 items it names)
     }
 
