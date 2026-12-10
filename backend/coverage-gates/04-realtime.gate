@@ -1,0 +1,6 @@
+# Feature 04 realtime: every class of the module except the data carriers and the destination constants.
+ua.nure.neurorobot.realtime.*
+!ua.nure.neurorobot.realtime.dto.*
+!ua.nure.neurorobot.realtime.service.Audience
+!ua.nure.neurorobot.realtime.service.RealtimeMessage
+!ua.nure.neurorobot.realtime.service.RealtimeDestinations
