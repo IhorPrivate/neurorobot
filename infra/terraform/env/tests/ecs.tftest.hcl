@@ -9,6 +9,51 @@ variables {
   domain_name = ""
 }
 
+override_resource {
+  target          = aws_subnet.public
+  override_during = plan
+
+  values = {
+    id = "subnet-public"
+  }
+}
+
+override_resource {
+  target          = aws_subnet.private
+  override_during = plan
+
+  values = {
+    id = "subnet-private"
+  }
+}
+
+override_resource {
+  target          = aws_lb_target_group.backend
+  override_during = plan
+
+  values = {
+    arn = "arn:aws:elasticloadbalancing:eu-central-1:123456789012:targetgroup/neurorobot-demo-backend/0123456789abcdef"
+  }
+}
+
+override_resource {
+  target          = aws_lb_target_group.frontend
+  override_during = plan
+
+  values = {
+    arn = "arn:aws:elasticloadbalancing:eu-central-1:123456789012:targetgroup/neurorobot-demo-frontend/0123456789abcdef"
+  }
+}
+
+override_resource {
+  target          = aws_secretsmanager_secret.app
+  override_during = plan
+
+  values = {
+    arn = "arn:aws:secretsmanager:eu-central-1:123456789012:secret:neurorobot-demo/app-AbCdEf"
+  }
+}
+
 run "e08_capacity_provider_strategy" {
   command = plan
 

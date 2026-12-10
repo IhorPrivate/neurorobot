@@ -9,6 +9,24 @@ variables {
   domain_name = ""
 }
 
+override_resource {
+  target          = aws_secretsmanager_secret.app
+  override_during = plan
+
+  values = {
+    arn = "arn:aws:secretsmanager:eu-central-1:123456789012:secret:neurorobot-demo/app-AbCdEf"
+  }
+}
+
+override_resource {
+  target          = aws_s3_bucket.files
+  override_during = plan
+
+  values = {
+    arn = "arn:aws:s3:::neurorobot-demo-files-123456789012"
+  }
+}
+
 run "e15_destroy_without_steps_a" {
   command = plan
 

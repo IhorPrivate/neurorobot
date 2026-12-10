@@ -9,6 +9,33 @@ variables {
   domain_name = ""
 }
 
+override_resource {
+  target          = aws_lb_target_group.backend
+  override_during = plan
+
+  values = {
+    arn = "arn:aws:elasticloadbalancing:eu-central-1:123456789012:targetgroup/neurorobot-demo-backend/0123456789abcdef"
+  }
+}
+
+override_resource {
+  target          = aws_lb_target_group.frontend
+  override_during = plan
+
+  values = {
+    arn = "arn:aws:elasticloadbalancing:eu-central-1:123456789012:targetgroup/neurorobot-demo-frontend/0123456789abcdef"
+  }
+}
+
+override_resource {
+  target          = aws_lb_listener.http
+  override_during = plan
+
+  values = {
+    arn = "arn:aws:elasticloadbalancing:eu-central-1:123456789012:listener/app/neurorobot-demo/0123456789abcdef/http"
+  }
+}
+
 run "e13_no_domain" {
   command = plan
 
@@ -43,6 +70,15 @@ run "e14_domain" {
 
   variables {
     domain_name = "example.org"
+  }
+
+  override_resource {
+    target          = aws_lb_listener.https
+    override_during = plan
+
+    values = {
+      arn = "arn:aws:elasticloadbalancing:eu-central-1:123456789012:listener/app/neurorobot-demo/0123456789abcdef/https"
+    }
   }
 
   assert {

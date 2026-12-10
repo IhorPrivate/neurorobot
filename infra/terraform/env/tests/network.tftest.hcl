@@ -9,6 +9,69 @@ variables {
   domain_name = ""
 }
 
+override_resource {
+  target          = aws_subnet.public
+  override_during = plan
+
+  values = {
+    id = "subnet-public"
+  }
+}
+
+override_resource {
+  target          = aws_subnet.private
+  override_during = plan
+
+  values = {
+    id = "subnet-private"
+  }
+}
+
+override_resource {
+  target          = aws_route_table.private
+  override_during = plan
+
+  values = {
+    id = "rtb-private"
+  }
+}
+
+override_resource {
+  target          = aws_security_group.alb
+  override_during = plan
+
+  values = {
+    id = "sg-alb"
+  }
+}
+
+override_resource {
+  target          = aws_security_group.ecs
+  override_during = plan
+
+  values = {
+    id = "sg-ecs"
+  }
+}
+
+override_resource {
+  target          = aws_security_group.rds
+  override_during = plan
+
+  values = {
+    id = "sg-rds"
+  }
+}
+
+override_resource {
+  target          = aws_security_group.bastion
+  override_during = plan
+
+  values = {
+    id = "sg-bastion"
+  }
+}
+
 run "e01_subnets" {
   command = plan
 
