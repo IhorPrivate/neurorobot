@@ -5,7 +5,8 @@ name: ci
 
 on:
   push:
-    branches: [develop, main]
+    # sabotage/** branches are throwaway: a gate run that must go red for the tests it names
+    branches: [develop, main, 'sabotage/**']
   pull_request:
     branches: [develop, main]
 

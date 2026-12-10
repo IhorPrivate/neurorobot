@@ -1,0 +1,93 @@
+// Design tokens: the only place for raw colours, sizes and layer numbers.
+// global.scss writes every map as CSS custom properties on :root (--color-positive, --space-3,
+// --radius-m, --font-size-l, --z-modal, ...); components read them as var(--...).
+// Breakpoints stay Sass values, because custom properties do not work in media queries.
+
+// Dark theme. Contrast on `bg`: text 15.5:1, muted 8.4:1, positive 9.1:1, negative 7.2:1.
+// `positive` and `negative` are the sign pair of weights, rewards and score changes; they are
+// always shown together with a sign and a number, never as the only signal.
+$colors: (
+  bg: #0f1420,
+  surface: #1a2233,
+  border: #7684a2,
+  text: #e8ecf4,
+  text-muted: #a6b0c3,
+  accent: #6cb4ff,
+  on-accent: #0f1420,
+  positive: #3ecf7a,
+  negative: #ff7a6e,
+  warning: #ffc857,
+  focus: #ffbf47,
+);
+
+// Spacing on a 4 px base.
+$spaces: (
+  0: 0,
+  1: 0.25rem,
+  2: 0.5rem,
+  3: 0.75rem,
+  4: 1rem,
+  5: 1.5rem,
+  6: 2rem,
+  7: 3rem,
+  8: 4rem,
+);
+
+$radii: (
+  s: 0.25rem,
+  m: 0.5rem,
+  l: 1rem,
+  pill: 999px,
+);
+
+// Type scale in rem. Projector pages use `l` and above (read from 5 m).
+$font-sizes: (
+  xs: 0.75rem,
+  s: 0.875rem,
+  m: 1rem,
+  l: 1.25rem,
+  xl: 1.5rem,
+  '2xl': 2rem,
+  '3xl': 3rem,
+  '4xl': 4rem,
+);
+
+$font-weights: (
+  regular: 400,
+  medium: 500,
+  bold: 700,
+);
+
+$line-heights: (
+  tight: 1.2,
+  normal: 1.5,
+);
+
+$font-families: (
+  base: (system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif),
+  mono: (ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace),
+);
+
+// Named layers.
+$z-layers: (
+  base: 0,
+  sticky: 100,
+  overlay: 200,
+  modal: 300,
+  toast: 400,
+);
+
+$durations: (
+  fast: 120ms,
+  normal: 240ms,
+);
+
+// Mobile portrait is the base (360 x 640); widen with min-width only.
+$breakpoints: (
+  tablet: 600px,
+  desktop: 960px,
+  projector: 1280px,
+);
+
+// Smallest size of anything a finger must hit.
+$touch-target: 44px;
