@@ -1,0 +1,25 @@
+#!/bin/bash
+set -eu
+%{ if nat_enabled ~}
+
+# NAT instance: forward packets from the private subnets and masquerade them on the default-route interface
+echo "net.ipv4.ip_forward = 1" > /etc/sysctl.d/90-nat.conf
+sysctl --system
+dnf install -y nftables
+IFACE=$(ip route show default | awk '{print $5}')
+cat > /etc/sysconfig/nftables.conf <<NFT
+table ip nat {
+  chain postrouting {
+    type nat hook postrouting priority 100; policy accept;
+    oifname "$${IFACE}" masquerade
+  }
+}
+NFT
+systemctl enable --now nftables
+%{ endif ~}
+
+# PostgreSQL client for pg_dump; the newest client may not be packaged yet, so fall back and say so
+dnf install -y postgresql18 || {
+  echo "postgresql18 client is not available, falling back to postgresql17"
+  dnf install -y postgresql17
+}
