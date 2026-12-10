@@ -1,6 +1,7 @@
 package ua.nure.neurorobot.auth.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -50,7 +51,7 @@ class AdminAccountBootstrapTest {
         when(accounts.findByUsername(USERNAME)).thenReturn(Optional.empty());
         bootstrap.run(null);
         ArgumentCaptor<AdminAccount> created = ArgumentCaptor.forClass(AdminAccount.class);
-        verify(accounts).save(created.capture());
+        verify(accounts).saveAndFlush(created.capture());
         assertThat(created.getValue().getUsername()).isEqualTo(USERNAME);
         assertThat(created.getValue().isActive()).isTrue();
         assertThat(created.getValue().getCreatedAt()).isEqualTo(NOW);
@@ -62,14 +63,16 @@ class AdminAccountBootstrapTest {
         AdminAccount stale = existing("old-password-1", true);
         String oldHash = stale.getPasswordHash();
         bootstrap.run(null);
+        verify(accounts, times(2)).saveAndFlush(any(AdminAccount.class));
         assertThat(stale.getPasswordHash()).isNotEqualTo(oldHash);
         assertThat(encoder.matches(PASSWORD, stale.getPasswordHash())).isTrue();
         verify(accounts, times(2)).deactivateAllExcept(USERNAME);
 
-        // present, matching and active: nothing about the account changes
+        // present, matching and active: no save at all
         AdminAccount same = existing(PASSWORD, true);
         String sameHash = same.getPasswordHash();
         bootstrap.run(null);
+        verify(accounts, times(2)).saveAndFlush(any(AdminAccount.class));
         assertThat(same.getPasswordHash()).isEqualTo(sameHash);
         assertThat(same.isActive()).isTrue();
         verify(accounts, times(3)).deactivateAllExcept(USERNAME);
@@ -77,6 +80,7 @@ class AdminAccountBootstrapTest {
         // present but inactive: activated
         AdminAccount retired = existing(PASSWORD, false);
         bootstrap.run(null);
+        verify(accounts, times(3)).saveAndFlush(any(AdminAccount.class));
         assertThat(retired.isActive()).isTrue();
         verify(accounts, times(4)).deactivateAllExcept(USERNAME);
     }
