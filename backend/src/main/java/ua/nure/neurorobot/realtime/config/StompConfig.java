@@ -11,6 +11,7 @@ import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBr
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketTransportRegistration;
+import org.springframework.web.socket.server.standard.ServletServerContainerFactoryBean;
 import ua.nure.neurorobot.infra.config.NeurorobotProperties;
 import ua.nure.neurorobot.infra.web.ApiPaths;
 import ua.nure.neurorobot.realtime.service.RealtimeDestinations;
@@ -43,6 +44,20 @@ public class StompConfig implements WebSocketMessageBrokerConfigurer {
         this.properties = properties;
         this.inboundAccessInterceptor = inboundAccessInterceptor;
         this.trackingHandlerDecoratorFactory = trackingHandlerDecoratorFactory;
+    }
+
+    /**
+     * Raises the servlet container's WebSocket buffers (default 8 KB) to twice the STOMP limit, so the container
+     * never closes a socket for a frame that the STOMP limit still allows; the STOMP limit stays the real one.
+     *
+     * @return the container settings, applied to the Jakarta WebSocket server container
+     */
+    @Bean
+    ServletServerContainerFactoryBean webSocketContainer() {
+        ServletServerContainerFactoryBean container = new ServletServerContainerFactoryBean();
+        container.setMaxTextMessageBufferSize(2 * MESSAGE_SIZE_LIMIT_BYTES);
+        container.setMaxBinaryMessageBufferSize(2 * MESSAGE_SIZE_LIMIT_BYTES);
+        return container;
     }
 
     /**
