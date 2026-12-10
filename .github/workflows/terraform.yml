@@ -7,10 +7,7 @@ on:
       - 'infra/terraform/**'
       - '.github/workflows/terraform.yml'
   push:
-    branches: [develop, main, 'feature/**']
-    paths:
-      - 'infra/terraform/**'
-      - '.github/workflows/terraform.yml'
+    branches: [develop, main]
 
 permissions:
   contents: read
@@ -28,9 +25,9 @@ jobs:
       TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.terraform-plugin-cache
       TF_IN_AUTOMATION: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: '~1.14.0'
           terraform_wrapper: false
@@ -65,9 +62,10 @@ jobs:
       - name: 'env: test'
         run: terraform -chdir=infra/terraform/env test
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: terraform-lock-files
           path: infra/terraform/*/.terraform.lock.hcl
+          include-hidden-files: true
           retention-days: 7
