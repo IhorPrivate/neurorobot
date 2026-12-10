@@ -13,6 +13,8 @@ public class TokenBucketRateLimiter {
     private static final double MILLIS_PER_MINUTE = 60_000.0;
     private static final long IDLE_MILLIS = 120_000L;
     private static final long SWEEP_EVERY = 1024L;
+    /** Tolerance of the floating-point refill arithmetic. */
+    private static final double EPSILON = 1e-6;
 
     private final Clock clock;
     private final ConcurrentHashMap<String, Bucket> buckets = new ConcurrentHashMap<>();
@@ -47,12 +49,12 @@ public class TokenBucketRateLimiter {
             long elapsed = Math.max(0L, now - bucket.updatedAtMillis);
             bucket.tokens = Math.min(permitsPerMinute, bucket.tokens + elapsed * refillPerMilli);
             bucket.updatedAtMillis = now;
-            if (bucket.tokens >= 1.0) {
-                bucket.tokens -= 1.0;
+            if (bucket.tokens >= 1.0 - EPSILON) {
+                bucket.tokens = Math.max(0.0, bucket.tokens - 1.0);
                 retryAfter[0] = 0;
             } else {
-                double missing = 1.0 - bucket.tokens;
-                retryAfter[0] = (int) Math.max(1L, (long) Math.ceil(missing / refillPerMilli / 1000.0));
+                long waitMillis = (long) Math.ceil((1.0 - bucket.tokens) / refillPerMilli - EPSILON);
+                retryAfter[0] = (int) Math.max(1L, (waitMillis + 999L) / 1000L);
             }
             return bucket;
         });

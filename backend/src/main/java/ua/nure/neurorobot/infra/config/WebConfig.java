@@ -3,8 +3,6 @@ package ua.nure.neurorobot.infra.config;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.Ordered;
-import org.springframework.core.annotation.Order;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import ua.nure.neurorobot.infra.error.ProblemResponseWriter;
@@ -57,7 +55,6 @@ public class WebConfig {
      * @return the servlet filter, registered for every path
      */
     @Bean
-    @Order(Ordered.HIGHEST_PRECEDENCE + 10)
     RequestSizeLimitFilter requestSizeLimitFilter(NeurorobotProperties properties, ProblemResponseWriter problems) {
         return new RequestSizeLimitFilter(properties.web().maxRequestBytes(), problems);
     }

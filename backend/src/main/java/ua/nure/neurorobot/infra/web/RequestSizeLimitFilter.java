@@ -5,6 +5,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import org.springframework.core.Ordered;
 import org.springframework.web.filter.OncePerRequestFilter;
 import ua.nure.neurorobot.infra.error.ProblemCode;
 import ua.nure.neurorobot.infra.error.ProblemResponseWriter;
@@ -12,9 +13,9 @@ import ua.nure.neurorobot.infra.error.Problems;
 
 /**
  * Refuses a request whose declared body is larger than the configured limit, before anything reads it:
- * 413 with the problem code {@code MALFORMED_REQUEST}.
+ * 413 with the problem code {@code MALFORMED_REQUEST}. Ordered in front of the security filter chain.
  */
-public class RequestSizeLimitFilter extends OncePerRequestFilter {
+public class RequestSizeLimitFilter extends OncePerRequestFilter implements Ordered {
 
     private static final int PAYLOAD_TOO_LARGE = 413;
 
@@ -28,6 +29,11 @@ public class RequestSizeLimitFilter extends OncePerRequestFilter {
     public RequestSizeLimitFilter(long maxRequestBytes, ProblemResponseWriter problems) {
         this.maxRequestBytes = maxRequestBytes;
         this.problems = problems;
+    }
+
+    @Override
+    public int getOrder() {
+        return Ordered.HIGHEST_PRECEDENCE + 10;
     }
 
     @Override
