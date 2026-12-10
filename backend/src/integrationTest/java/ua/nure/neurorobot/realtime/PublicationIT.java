@@ -132,11 +132,22 @@ class PublicationIT extends AbstractRealtimeIT {
         assertNothing(screenFrames);
     }
 
-    // I18: goes red when publish order is not preserved (some pair of the 20 would swap).
+    // I18: goes red when publish order is not preserved (some pair of the 20 would swap) or frames go missing.
     @Test
     void I18_twentyMessages_arriveInTheOrderTheyWerePublished() throws Exception {
         ParticipantPrincipal player = newParticipant();
         BlockingQueue<Frame> frames = subscribe(connect(player), player, "/topic/session." + player.sessionId());
+        // The server confirms a SUBSCRIBE before the broker may have registered it: publish probes until one arrives.
+        String probeType = uniqueType();
+        boolean ready = false;
+        for (int attempt = 0; attempt < 50 && !ready; attempt++) {
+            publisher.publishAfterCommit(message(player.sessionId(), EnumSet.of(Audience.SESSION), null, probeType, new ProbeData("probe", -1)));
+            ready = frames.poll(200, TimeUnit.MILLISECONDS) != null;
+        }
+        assertThat(ready).as("the subscription is live").isTrue();
+        while (frames.poll(500, TimeUnit.MILLISECONDS) != null) {
+            // drain the remaining probes
+        }
         String type = uniqueType();
 
         for (int i = 0; i < 20; i++) {
@@ -145,10 +156,15 @@ class PublicationIT extends AbstractRealtimeIT {
 
         List<Integer> received = new ArrayList<>();
         for (int i = 0; i < 20; i++) {
-            Map<?, ?> data = (Map<?, ?>) json(next(frames)).get("data");
+            Frame frame = frames.poll(WAIT, TimeUnit.SECONDS);
+            if (frame == null) {
+                break;
+            }
+            Map<?, ?> data = (Map<?, ?>) json(frame).get("data");
             received.add(((Number) data.get("number")).intValue());
         }
-        assertThat(received).containsExactly(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19);
+        assertThat(received).as("numbers received, in arrival order")
+                .containsExactly(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19);
     }
 
     // I19: goes red when the coalescer is bypassed (five messages would arrive).
