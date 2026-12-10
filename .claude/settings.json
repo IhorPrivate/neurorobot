@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "additionalDirectories": ["../Instructions"],
+    "allow": [
+      "Bash(mvn -B -ntp verify *)",
+      "Bash(mvn -B -ntp test *)",
+      "Bash(mvn -B -ntp package *)",
+      "Bash(yarn install --immutable)",
+      "Bash(yarn lint)",
+      "Bash(yarn typecheck)",
+      "Bash(yarn test *)",
+      "Bash(yarn test:coverage *)",
+      "Bash(yarn build)",
+      "Bash(yarn gen:api)",
+      "Bash(yarn check:api)",
+      "Bash(python3 tools/coverage_gate.py *)",
+      "Bash(python3 ../tools/coverage_gate.py *)",
+      "Bash(docker compose -f infra/compose/docker-compose.yml config *)",
+      "Bash(docker compose -f infra/compose/docker-compose.yml build *)",
+      "Bash(docker compose -f infra/compose/docker-compose.yml up *)",
+      "Bash(docker compose -f infra/compose/docker-compose.yml ps *)",
+      "Bash(docker compose -f infra/compose/docker-compose.yml logs *)",
+      "Bash(../Instructions/harness/scripts/ci-wait.sh *)"
+    ]
+  }
+}
