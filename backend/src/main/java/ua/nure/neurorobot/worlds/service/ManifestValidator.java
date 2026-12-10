@@ -28,9 +28,13 @@ final class ManifestValidator {
     private static final Pattern VERSION = Pattern.compile("^\\d+\\.\\d+\\.\\d+$");
     private static final Pattern OBSERVATION_KEY = Pattern.compile("^[a-z][a-z0-9_]{1,39}$");
     private static final Pattern ACTION_KEY = Pattern.compile("^[A-Z][A-Z0-9_]{1,39}$");
+    private static final Pattern UPGRADE_KEY = Pattern.compile("^[a-z][a-z0-9._-]{1,79}$");
     private static final Pattern SELECTOR = Pattern.compile("^(w:(\\d+|\\*):(\\d+|\\*):(\\d+|\\*)|b:(\\d+|\\*):(\\d+|\\*))$");
     private static final long MAX_SEED = 9_007_199_254_740_991L;
     private static final double SUM_TOLERANCE = 1e-9;
+    private static final int MAX_UPGRADES = 32;
+    private static final int MAX_PRICE = 100_000;
+    private static final int MAX_PURCHASES_PER_STAGE = 100;
 
     private final List<String> violations = new ArrayList<>();
 
@@ -151,6 +155,7 @@ final class ManifestValidator {
             violations.add("upgrades is required");
             return byKey;
         }
+        require(list.size() <= MAX_UPGRADES, "upgrades must hold at most " + MAX_UPGRADES + " entries");
         for (UpgradeDefinition u : list) {
             if (u == null) {
                 violations.add("upgrades holds a null entry");
@@ -158,13 +163,15 @@ final class ManifestValidator {
             }
             if (u.key() == null || u.key().isBlank()) {
                 violations.add("upgrade key is required");
+            } else if (!UPGRADE_KEY.matcher(u.key()).matches()) {
+                violations.add("upgrade key must match " + UPGRADE_KEY.pattern() + ": " + u.key());
             } else if (byKey.put(u.key(), u) != null) {
                 violations.add("duplicate upgrade key " + u.key());
             }
             String name = "upgrade " + u.key();
             text(name + " title", u.title(), 60);
-            text(name + " description", u.description(), 200);
-            require(u.price() >= 0, name + " price must be >= 0");
+            text(name + " description", u.description(), 300);
+            require(u.price() >= 0 && u.price() <= MAX_PRICE, name + " price must be in 0.." + MAX_PRICE);
             if (u.stages() == null || u.stages().isEmpty()) {
                 violations.add(name + " must be sold at some stage");
             } else {
@@ -172,7 +179,9 @@ final class ManifestValidator {
                     require(stage != null && stage >= 1 && stage <= levelCount, name + " is sold at a stage outside the levels: " + stage);
                 }
             }
-            require(u.maxPurchasesPerStage() == null || u.maxPurchasesPerStage() >= 1, name + " maxPurchasesPerStage must be >= 1");
+            require(u.maxPurchasesPerStage() == null
+                    || (u.maxPurchasesPerStage() >= 1 && u.maxPurchasesPerStage() <= MAX_PURCHASES_PER_STAGE),
+                    name + " maxPurchasesPerStage must be in 1.." + MAX_PURCHASES_PER_STAGE);
             if (u.kind() == UpgradeKind.TRAINING_PACK) {
                 require(u.episodes() != null && u.episodes() >= 1 && u.episodes() <= maxEpisodes,
                         name + " episodes must be in 1..maxEpisodesPerJob");
@@ -246,10 +255,20 @@ final class ManifestValidator {
             if (l.baseObservationKeys() == null || l.baseObservationKeys().isEmpty() || l.baseObservationKeys().size() > 16) {
                 violations.add(name + " baseObservationKeys must hold 1..16 entries");
             } else {
+                List<String> manifestOrder = List.copyOf(observations.keySet());
+                Set<String> seenBase = new HashSet<>();
+                int previous = -1;
                 for (String key : l.baseObservationKeys()) {
                     ObservationKey o = observations.get(key);
                     require(o != null, name + " base observation key is unknown: " + key);
                     require(o == null || o.base(), name + " base observation key is not a base key: " + key);
+                    if (!seenBase.add(key)) {
+                        violations.add(name + " duplicate base observation key " + key);
+                    } else if (o != null) {
+                        int position = manifestOrder.indexOf(key);
+                        require(position > previous, name + " baseObservationKeys must follow the order of observations: " + key);
+                        previous = position;
+                    }
                 }
             }
             architectures(name, l);
@@ -366,7 +385,7 @@ final class ManifestValidator {
         require(d.huberDelta() > 0, "trainingDefaults.huberDelta must be > 0");
         require(d.initWeightRange() > 0 && d.initWeightRange() <= d.parameterClip(),
                 "trainingDefaults needs 0 < initWeightRange <= parameterClip");
-        require(d.randomStartEvery() >= 1, "trainingDefaults.randomStartEvery must be >= 1");
+        require(d.randomStartEvery() >= 0, "trainingDefaults.randomStartEvery must be >= 0 (0: never)");
     }
 
     private void text(String field, String value, int maxLength) {

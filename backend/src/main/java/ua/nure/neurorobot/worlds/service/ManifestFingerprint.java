@@ -45,11 +45,21 @@ final class ManifestFingerprint {
         for (LevelDefinition level : manifest.levels()) {
             content.append('\n').append(adapter.environmentDigest(level.challengeSeed(), level.stageNo()));
         }
+        return hex("SHA-256", content.toString());
+    }
+
+    /**
+     * @param algorithm name of a {@link MessageDigest} algorithm
+     * @param text      text hashed as UTF-8
+     * @return lower-case hex digest
+     * @throws IllegalStateException when the JVM has no provider of {@code algorithm}
+     */
+    static String hex(String algorithm, String text) {
         try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(content.toString().getBytes(StandardCharsets.UTF_8));
+            byte[] digest = MessageDigest.getInstance(algorithm).digest(text.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);
         } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is not available", e);
+            throw new IllegalStateException(algorithm + " is not available", e);
         }
     }
 }

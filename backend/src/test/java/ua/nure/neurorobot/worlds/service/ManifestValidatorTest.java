@@ -24,6 +24,7 @@ import ua.nure.neurorobot.worlds.sdk.OutcomeRule;
 import ua.nure.neurorobot.worlds.sdk.RewardPolicy;
 import ua.nure.neurorobot.worlds.sdk.ScoringPolicy;
 import ua.nure.neurorobot.worlds.sdk.StrategyProfile;
+import ua.nure.neurorobot.worlds.sdk.TrainingDefaults;
 import ua.nure.neurorobot.worlds.sdk.TrainingStrategy;
 import ua.nure.neurorobot.worlds.sdk.UpgradeDefinition;
 import ua.nure.neurorobot.worlds.sdk.UpgradeKind;
@@ -194,13 +195,21 @@ class ManifestValidatorTest {
         f.add(fault("upgrade key is required", "upgrades/0/key", " "));
         f.add(fault("duplicate upgrade key train.demo", "upgrades/1/key", "train.demo"));
         f.add(fault("upgrade train.demo title is required", "upgrades/0/title", ""));
-        f.add(fault("upgrade train.demo description is longer than 200", "upgrades/0/description", "d".repeat(201)));
-        f.add(fault("upgrade train.demo price must be >= 0", "upgrades/0/price", -1));
+        f.add(fault("upgrade train.demo description is longer than 300", "upgrades/0/description", "d".repeat(301)));
+        f.add(fault("upgrade train.demo price must be in 0..100000", "upgrades/0/price", -1));
+        f.add(fault("upgrade train.demo price must be in 0..100000", "upgrades/0/price", 100_001));
+        f.add(fault("upgrade key must match ^[a-z][a-z0-9._-]{1,79}$: Train XL", "upgrades/0/key", "Train XL"));
+        f.add(fault("upgrade key must match ^[a-z][a-z0-9._-]{1,79}$: t", "upgrades/0/key", "t"));
+        f.add(fault("upgrade key must match ^[a-z][a-z0-9._-]{1,79}$: t", "upgrades/0/key", "t".repeat(81)));
+        f.add(fault("upgrades must hold at most 32 entries", "upgrades",
+                many(33, i -> Map.of("key", "train.x" + i, "kind", "TRAINING_PACK", "title", "Pack", "description", "Pack.",
+                        "price", 1, "stages", List.of(1), "episodes", 5))));
         f.add(fault("upgrade train.demo must be sold at some stage", "upgrades/0/stages", null));
         f.add(fault("upgrade train.demo must be sold at some stage", "upgrades/0/stages", List.of()));
         f.add(fault("upgrade train.demo is sold at a stage outside the levels: 3", "upgrades/0/stages", List.of(3)));
         f.add(fault("upgrade train.demo is sold at a stage outside the levels", "upgrades/0/stages", java.util.Arrays.asList((Object) null)));
-        f.add(fault("upgrade train.demo maxPurchasesPerStage must be >= 1", "upgrades/0/maxPurchasesPerStage", 0));
+        f.add(fault("upgrade train.demo maxPurchasesPerStage must be in 1..100", "upgrades/0/maxPurchasesPerStage", 0));
+        f.add(fault("upgrade train.demo maxPurchasesPerStage must be in 1..100", "upgrades/0/maxPurchasesPerStage", 101));
         f.add(fault("upgrade train.demo episodes must be in 1..maxEpisodesPerJob", "upgrades/0/episodes", null));
         f.add(fault("upgrade train.demo episodes must be in 1..maxEpisodesPerJob", "upgrades/0/episodes", 0));
         f.add(fault("upgrade train.demo episodes must be in 1..maxEpisodesPerJob", "upgrades/0/episodes", 121));
@@ -241,6 +250,10 @@ class ManifestValidatorTest {
         f.add(fault("level 1 base observation key is unknown: nope", "levels/0/baseObservationKeys", List.of("nope")));
         f.add(fault("level 1 base observation key is not a base key: hazard_ahead", "levels/0/baseObservationKeys",
                 List.of("hazard_ahead")));
+        f.add(fault("level 1 duplicate base observation key wall_ahead", "levels/0/baseObservationKeys",
+                List.of("wall_ahead", "goal_ahead", "wall_ahead")));
+        f.add(fault("level 1 baseObservationKeys must follow the order of observations: wall_ahead", "levels/0/baseObservationKeys",
+                List.of("goal_ahead", "wall_ahead", "goal_left", "goal_right")));
         f.add(fault("level 1 allowedArchitectures must hold 1..8 entries", "levels/0/allowedArchitectures", null));
         f.add(fault("level 1 allowedArchitectures must hold 1..8 entries", "levels/0/allowedArchitectures", List.of()));
         f.add(fault("level 1 allowedArchitectures must hold 1..8 entries", "levels/0/allowedArchitectures",
@@ -300,7 +313,7 @@ class ManifestValidatorTest {
         f.add(fault("trainingDefaults.huberDelta must be > 0", "trainingDefaults/huberDelta", 0));
         f.add(fault("trainingDefaults needs 0 < initWeightRange <= parameterClip", "trainingDefaults/initWeightRange", 0));
         f.add(fault("trainingDefaults needs 0 < initWeightRange <= parameterClip", "trainingDefaults/initWeightRange", 2));
-        f.add(fault("trainingDefaults.randomStartEvery must be >= 1", "trainingDefaults/randomStartEvery", 0));
+        f.add(fault("trainingDefaults.randomStartEvery must be >= 0", "trainingDefaults/randomStartEvery", -1));
         return f;
     }
 
@@ -352,7 +365,28 @@ class ManifestValidatorTest {
         ManifestBuilder builder = ManifestBuilder.from(withCta);
         builder.cta = new CtaConfig("Learn more", "Visit the course page.", "https://example.org/course");
         assertThat(joined(builder.build())).isEmpty();
+
+        // R1-I1, R1-I2: the upper or lower ends of the contract ranges are valid
+        TrainingDefaults d = robotics.trainingDefaults();
+        ManifestBuilder edges = ManifestBuilder.from(robotics);
+        edges.trainingDefaults = new TrainingDefaults(d.algorithmKey(), d.learningRate(), d.gamma(), d.replayCapacity(),
+                d.batchSize(), d.targetSyncEvery(), d.learnStartTransitions(), d.huberDelta(), d.parameterClip(),
+                d.initWeightRange(), 0);
+        List<UpgradeDefinition> upgrades = new ArrayList<>(robotics.upgrades());
+        UpgradeDefinition demo = upgrades.get(0);
+        upgrades.set(0, new UpgradeDefinition(demo.key(), demo.kind(), demo.title(), "d".repeat(300), 100_000,
+                demo.stages(), demo.episodes(), demo.observationKey(), 100));
+        upgrades.add(new UpgradeDefinition("t" + "x".repeat(79), UpgradeKind.TRAINING_PACK, "Pack", "Pack.", 1,
+                List.of(1), 5, null, null));
+        while (upgrades.size() < 32) {
+            upgrades.add(new UpgradeDefinition("train.extra" + upgrades.size(), UpgradeKind.TRAINING_PACK, "Pack", "Pack.", 1,
+                    List.of(1), 5, null, null));
+        }
+        edges.upgrades = upgrades;
+        assertThat(joined(edges.build())).isEmpty();
+
         assertThat(ManifestValidator.violations(null)).containsExactly("manifest is null");
-        // red when a check is removed from the validator: its fault case no longer names the violation
+        // red when a check is removed from the validator: its fault case no longer names the violation;
+        // red when randomStartEvery must be >= 1 again, or an upper bound is one lower than the REST contract (R1-I1, R1-I2)
     }
 }

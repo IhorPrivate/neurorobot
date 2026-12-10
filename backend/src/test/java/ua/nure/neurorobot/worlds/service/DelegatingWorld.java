@@ -21,18 +21,11 @@ final class DelegatingWorld implements WorldAdapter {
     private final WorldAdapter delegate;
     private final WorldManifest manifest;
     private final String digestSuffix;
-    private final String fixedDigest;
 
     DelegatingWorld(WorldAdapter delegate, WorldManifest manifest, String digestSuffix) {
-        this(delegate, manifest, digestSuffix, null);
-    }
-
-    /** With a fixed digest the adapter never hashes anything itself. */
-    DelegatingWorld(WorldAdapter delegate, WorldManifest manifest, String digestSuffix, String fixedDigest) {
         this.delegate = delegate;
         this.manifest = manifest;
         this.digestSuffix = digestSuffix;
-        this.fixedDigest = fixedDigest;
     }
 
     @Override
@@ -87,7 +80,7 @@ final class DelegatingWorld implements WorldAdapter {
 
     @Override
     public String environmentDigest(long seed, int stage) {
-        return (fixedDigest != null ? fixedDigest : delegate.environmentDigest(seed, stage)) + digestSuffix;
+        return delegate.environmentDigest(seed, stage) + digestSuffix;
     }
 
     @Override

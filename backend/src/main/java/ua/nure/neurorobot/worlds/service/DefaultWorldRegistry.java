@@ -54,9 +54,15 @@ public class DefaultWorldRegistry implements WorldRegistry {
         repository.insertIfAbsent(manifest.key(), manifest.version(), ManifestFingerprint.canonicalJson(manifest), sha,
                 clock.instant());
         Optional<WorldModuleStamp> stamp = repository.findStamp(manifest.key(), manifest.version());
-        if (stamp.isEmpty() || !sha.equals(stamp.get().getContentSha256())) {
+        if (stamp.isEmpty()) {
             throw new IllegalStateException("world " + manifest.key() + " " + manifest.version()
-                    + ": manifest changed under an unchanged version");
+                    + ": the world_modules row cannot be read back after the insert");
+        }
+        String stored = stamp.get().getContentSha256();
+        if (!sha.equals(stored)) {
+            throw new IllegalStateException("world " + manifest.key() + " " + manifest.version()
+                    + ": manifest changed under an unchanged version (stored content_sha256 " + stored + ", computed "
+                    + sha + "); release the change as a new version");
         }
         adapters.put(id, adapter);
     }

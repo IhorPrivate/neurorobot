@@ -90,14 +90,19 @@ class DefaultWorldRegistryTest {
         assertThatThrownBy(() -> registry.register(world))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("robotics")
-                .hasMessageContaining("1.0.0");
+                .hasMessageContaining("1.0.0")
+                .hasMessageContaining("stored content_sha256 " + "a".repeat(64))
+                .hasMessageContaining("computed " + ManifestFingerprint.sha256(world))
+                .hasMessageContaining("release the change as a new version");
         assertThat(apiFailure(() -> registry.get("robotics", "1.0.0")).code()).isEqualTo(ProblemCode.WORLD_NOT_FOUND);
 
         // a row that cannot be read back after the insert is refused as well
         WorldAdapter lost = WorldTestSupport.variant("lost-world", "1.0.0", "Lost");
-        assertThatThrownBy(() -> registry.register(lost)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> registry.register(lost)).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("lost-world 1.0.0: the world_modules row cannot be read back after the insert");
         assertThat(apiFailure(() -> registry.get("lost-world", "1.0.0")).code()).isEqualTo(ProblemCode.WORLD_NOT_FOUND);
-        // red when the hash comparison is removed (the changed manifest would be served)
+        // red when the hash comparison is removed (the changed manifest would be served),
+        // or when the message loses either hash or the remedy (R1-O1)
     }
 
     @Test
