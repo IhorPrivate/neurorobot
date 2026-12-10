@@ -3,6 +3,7 @@ package ua.nure.neurorobot.auth.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -19,6 +20,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import ua.nure.neurorobot.auth.config.AuthProperties;
 import ua.nure.neurorobot.auth.model.AdminAccount;
 import ua.nure.neurorobot.auth.repository.AdminAccountRepository;
+import ua.nure.neurorobot.auth.repository.AdminAuthSessionRepository;
 
 class AdminAccountBootstrapTest {
 
@@ -27,8 +29,9 @@ class AdminAccountBootstrapTest {
     private static final String PASSWORD = "configured-password";
 
     private final AdminAccountRepository accounts = mock(AdminAccountRepository.class);
+    private final AdminAuthSessionRepository sessions = mock(AdminAuthSessionRepository.class);
     private final PasswordEncoder encoder = PasswordEncoderFactories.createDelegatingPasswordEncoder();
-    private final AdminAccountBootstrap bootstrap = new AdminAccountBootstrap(accounts, encoder,
+    private final AdminAccountBootstrap bootstrap = new AdminAccountBootstrap(accounts, sessions, encoder,
             new AuthProperties(new AuthProperties.Admin(USERNAME, PASSWORD), Duration.ofHours(12), "unit-test-pepper-0123456789abcdef0123"),
             Clock.fixed(NOW, ZoneOffset.UTC));
 
@@ -83,5 +86,19 @@ class AdminAccountBootstrapTest {
         verify(accounts, times(3)).saveAndFlush(any(AdminAccount.class));
         assertThat(retired.isActive()).isTrue();
         verify(accounts, times(4)).deactivateAllExcept(USERNAME);
+    }
+
+    // red when: the rehash branch does not revoke the tokens of the account, or a run without a password change revokes them
+    @Test
+    void U16_run_changedPassword_revokesEveryTokenOfTheAccount() {
+        existing(PASSWORD, false);
+        bootstrap.run(null);
+        verify(sessions, never()).revokeAllOfAdmin(any(), any());
+
+        AdminAccount stale = existing("old-password-1", true);
+        bootstrap.run(null);
+        // the account of the mock has no generated id: the call must carry exactly that account's id and the clock's now
+        verify(sessions, times(1)).revokeAllOfAdmin(stale.getId(), NOW);
+        verify(sessions, times(1)).revokeAllOfAdmin(any(), any());
     }
 }

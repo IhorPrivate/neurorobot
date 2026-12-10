@@ -10,25 +10,32 @@ import org.springframework.transaction.annotation.Transactional;
 import ua.nure.neurorobot.auth.config.AuthProperties;
 import ua.nure.neurorobot.auth.model.AdminAccount;
 import ua.nure.neurorobot.auth.repository.AdminAccountRepository;
+import ua.nure.neurorobot.auth.repository.AdminAuthSessionRepository;
 
-/** Creates or updates the single teacher account from configuration at start-up and deactivates every other one. */
+/**
+ * Creates or updates the single teacher account from configuration at start-up and deactivates every other one. A
+ * changed password revokes every token of the account.
+ */
 @Component
 public class AdminAccountBootstrap implements ApplicationRunner {
 
     private final AdminAccountRepository accounts;
+    private final AdminAuthSessionRepository sessions;
     private final PasswordEncoder encoder;
     private final AuthProperties auth;
     private final Clock clock;
 
     /**
      * @param accounts admin accounts
+     * @param sessions admin tokens
      * @param encoder  password encoder
      * @param auth     auth configuration (user name and password)
      * @param clock    application clock
      */
-    public AdminAccountBootstrap(AdminAccountRepository accounts, PasswordEncoder encoder, AuthProperties auth,
-            Clock clock) {
+    public AdminAccountBootstrap(AdminAccountRepository accounts, AdminAuthSessionRepository sessions,
+            PasswordEncoder encoder, AuthProperties auth, Clock clock) {
         this.accounts = accounts;
+        this.sessions = sessions;
         this.encoder = encoder;
         this.auth = auth;
         this.clock = clock;
@@ -57,6 +64,10 @@ public class AdminAccountBootstrap implements ApplicationRunner {
                 }
                 account.setActive(true);
                 accounts.saveAndFlush(account);
+                if (!matches) {
+                    // after the save: the bulk update clears the persistence context
+                    sessions.revokeAllOfAdmin(account.getId(), clock.instant());
+                }
             }
         }
         accounts.deactivateAllExcept(username);
