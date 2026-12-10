@@ -1,0 +1,118 @@
+{
+  "key": "robotics",
+  "version": "1.0.0",
+  "title": "Robotics",
+  "description": "A robot finds its way across a map to the finish, avoiding walls and danger zones.",
+  "type": "GRID_NAVIGATION",
+  "observations": [
+    {"key": "wall_ahead", "title": "Wall ahead", "description": "1 when the next cell ahead is a wall or the edge of the map.", "min": 0, "max": 1, "base": true},
+    {"key": "goal_ahead", "title": "Finish in front", "description": "1 when the finish is somewhere in front of the robot.", "min": 0, "max": 1, "base": true},
+    {"key": "goal_left", "title": "Finish to the left", "description": "1 when the finish is to the left of the robot.", "min": 0, "max": 1, "base": true},
+    {"key": "goal_right", "title": "Finish to the right", "description": "1 when the finish is to the right of the robot.", "min": 0, "max": 1, "base": true},
+    {"key": "hazard_ahead", "title": "Danger ahead", "description": "1 when the next cell ahead is a danger zone.", "min": 0, "max": 1, "base": false},
+    {"key": "bonus_side", "title": "Bonus beside", "description": "-1 when a bonus lies in the cell to the left, 1 when to the right, 0 when neither.", "min": -1, "max": 1, "base": false}
+  ],
+  "actions": [
+    {"key": "MOVE_FORWARD", "title": "Forward", "description": "Go one cell straight ahead."},
+    {"key": "MOVE_LEFT", "title": "Left", "description": "Turn left and go one cell."},
+    {"key": "MOVE_RIGHT", "title": "Right", "description": "Turn right and go one cell."}
+  ],
+  "levels": [
+    {
+      "stageNo": 1,
+      "name": "Architect",
+      "maxAttempts": 3,
+      "tickLimit": 30,
+      "tickIntervalMs": 400,
+      "baseObservationKeys": ["wall_ahead", "goal_ahead", "goal_left", "goal_right"],
+      "allowedArchitectures": [[], [2], [3]],
+      "defaultArchitecture": [],
+      "editableWeightSelectors": [],
+      "availableUpgradeKeys": ["train.demo"],
+      "allowedStrategies": ["EXPLORER"],
+      "challengeSeed": 1001
+    },
+    {
+      "stageNo": 2,
+      "name": "Trainer",
+      "maxAttempts": 3,
+      "tickLimit": 50,
+      "tickIntervalMs": 350,
+      "baseObservationKeys": ["wall_ahead", "goal_ahead", "goal_left", "goal_right"],
+      "allowedArchitectures": [[], [2], [3]],
+      "defaultArchitecture": [],
+      "editableWeightSelectors": ["w:*:*:*", "b:*:*"],
+      "availableUpgradeKeys": ["train.small", "train.medium", "train.large", "sensor.hazard_ahead", "sensor.bonus_side"],
+      "allowedStrategies": ["EXPLORER", "CAUTIOUS", "REWARD_SEEKER"],
+      "challengeSeed": 2002
+    }
+  ],
+  "rewardPolicy": {
+    "outcomes": [
+      {"key": "GOAL", "category": "GOAL", "reward": 1.0},
+      {"key": "STEP", "category": "NEUTRAL", "reward": -0.02},
+      {"key": "PROGRESS", "category": "NEUTRAL", "reward": 0.05},
+      {"key": "REGRESS", "category": "NEUTRAL", "reward": -0.05},
+      {"key": "COLLISION", "category": "COLLISION", "reward": -0.3},
+      {"key": "HAZARD", "category": "DANGER", "reward": -0.3},
+      {"key": "REVISIT", "category": "OTHER_MISTAKE", "reward": -0.05},
+      {"key": "BONUS", "category": "BONUS", "reward": 0.2}
+    ]
+  },
+  "scoringPolicy": {"collisionPenalty": 12, "dangerPenalty": 6, "otherPenalty": 3, "qualityWeight": 0.5, "speedWeight": 0.5},
+  "strategies": [
+    {
+      "strategy": "EXPLORER",
+      "title": "Explorer",
+      "description": "Tries random moves more often and for longer. Sees more situations, makes more mistakes while learning.",
+      "epsilonStart": 1.0, "epsilonEnd": 0.15, "epsilonDecayFraction": 0.8,
+      "collisionMultiplier": 1.0, "dangerMultiplier": 1.0, "bonusMultiplier": 1.0
+    },
+    {
+      "strategy": "CAUTIOUS",
+      "title": "Cautious",
+      "description": "Collisions and danger zones cost twice as much or more during training. Learns to keep away from risk; the route may get longer.",
+      "epsilonStart": 0.6, "epsilonEnd": 0.05, "epsilonDecayFraction": 0.5,
+      "collisionMultiplier": 2.0, "dangerMultiplier": 2.5, "bonusMultiplier": 1.0
+    },
+    {
+      "strategy": "REWARD_SEEKER",
+      "title": "Reward seeker",
+      "description": "Bonus items are worth three times more during training. Learns to pick them up, sometimes at the price of a longer route.",
+      "epsilonStart": 0.6, "epsilonEnd": 0.05, "epsilonDecayFraction": 0.5,
+      "collisionMultiplier": 1.0, "dangerMultiplier": 1.0, "bonusMultiplier": 3.0
+    }
+  ],
+  "economy": {"startBudget": 100, "attemptParticipationGrant": 20, "firstSuccessGrant": 40, "personalBestGrant": 15, "bonusGrant": 10},
+  "upgrades": [
+    {"key": "train.demo", "kind": "TRAINING_PACK", "title": "Demo training", "description": "30 free training episodes. The result is not guaranteed to be better.", "price": 0, "stages": [1], "episodes": 30, "observationKey": null, "maxPurchasesPerStage": 3},
+    {"key": "train.small", "kind": "TRAINING_PACK", "title": "Short training", "description": "30 training episodes. The result is not guaranteed to be better.", "price": 30, "stages": [2], "episodes": 30, "observationKey": null, "maxPurchasesPerStage": null},
+    {"key": "train.medium", "kind": "TRAINING_PACK", "title": "Training", "description": "60 training episodes. The result is not guaranteed to be better.", "price": 50, "stages": [2], "episodes": 60, "observationKey": null, "maxPurchasesPerStage": null},
+    {"key": "train.large", "kind": "TRAINING_PACK", "title": "Long training", "description": "120 training episodes. The result is not guaranteed to be better.", "price": 80, "stages": [2], "episodes": 120, "observationKey": null, "maxPurchasesPerStage": null},
+    {"key": "sensor.hazard_ahead", "kind": "SENSOR", "title": "Danger sensor", "description": "A new input: is there a danger zone ahead. Its weights start at 0, so train or tune the model after buying.", "price": 40, "stages": [2], "episodes": null, "observationKey": "hazard_ahead", "maxPurchasesPerStage": 1},
+    {"key": "sensor.bonus_side", "kind": "SENSOR", "title": "Bonus sensor", "description": "A new input: is there a bonus in the cell to the left or right. Its weights start at 0, so train or tune the model after buying.", "price": 30, "stages": [2], "episodes": null, "observationKey": "bonus_side", "maxPurchasesPerStage": 1}
+  ],
+  "trainingDefaults": {
+    "algorithmKey": "dqn-simple",
+    "learningRate": 0.05,
+    "gamma": 0.9,
+    "replayCapacity": 2000,
+    "batchSize": 16,
+    "targetSyncEvery": 50,
+    "learnStartTransitions": 32,
+    "huberDelta": 1.0,
+    "parameterClip": 1.0,
+    "initWeightRange": 0.5,
+    "randomStartEvery": 2
+  },
+  "trainingLimits": {"maxEpisodesPerJob": 120, "timeLimitMs": 20000, "progressEveryEpisodes": 5, "checkpointEveryEpisodes": 10},
+  "weightStep": 0.05,
+  "presenterNotes": [
+    "Level 1: ask who chose which architecture and compare results. More neurons did not win by themselves.",
+    "Pause before level 2: show one pupil's weights and a decision with 'show the math'.",
+    "Level 2: a robot without the danger sensor cannot learn to avoid danger zones. Why?",
+    "Three kinds of numbers: training reward teaches the robot, coins buy training, rating points decide the table."
+  ],
+  "cta": null,
+  "assets": {}
+}
