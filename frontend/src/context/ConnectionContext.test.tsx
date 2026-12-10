@@ -36,7 +36,7 @@ describe('ConnectionContext', () => {
   });
 
   it('publishes the value it is given', () => {
-    const value: ConnectionContextValue = { status: 'online', syncing: true, lastSyncAt: '2026-12-10T09:00:00Z', resync: () => Promise.resolve() };
+    const value: ConnectionContextValue = { status: 'online', syncing: true, lastSyncAt: '2026-12-10T09:00:00Z', resync: () => Promise.resolve(), noteVersions: () => undefined };
     const wrapper = ({ children }: { children: ReactNode }): ReactElement => (
       <ConnectionProvider value={value}>{children}</ConnectionProvider>
     );

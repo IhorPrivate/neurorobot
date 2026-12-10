@@ -1,7 +1,7 @@
 import { createContext, type ReactElement, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 
 import { useRealtime } from '@/hooks/useRealtime';
-import { type SnapshotSyncOptions, useSnapshotSync } from '@/hooks/useSnapshotSync';
+import { type NotedVersions, type SnapshotSyncOptions, useSnapshotSync } from '@/hooks/useSnapshotSync';
 import type { ConnectionStatus, RealtimeRole } from '@/services/realtimeClient';
 
 /** Connection and synchronisation state of one route tree (docs/architecture.md f.2). */
@@ -13,6 +13,8 @@ export interface ConnectionContextValue {
   lastSyncAt: string | null;
   /** Fetches the snapshot again and resets the version counters. */
   resync: () => Promise<void>;
+  /** Reports versions of a REST command response (`stateVersion`), see `useSnapshotSync`. */
+  noteVersions: (versions: NotedVersions) => void;
 }
 
 /** The context itself, for providers and for tests that supply their own value. */
@@ -24,6 +26,7 @@ const INITIAL: ConnectionContextValue = {
   syncing: false,
   lastSyncAt: null,
   resync: () => Promise.resolve(),
+  noteVersions: () => undefined,
 };
 
 /** Props of `ConnectionProvider`. */
@@ -61,7 +64,7 @@ function LiveConnection({ role, destinations, sync, now, children }: LiveProps):
   const hasSync = sync !== undefined;
   const base = sync ?? NO_SYNC;
 
-  const { syncing, resync, accept } = useSnapshotSync({
+  const { syncing, resync, accept, noteVersions } = useSnapshotSync({
     ...base,
     fetchSnapshot: async () => {
       const versions = await base.fetchSnapshot();
@@ -79,8 +82,14 @@ function LiveConnection({ role, destinations, sync, now, children }: LiveProps):
   }, [status, hasSync, resync]);
 
   const value = useMemo<ConnectionContextValue>(
-    () => ({ status, syncing, lastSyncAt, resync: hasSync ? resync : INITIAL.resync }),
-    [status, syncing, lastSyncAt, resync, hasSync],
+    () => ({
+      status,
+      syncing,
+      lastSyncAt,
+      resync: hasSync ? resync : INITIAL.resync,
+      noteVersions: hasSync ? noteVersions : INITIAL.noteVersions,
+    }),
+    [status, syncing, lastSyncAt, resync, noteVersions, hasSync],
   );
   return <ConnectionContext value={value}>{children}</ConnectionContext>;
 }

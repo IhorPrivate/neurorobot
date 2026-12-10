@@ -39,17 +39,23 @@ const RECONNECT_MAX_MS = 10_000;
  * @param body - text of the STOMP message
  */
 export function parseEvent(body: string): NeuroRobotEvent | null {
+  const frame = readFrame(body);
+  return typeof frame === 'string' ? null : frame;
+}
+
+/** The event of a frame, or why it is dropped (never containing the body). */
+function readFrame(body: string): NeuroRobotEvent | string {
   let value: unknown;
   try {
     value = JSON.parse(body);
   } catch {
-    return null;
+    return 'not JSON';
   }
-  if (typeof value !== 'object' || value === null) return null;
+  if (typeof value !== 'object' || value === null) return 'not an object';
   const { id, type, at, sessionVersion, data } = value as Record<string, unknown>;
-  const known = EVENT_TYPES.some((name) => name === type);
-  if (typeof id !== 'string' || typeof at !== 'string' || typeof sessionVersion !== 'number') return null;
-  if (!known || typeof data !== 'object' || data === null) return null;
+  if (typeof id !== 'string' || typeof at !== 'string' || typeof sessionVersion !== 'number') return 'missing envelope field';
+  if (!EVENT_TYPES.some((name) => name === type)) return 'unknown type';
+  if (typeof data !== 'object' || data === null) return 'missing data';
   // The envelope fields are checked above; the payload is trusted to be our own backend's (arch f.1).
   return value as NeuroRobotEvent;
 }
@@ -94,8 +100,10 @@ export function createRealtimeClient(role: RealtimeRole): RealtimeClient {
     live.set(
       key,
       client.subscribe(entry.destination, (message) => {
-        const event = parseEvent(message.body);
-        if (event) entry.onEvent(event);
+        const frame = readFrame(message.body);
+        // Dropped, but visible: contract drift between backend and client must not stay silent.
+        if (typeof frame === 'string') console.warn(`Realtime frame dropped on ${entry.destination}: ${frame}`);
+        else entry.onEvent(frame);
       }),
     );
   };
@@ -120,7 +128,10 @@ export function createRealtimeClient(role: RealtimeRole): RealtimeClient {
     if (active) setStatus('offline');
   };
   const onBrowserOnline = (): void => {
-    if (active && status === 'offline') setStatus(wasOnline ? 'reconnecting' : 'connecting');
+    if (!active || status !== 'offline') return;
+    // The socket may have stayed open through a short drop: no onConnect follows then.
+    if (client.connected) setStatus('online');
+    else setStatus(wasOnline ? 'reconnecting' : 'connecting');
   };
 
   return {

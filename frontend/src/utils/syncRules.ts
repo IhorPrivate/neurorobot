@@ -141,6 +141,51 @@ export function judgeEvent(state: SyncState, event: NeuroRobotEvent): JudgeResul
   };
 }
 
+/** Versions a caller learned outside the socket (REST command responses, events.md 5). */
+export interface NotedVersions {
+  /** A session version, for example of an admin command response. */
+  sessionVersion?: number;
+  /** The own participant state version of a player command response. */
+  stateVersion?: number;
+}
+
+/**
+ * Raises the counters to versions learned from a REST response; never lowers them. A state version
+ * raises every known participant counter, or the pending one before the first state event (the
+ * player role sees only its own participant).
+ *
+ * @param state - counters so far
+ * @param versions - the learned versions
+ */
+export function noteVersions(state: SyncState, versions: NotedVersions): SyncState {
+  const { sessionVersion, stateVersion } = versions;
+  let next = state;
+  if (sessionVersion !== undefined && sessionVersion > next.sessionVersion) next = { ...next, sessionVersion };
+  if (stateVersion !== undefined) {
+    const keys = Object.keys(next.stateVersions);
+    if (keys.length === 0) {
+      next = { ...next, pendingStateVersion: Math.max(next.pendingStateVersion ?? stateVersion, stateVersion) };
+    } else {
+      const raised: Record<string, number> = {};
+      for (const key of keys) raised[key] = Math.max(next.stateVersions[key] ?? stateVersion, stateVersion);
+      next = { ...next, stateVersions: raised };
+    }
+  }
+  return next;
+}
+
+/**
+ * Counters after a step gap handed to the replay refetch: the attempt continues from the step that
+ * arrived, so the following steps apply again (the consumer refetches the replay up to it).
+ *
+ * @param state - counters so far
+ * @param event - the `attempt.step` event judged `gap`
+ */
+export function skipToStep(state: SyncState, event: NeuroRobotEvent): SyncState {
+  if (event.type !== EVENT.ATTEMPT_STEP) return state;
+  return { ...state, steps: { ...state.steps, [event.data.attemptId]: event.data.step.stepNo } };
+}
+
 /** What `ConnectionBanner` shows for a connection state. */
 export interface BannerState {
   /** Text of the banner. */

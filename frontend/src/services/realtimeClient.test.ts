@@ -114,12 +114,14 @@ describe('createRealtimeClient', () => {
     const stomp = FakeStompClient.last();
     stomp.open();
 
-    window.dispatchEvent(new Event('offline'));
-    window.dispatchEvent(new Event('online'));
     online.mockReturnValue(false);
+    window.dispatchEvent(new Event('offline'));
     stomp.drop();
+    expect(client.status).toBe('offline');
+    online.mockReturnValue(true);
+    window.dispatchEvent(new Event('online'));
 
-    expect(seen).toEqual(['connecting', 'online', 'offline', 'reconnecting', 'offline']);
+    expect(seen).toEqual(['connecting', 'online', 'offline', 'reconnecting']);
   });
 
   // Red when connecting without a network is shown as `connecting`, or a second connect() opens a second socket.

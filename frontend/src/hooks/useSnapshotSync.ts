@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { NeuroRobotEvent } from '@/types';
-import { initialSyncState, judgeEvent, type SyncState, type SyncVerdict } from '@/utils/syncRules';
+import {
+  initialSyncState,
+  judgeEvent,
+  type NotedVersions,
+  noteVersions,
+  skipToStep,
+  type SyncState,
+  type SyncVerdict,
+} from '@/utils/syncRules';
+
+export type { NotedVersions } from '@/utils/syncRules';
 
 /** Version counters of a fetched REST state (events.md section 5). */
 export interface SnapshotVersions {
@@ -34,8 +44,16 @@ export interface UseSnapshotSyncResult {
   syncing: boolean;
   /** Fetches the snapshot again and resets the version counters. */
   resync: () => Promise<void>;
-  /** Judges one live event; `gap` has already started the refetch, events meanwhile are buffered. */
+  /**
+   * Judges one live event. A `gap` event is kept and judged again after the refetch it starts
+   * (applied then through `applyEvent`); a step gap with `onStepGap` is handed to it instead.
+   */
   accept: (event: NeuroRobotEvent) => SyncDecision;
+  /**
+   * Reports versions learned from a REST command response (`stateVersion` of the player's own
+   * commands), so the next event is judged against them; never lowers a counter.
+   */
+  noteVersions: (versions: NotedVersions) => void;
 }
 
 /**
@@ -52,26 +70,45 @@ export function useSnapshotSync(options: SnapshotSyncOptions): UseSnapshotSyncRe
   const state = useRef<SyncState | null>(null);
   const buffer = useRef<NeuroRobotEvent[]>([]);
   const running = useRef<Promise<void> | null>(null);
+  /** A `resync()` or an applied buffered session event asked for one more load while one runs. */
+  const requested = useRef(false);
+  /** Versions noted since the last load; applied over the next fetched counters too. */
+  const noted = useRef<NotedVersions[]>([]);
 
   useEffect(() => {
     latest.current = options;
   });
 
-  /** Judges the buffered events against the current counters; true when one of them was a gap. */
+  /**
+   * Judges the buffered events against the current counters. On a gap that needs a load it keeps
+   * that event and the rest in the buffer and returns true.
+   */
   const drain = useCallback((): boolean => {
     const queued = buffer.current;
     buffer.current = [];
     const current = state.current;
     if (current === null) return false;
     let next = current;
-    for (const event of queued) {
+    for (const [position, event] of queued.entries()) {
       const result = judgeEvent(next, event);
+      const { onStepGap, refetchOnSessionEvent, applyEvent } = latest.current;
       if (result.verdict === 'gap') {
+        if (result.stepGapAttemptId !== null && onStepGap) {
+          next = skipToStep(next, event);
+          onStepGap(result.stepGapAttemptId);
+          continue;
+        }
         state.current = next;
+        buffer.current = queued.slice(position);
         return true;
       }
       next = result.state;
-      if (result.verdict === 'apply') latest.current.applyEvent(event);
+      if (result.verdict !== 'apply') continue;
+      applyEvent(event);
+      // A session event newer than the fetched state changed the player's own state too (events.md 5).
+      if (refetchOnSessionEvent === true && event.type.startsWith('session.') && event.sessionVersion > current.sessionVersion) {
+        requested.current = true;
+      }
     }
     state.current = next;
     return false;
@@ -82,13 +119,19 @@ export function useSnapshotSync(options: SnapshotSyncOptions): UseSnapshotSyncRe
     let followUps = 1;
     let again = true;
     while (again) {
-      again = false;
+      requested.current = false;
       try {
-        state.current = initialSyncState(await latest.current.fetchSnapshot());
-        // A gap found while the buffer is judged sets one follow-up load.
-        again = drain() && followUps-- > 0;
+        const fetched = initialSyncState(await latest.current.fetchSnapshot());
+        state.current = noted.current.reduce(noteVersions, fetched);
+        noted.current = [];
+        // A gap found while the buffer is judged sets one follow-up load; its events wait for it.
+        const gap = drain();
+        again = (gap && followUps-- > 0) || requested.current;
+        if (gap && !again) buffer.current = [];
       } catch {
         drain();
+        buffer.current = [];
+        again = requested.current;
       }
     }
     running.current = null;
@@ -96,6 +139,7 @@ export function useSnapshotSync(options: SnapshotSyncOptions): UseSnapshotSyncRe
   }, [drain]);
 
   const resync = useCallback((): Promise<void> => {
+    if (running.current !== null) requested.current = true;
     running.current ??= run();
     return running.current;
   }, [run]);
@@ -112,8 +156,14 @@ export function useSnapshotSync(options: SnapshotSyncOptions): UseSnapshotSyncRe
       state.current = result.state;
       if (result.verdict === 'gap') {
         const { onStepGap } = latest.current;
-        if (result.stepGapAttemptId !== null && onStepGap) onStepGap(result.stepGapAttemptId);
-        else void resync();
+        if (result.stepGapAttemptId !== null && onStepGap) {
+          state.current = skipToStep(result.state, event);
+          onStepGap(result.stepGapAttemptId);
+        } else {
+          // Judged again against the fetched counters (an equal version applies then).
+          buffer.current.push(event);
+          void resync();
+        }
       } else if (result.verdict === 'apply' && latest.current.refetchOnSessionEvent === true) {
         if (event.type.startsWith('session.')) void resync();
       }
@@ -122,5 +172,10 @@ export function useSnapshotSync(options: SnapshotSyncOptions): UseSnapshotSyncRe
     [resync],
   );
 
-  return { syncing, resync, accept };
+  const note = useCallback((versions: NotedVersions): void => {
+    if (state.current !== null) state.current = noteVersions(state.current, versions);
+    if (running.current !== null) noted.current.push(versions);
+  }, []);
+
+  return { syncing, resync, accept, noteVersions: note };
 }
