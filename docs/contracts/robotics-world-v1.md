@@ -230,6 +230,12 @@ from the level's start pose; episodes with an odd index start from a random free
 the goal, with a random heading, both drawn from the generator seeded with the episode seed. The
 map of training is the scored map of the level.
 
+Clarification (orchestrator, 10 Dec 2026): the trainer, not the world, applies `randomStartEvery`.
+`WorldAdapter.initialState(seed, stage, TRAINING)` returns the level's start pose when `seed == 0`
+and a random pose drawn from the generator seeded with `seed` for every other value. The trainer
+passes 0 for start-pose episodes and a non-zero episode seed for random-start episodes (an episode
+seed that derives to 0 is replaced by 1).
+
 ## 10. Architectures
 
 | | Level 1 | Level 2 |
