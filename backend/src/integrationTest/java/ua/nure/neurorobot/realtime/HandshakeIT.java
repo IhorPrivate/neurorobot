@@ -67,9 +67,12 @@ class HandshakeIT extends AbstractRealtimeIT {
         ParticipantPrincipal player = newParticipant();
         StompTestClient client = connect(player);
 
-        client.subscribePadded("/topic/session." + player.sessionId(), 70_000);
+        String topic = "/topic/session." + player.sessionId();
+        client.subscribePadded(topic, 70_000);
 
         assertThat(client.awaitClosed(WAIT, TimeUnit.SECONDS)).isTrue();
+        // the frame was rejected by the size limit, not accepted and closed for another reason
+        assertThat(subscriptions.await(player.getName(), topic, 1, TimeUnit.SECONDS)).as("subscription accepted").isFalse();
     }
 
     // I28: goes red when the container keeps its 8 KB text buffer (the 20 KB frame closes the socket).
