@@ -1,0 +1,4 @@
+# Allow-list of the backend image (BuildKit prefers this file to the root .dockerignore).
+*
+!backend/pom.xml
+!backend/src/main/**
