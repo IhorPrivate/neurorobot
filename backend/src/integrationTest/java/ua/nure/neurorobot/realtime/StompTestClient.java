@@ -6,7 +6,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.springframework.http.HttpHeaders;
-import org.springframework.messaging.converter.StringMessageConverter;
 import org.springframework.messaging.simp.stomp.StompFrameHandler;
 import org.springframework.messaging.simp.stomp.StompHeaders;
 import org.springframework.messaging.simp.stomp.StompSession;
@@ -34,7 +33,7 @@ public final class StompTestClient implements AutoCloseable {
     private volatile StompSession session;
 
     private StompTestClient() {
-        client.setMessageConverter(new StringMessageConverter());
+        // the default SimpleMessageConverter turns any body into text, whatever its content-type
     }
 
     /**
@@ -148,6 +147,12 @@ public final class StompTestClient implements AutoCloseable {
         @Override
         public void handleFrame(StompHeaders headers, Object payload) {
             errors.add(headers);
+        }
+
+        @Override
+        public void handleException(StompSession stompSession, org.springframework.messaging.simp.stomp.StompCommand command,
+                StompHeaders headers, byte[] payload, Throwable exception) {
+            System.err.println("StompTestClient: frame " + command + " " + headers + " not handled: " + exception);
         }
 
         @Override
