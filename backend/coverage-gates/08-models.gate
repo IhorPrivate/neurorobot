@@ -1,0 +1,5 @@
+# feature 08 models
+ua.nure.neurorobot.models.service.*
+ua.nure.neurorobot.models.config.*
+!ua.nure.neurorobot.models.service.NewModelVersion
+!ua.nure.neurorobot.models.service.RecordedStep
