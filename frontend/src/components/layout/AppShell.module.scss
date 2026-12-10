@@ -1,0 +1,53 @@
+@use '@/styles/mixins' as m;
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+.header {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.banner {
+  padding: var(--space-2) var(--space-4);
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-4);
+  overflow-y: auto;
+}
+
+.action {
+  padding: var(--space-3) var(--space-4) max(var(--space-3), env(safe-area-inset-bottom));
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+}
+
+.shell[data-variant='projector'] {
+  @include m.mq(projector) {
+    font-size: var(--font-size-l);
+
+    .header {
+      padding: var(--space-5) var(--space-7);
+      font-size: var(--font-size-2xl);
+    }
+
+    .main {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      gap: var(--space-6);
+      align-items: start;
+      padding: var(--space-6) var(--space-7);
+    }
+  }
+}
