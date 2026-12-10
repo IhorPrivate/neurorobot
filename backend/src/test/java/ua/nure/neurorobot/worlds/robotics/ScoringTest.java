@@ -25,6 +25,8 @@ class ScoringTest {
         Play.assertScore(result, "100.000", "100.000", "100.000");
         assertThat(result.simulatedTicks()).isEqualTo(9);
         assertThat(result.mistakes()).isEqualTo(0);
+        // twice the minimum: speed 50 on level 1 (against the tick limit 30 it would still be capped at 100)
+        Play.assertScore(score(true, 18, 0, 0, 0, 1), "100.000", "50.000", "75.000");
         // red when speed is computed against the tick limit instead of the theoretical minimum
     }
 

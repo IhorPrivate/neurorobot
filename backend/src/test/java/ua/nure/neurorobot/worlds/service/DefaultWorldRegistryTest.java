@@ -60,6 +60,12 @@ class DefaultWorldRegistryTest {
         verify(repository).findStamp("robotics", "1.0.0");
         assertThat(registry.get("robotics", "1.0.0")).isSameAs(world);
         assertThat(registry.listActive()).containsExactly(world.manifest());
+
+        // a version whose stored hash differs is not served after the refusal
+        WorldAdapter other = WorldTestSupport.variant("other-world", "1.0.0", "Other");
+        rowExists(other, "b".repeat(64), true);
+        assertThatThrownBy(() -> registry.register(other)).isInstanceOf(IllegalStateException.class);
+        assertThat(apiFailure(() -> registry.get("other-world", "1.0.0")).code()).isEqualTo(ProblemCode.WORLD_NOT_FOUND);
         // red when the adapter is stored before the hash check (a refused version would still be served)
     }
 
