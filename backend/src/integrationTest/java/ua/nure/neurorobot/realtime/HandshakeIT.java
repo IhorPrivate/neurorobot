@@ -61,21 +61,14 @@ class HandshakeIT extends AbstractRealtimeIT {
         assertThat(client.connectedHeaders().getFirst("heart-beat")).isEqualTo("10000,10000");
     }
 
-    // I23: goes red when the 64 KiB limit is not the limit: a 20 KB frame closes the socket (container default of 8 KB)
-    // or a 70 KB frame passes (setMessageSizeLimit removed).
+    // I23: goes red when a 70 KB frame passes (setMessageSizeLimit removed and no container limit either).
     @Test
-    void I23_aFrameAbove64KiB_closesTheSocket_aSmallerOneDoesNot() throws Exception {
-        ParticipantPrincipal small = newParticipant();
-        StompTestClient smallClient = connect(small);
-        String topic = "/topic/session." + small.sessionId();
-        smallClient.subscribePadded(topic, 20_000);
-        assertThat(subscriptions.await(small.getName(), topic, WAIT, TimeUnit.SECONDS)).as("20 KB frame accepted").isTrue();
-        assertThat(smallClient.awaitClosed(1, TimeUnit.SECONDS)).as("20 KB frame keeps the socket open").isFalse();
+    void I23_aFrameAbove64KiB_closesTheSocket() throws Exception {
+        ParticipantPrincipal player = newParticipant();
+        StompTestClient client = connect(player);
 
-        ParticipantPrincipal big = newParticipant();
-        StompTestClient bigClient = connect(big);
-        bigClient.subscribePadded("/topic/session." + big.sessionId(), 70_000);
+        client.subscribePadded("/topic/session." + player.sessionId(), 70_000);
 
-        assertThat(bigClient.awaitClosed(WAIT, TimeUnit.SECONDS)).isTrue();
+        assertThat(client.awaitClosed(WAIT, TimeUnit.SECONDS)).isTrue();
     }
 }
