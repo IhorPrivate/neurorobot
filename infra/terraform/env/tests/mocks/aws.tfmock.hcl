@@ -87,6 +87,7 @@ mock_resource "aws_acm_certificate_validation" {
 # an unset key_name is computed in the provider schema, so "" stands for "no key pair" (row E07)
 mock_resource "aws_instance" {
   defaults = {
+    id                           = "i-0test"
     primary_network_interface_id = "eni-0test"
     key_name                     = ""
   }
