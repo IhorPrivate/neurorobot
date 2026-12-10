@@ -4,3 +4,6 @@ ua.nure.neurorobot.realtime.*
 !ua.nure.neurorobot.realtime.service.Audience
 !ua.nure.neurorobot.realtime.service.RealtimeMessage
 !ua.nure.neurorobot.realtime.service.RealtimeDestinations
+# StompEventSender: the only uncovered branch is the implicit default of the switch over the four Audience values;
+# every case is reached by U24 and no fifth value exists.
+ua.nure.neurorobot.realtime.service.StompEventSender branches=85
