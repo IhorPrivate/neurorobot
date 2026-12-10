@@ -1,0 +1,18 @@
+{
+  "PaginationToken": "",
+  "ResourceTagMappingList": [
+    {
+      "ResourceARN": "arn:aws:ec2:eu-central-1:123456789012:instance/i-0123456789abcdef0",
+      "Tags": [
+        {
+          "Key": "app",
+          "Value": "neurorobot"
+        },
+        {
+          "Key": "env",
+          "Value": "demo"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+name: infra-lint
+
+# Lints the pipeline workflows and scripts and runs their bats tests. No AWS, no network after the tool installs.
+# Every step after the checkout runs even when an earlier one failed, so one run shows every red row.
+
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - '.github/workflows/**'
+      - 'infra/scripts/**'
+      - 'infra/compose/**'
+      - 'infra/docker/**'
+      - 'infra/terraform/env/outputs.tf'
+  push:
+    branches: [develop, main, 'sabotage/**']
+    paths:
+      - '.github/workflows/**'
+      - 'infra/scripts/**'
+      - 'infra/compose/**'
+      - 'infra/docker/**'
+      - 'infra/terraform/env/outputs.tf'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-lint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    if: ${{ !github.event.pull_request.draft }}
+    env:
+      ACTIONLINT_VERSION: '1.7.12'
+      BATS_VERSION: '1.13.0'
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install actionlint
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          base="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}"
+          tarball="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          checksums="actionlint_${ACTIONLINT_VERSION}_checksums.txt"
+          mkdir -p "$RUNNER_TEMP/actionlint"
+          cd "$RUNNER_TEMP/actionlint"
+          curl -fsSLO "$base/$tarball"
+          curl -fsSLO "$base/$checksums"
+          grep " ${tarball}\$" "$checksums" | sha256sum --check -
+          tar -xzf "$tarball" actionlint
+          echo "$RUNNER_TEMP/actionlint" >> "$GITHUB_PATH"
+
+      - name: Install bats-core
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "v${BATS_VERSION}" https://github.com/bats-core/bats-core "$RUNNER_TEMP/bats-core"
+          "$RUNNER_TEMP/bats-core/install.sh" "$RUNNER_TEMP/bats"
+          echo "$RUNNER_TEMP/bats/bin" >> "$GITHUB_PATH"
+
+      - name: actionlint
+        if: ${{ !cancelled() }}
+        run: actionlint -color
+
+      - name: shellcheck
+        if: ${{ !cancelled() }}
+        run: shellcheck -x infra/scripts/*.sh infra/scripts/remote/*.sh
+
+      - name: bash -n
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          for script in infra/scripts/*.sh infra/scripts/remote/*.sh infra/scripts/tests/helpers.bash infra/scripts/tests/stubs/*; do
+            bash -n "$script" || status=1
+          done
+          exit "$status"
+
+      - name: bats
+        if: ${{ !cancelled() }}
+        run: bats --print-output-on-failure -r infra/scripts/tests

@@ -1,0 +1,1 @@
+{ "HostedZones": [ { "Id": "/hostedzone/Z0123456789ABCDEFGHIJ", "Name": "example.org.", "CallerReference": "x", "Config": { "PrivateZone": false }, "ResourceRecordSetCount": 3 } ], "DNSName": "example.org", "IsTruncated": false, "MaxItems": "100" }
