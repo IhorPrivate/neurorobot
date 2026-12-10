@@ -8,7 +8,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ua.nure.neurorobot.auth.AdminSessionsRevoked;
 import ua.nure.neurorobot.auth.config.AuthProperties;
 import ua.nure.neurorobot.auth.dto.AdminLoginRequest;
 import ua.nure.neurorobot.auth.dto.AdminMeResponse;
