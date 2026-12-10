@@ -60,11 +60,14 @@ jobs:
         run: terraform -chdir=infra/terraform/env init -backend=false -input=false
 
       - name: print lock files
-        if: ${{ hashFiles('infra/terraform/bootstrap/.terraform.lock.hcl') == '' || hashFiles('infra/terraform/env/.terraform.lock.hcl') == '' }}
         run: |
           for stack in bootstrap env; do
+            lock="infra/terraform/$stack/.terraform.lock.hcl"
+            if git ls-files --error-unmatch "$lock" > /dev/null 2>&1; then
+              continue
+            fi
             echo "=====BEGIN $stack.lock====="
-            cat "infra/terraform/$stack/.terraform.lock.hcl"
+            cat "$lock"
             echo "=====END $stack.lock====="
           done
 
