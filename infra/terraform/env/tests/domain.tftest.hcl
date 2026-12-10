@@ -27,6 +27,16 @@ override_resource {
   }
 }
 
+# the backend task definition reads the app secret ARN; known at plan only through an override (R1-I3 rows)
+override_resource {
+  target          = aws_secretsmanager_secret.app
+  override_during = plan
+
+  values = {
+    arn = "arn:aws:secretsmanager:eu-central-1:123456789012:secret:neurorobot-demo/app-AbCdEf"
+  }
+}
+
 override_resource {
   target          = aws_lb_listener.http
   override_during = plan
