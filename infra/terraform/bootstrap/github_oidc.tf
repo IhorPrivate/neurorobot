@@ -75,6 +75,23 @@ locals {
         Resource = "arn:${local.partition}:secretsmanager:*:${local.account_id}:secret:rds!*"
       },
       {
+        Sid    = "AppSecret"
+        Effect = "Allow"
+        Action = [
+          "secretsmanager:CreateSecret",
+          "secretsmanager:DescribeSecret",
+          "secretsmanager:GetSecretValue",
+          "secretsmanager:PutSecretValue",
+          "secretsmanager:UpdateSecret",
+          "secretsmanager:DeleteSecret",
+          "secretsmanager:TagResource",
+          "secretsmanager:UntagResource",
+          "secretsmanager:GetResourcePolicy",
+          "secretsmanager:ListSecretVersionIds",
+        ]
+        Resource = "arn:${local.partition}:secretsmanager:*:${local.account_id}:secret:${var.app}-*"
+      },
+      {
         Sid    = "AppBuckets"
         Effect = "Allow"
         Action = "s3:*"
