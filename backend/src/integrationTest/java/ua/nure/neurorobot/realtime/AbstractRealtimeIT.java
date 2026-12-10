@@ -167,13 +167,37 @@ public abstract class AbstractRealtimeIT extends AbstractIT {
         }
     }
 
-    /** Subscribes and waits until the server accepted the SUBSCRIBE frame. */
+    /**
+     * Subscribes and waits until the subscription is live. The server confirms a SUBSCRIBE before the broker may have
+     * registered it, so probe messages are published until one arrives; the probes are drained before returning.
+     */
     protected BlockingQueue<Frame> subscribe(StompTestClient client, NrPrincipal principal, String destination)
             throws InterruptedException {
         BlockingQueue<Frame> frames = client.subscribe(destination);
         assertThat(subscriptions.await(principal.getName(), destination, WAIT, TimeUnit.SECONDS))
                 .as("subscription to " + destination + " accepted").isTrue();
+        RealtimeMessage probe = probeFor(principal, destination);
+        boolean live = false;
+        for (int attempt = 0; attempt < 50 && !live; attempt++) {
+            publisher.publishAfterCommit(probe);
+            live = frames.poll(200, TimeUnit.MILLISECONDS) != null;
+        }
+        assertThat(live).as("subscription to " + destination + " live").isTrue();
+        while (frames.poll(300, TimeUnit.MILLISECONDS) != null) {
+            // drain the remaining probes
+        }
         return frames;
+    }
+
+    private static RealtimeMessage probeFor(NrPrincipal principal, String destination) {
+        ProbeData data = new ProbeData("probe", -1);
+        if (principal instanceof ParticipantPrincipal player && destination.startsWith("/user/")) {
+            return new RealtimeMessage(player.sessionId(), Set.of(Audience.PLAYER), player.participantId(), "it.probe", data);
+        }
+        UUID sessionId = UUID.fromString(destination.substring(destination.indexOf('.') + 1));
+        Audience audience = destination.startsWith("/topic/admin.") ? Audience.ADMIN
+                : destination.startsWith("/topic/screen.") ? Audience.SCREEN : Audience.SESSION;
+        return new RealtimeMessage(sessionId, Set.of(audience), null, "it.probe", data);
     }
 
     /** A message with a test payload. */
