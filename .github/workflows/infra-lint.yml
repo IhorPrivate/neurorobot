@@ -62,9 +62,10 @@ jobs:
           "$RUNNER_TEMP/bats-core/install.sh" "$RUNNER_TEMP/bats"
           echo "$RUNNER_TEMP/bats/bin" >> "$GITHUB_PATH"
 
+      # SC2129 (style: several >> redirects in a row) is ignored: ci.yml, which this feature must not touch, has one
       - name: actionlint
         if: ${{ !cancelled() }}
-        run: actionlint -color
+        run: actionlint -color -ignore 'SC2129:style'
 
       - name: shellcheck
         if: ${{ !cancelled() }}
