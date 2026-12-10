@@ -1,6 +1,7 @@
-import { FEATURE } from '@/constants/features';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
 import type { NeuroRobotEvent } from '@/types';
-import { notImplemented } from '@/utils/notImplemented';
+import { initialSyncState, judgeEvent, type SyncState, type SyncVerdict } from '@/utils/syncRules';
 
 /** Version counters of a fetched REST state (events.md section 5). */
 export interface SnapshotVersions {
@@ -18,10 +19,14 @@ export interface SnapshotSyncOptions {
   fetchSnapshot: () => Promise<SnapshotVersions>;
   /** Applies one event that was buffered during a fetch and passed the rules, in arrival order. */
   applyEvent: (event: NeuroRobotEvent) => void;
+  /** Player: refetch after every applied `session.*` event (events.md 5, additional rules). */
+  refetchOnSessionEvent?: boolean;
+  /** Called with the attempt id when a step is missing; the default is a full `resync()`. */
+  onStepGap?: (attemptId: string) => void;
 }
 
 /** Verdict of the gap rule for one event. */
-export type SyncDecision = 'apply' | 'ignore' | 'gap';
+export type SyncDecision = SyncVerdict;
 
 /** Result of `useSnapshotSync`. */
 export interface UseSnapshotSyncResult {
@@ -35,12 +40,87 @@ export interface UseSnapshotSyncResult {
 
 /**
  * The gap rule of events.md section 5, implemented once: version counters, refetch on a gap,
- * buffering of events while a fetch runs.
+ * buffering of events while a fetch runs. A failed fetch keeps the old state; the next `resync`
+ * retries.
  *
  * @param options - the fetch and apply functions of the role
  * @returns `syncing`, `resync` and `accept`
- * @throws Error not implemented in the skeleton: feature/05-ui-kit
  */
 export function useSnapshotSync(options: SnapshotSyncOptions): UseSnapshotSyncResult {
-  return notImplemented(FEATURE.UI_KIT, options);
+  const [syncing, setSyncing] = useState(false);
+  const latest = useRef(options);
+  const state = useRef<SyncState | null>(null);
+  const buffer = useRef<NeuroRobotEvent[]>([]);
+  const running = useRef<Promise<void> | null>(null);
+
+  useEffect(() => {
+    latest.current = options;
+  });
+
+  /** Judges the buffered events against the current counters; true when one of them was a gap. */
+  const drain = useCallback((): boolean => {
+    const queued = buffer.current;
+    buffer.current = [];
+    const current = state.current;
+    if (current === null) return false;
+    let next = current;
+    for (const event of queued) {
+      const result = judgeEvent(next, event);
+      if (result.verdict === 'gap') {
+        state.current = next;
+        return true;
+      }
+      next = result.state;
+      if (result.verdict === 'apply') latest.current.applyEvent(event);
+    }
+    state.current = next;
+    return false;
+  }, []);
+
+  const run = useCallback(async (): Promise<void> => {
+    setSyncing(true);
+    let followUps = 1;
+    let again = true;
+    while (again) {
+      again = false;
+      try {
+        state.current = initialSyncState(await latest.current.fetchSnapshot());
+        // A gap found while the buffer is judged sets one follow-up load.
+        again = drain() && followUps-- > 0;
+      } catch {
+        drain();
+      }
+    }
+    running.current = null;
+    setSyncing(false);
+  }, [drain]);
+
+  const resync = useCallback((): Promise<void> => {
+    running.current ??= run();
+    return running.current;
+  }, [run]);
+
+  const accept = useCallback(
+    (event: NeuroRobotEvent): SyncDecision => {
+      const current = state.current;
+      if (running.current !== null || current === null) {
+        buffer.current.push(event);
+        if (running.current === null) void resync();
+        return 'ignore';
+      }
+      const result = judgeEvent(current, event);
+      state.current = result.state;
+      if (result.verdict === 'gap') {
+        const { onStepGap } = latest.current;
+        if (result.stepGapAttemptId !== null && onStepGap) onStepGap(result.stepGapAttemptId);
+        else void resync();
+      } else if (result.verdict === 'apply' && latest.current.refetchOnSessionEvent === true) {
+        if (event.type.startsWith('session.')) void resync();
+      }
+      return result.verdict;
+    },
+    [resync],
+  );
+
+  return { syncing, resync, accept };
 }

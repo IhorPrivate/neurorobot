@@ -1,18 +1,19 @@
-import { FEATURE } from '@/constants/features';
+import { Client, ReconnectionTimeMode, type StompSubscription } from '@stomp/stompjs';
+
+import { WS_PATH } from '@/constants/api';
+import { EVENT_TYPES } from '@/constants/events';
 import type { NeuroRobotEvent } from '@/types';
-import { notImplemented } from '@/utils/notImplemented';
+import type { ConnectionStatus } from '@/types/network';
+
+export type { ConnectionStatus };
 
 /*
  * The one STOMP client wrapper (docs/contracts/events.md, docs/architecture.md f.1). Nothing
- * else imports `@stomp/stompjs`. Types and destinations are frozen; `createRealtimeClient`
- * belongs to feature/05-ui-kit.
+ * else imports `@stomp/stompjs`. Types and destinations are frozen.
  */
 
 /** Role of a connection; it selects the cookie the handshake is authenticated with. */
 export type RealtimeRole = 'player' | 'admin' | 'screen';
-
-/** State of the socket as the interface shows it. */
-export type ConnectionStatus = 'idle' | 'connecting' | 'online' | 'reconnecting' | 'offline';
 
 /** One STOMP connection of one role. */
 export interface RealtimeClient {
@@ -28,13 +29,138 @@ export interface RealtimeClient {
   onStatus(listener: (status: ConnectionStatus) => void): () => void;
 }
 
+const HEART_BEAT_MS = 10_000;
+const RECONNECT_FIRST_MS = 1_000;
+const RECONNECT_MAX_MS = 10_000;
+
+/**
+ * Parses one message body; a body that is not an event envelope of events.md section 3 gives null.
+ *
+ * @param body - text of the STOMP message
+ */
+export function parseEvent(body: string): NeuroRobotEvent | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(body);
+  } catch {
+    return null;
+  }
+  if (typeof value !== 'object' || value === null) return null;
+  const { id, type, at, sessionVersion, data } = value as Record<string, unknown>;
+  const known = EVENT_TYPES.some((name) => name === type);
+  if (typeof id !== 'string' || typeof at !== 'string' || typeof sessionVersion !== 'number') return null;
+  if (!known || typeof data !== 'object' || data === null) return null;
+  // The envelope fields are checked above; the payload is trusted to be our own backend's (arch f.1).
+  return value as NeuroRobotEvent;
+}
+
+function socketUrl(role: RealtimeRole): string {
+  const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
+  return `${scheme}://${window.location.host}${WS_PATH}?role=${role}`;
+}
+
 /**
  * STOMP 1.2 over wss://<host>/ws?role=<role>, heart-beat 10 s, reconnect with backoff 1 s to 10 s.
  *
  * @param role - role of the connection
  */
 export function createRealtimeClient(role: RealtimeRole): RealtimeClient {
-  return notImplemented(FEATURE.UI_KIT, role);
+  const subscriptions = new Map<symbol, { destination: string; onEvent: (event: NeuroRobotEvent) => void }>();
+  const live = new Map<symbol, StompSubscription>();
+  const listeners = new Set<(status: ConnectionStatus) => void>();
+  let status: ConnectionStatus = 'idle';
+  let active = false;
+  let wasOnline = false;
+
+  const setStatus = (next: ConnectionStatus): void => {
+    if (next === status) return;
+    status = next;
+    listeners.forEach((listener) => {
+      listener(next);
+    });
+  };
+
+  const client = new Client();
+  client.brokerURL = socketUrl(role);
+  client.heartbeatIncoming = HEART_BEAT_MS;
+  client.heartbeatOutgoing = HEART_BEAT_MS;
+  client.reconnectDelay = RECONNECT_FIRST_MS;
+  client.maxReconnectDelay = RECONNECT_MAX_MS;
+  client.reconnectTimeMode = ReconnectionTimeMode.EXPONENTIAL;
+
+  const attach = (key: symbol): void => {
+    const entry = subscriptions.get(key);
+    if (!entry || !client.connected || live.has(key)) return;
+    live.set(
+      key,
+      client.subscribe(entry.destination, (message) => {
+        const event = parseEvent(message.body);
+        if (event) entry.onEvent(event);
+      }),
+    );
+  };
+
+  const lost = (): void => {
+    live.clear();
+    if (!active) return;
+    if (!navigator.onLine) setStatus('offline');
+    else setStatus(wasOnline ? 'reconnecting' : 'connecting');
+  };
+
+  client.onConnect = () => {
+    wasOnline = true;
+    live.clear();
+    for (const key of subscriptions.keys()) attach(key);
+    setStatus('online');
+  };
+  client.onWebSocketClose = lost;
+  client.onStompError = lost;
+
+  const onBrowserOffline = (): void => {
+    if (active) setStatus('offline');
+  };
+  const onBrowserOnline = (): void => {
+    if (active && status === 'offline') setStatus(wasOnline ? 'reconnecting' : 'connecting');
+  };
+
+  return {
+    get status(): ConnectionStatus {
+      return status;
+    },
+    connect(): void {
+      if (active) return;
+      active = true;
+      window.addEventListener('offline', onBrowserOffline);
+      window.addEventListener('online', onBrowserOnline);
+      setStatus(navigator.onLine ? 'connecting' : 'offline');
+      client.activate();
+    },
+    disconnect(): void {
+      active = false;
+      window.removeEventListener('offline', onBrowserOffline);
+      window.removeEventListener('online', onBrowserOnline);
+      live.clear();
+      void client.deactivate();
+      setStatus('idle');
+    },
+    subscribe(destination, onEvent): () => void {
+      const key = Symbol(destination);
+      subscriptions.set(key, { destination, onEvent });
+      attach(key);
+      return () => {
+        subscriptions.delete(key);
+        const handle = live.get(key);
+        live.delete(key);
+        if (handle && client.connected) handle.unsubscribe();
+      };
+    },
+    onStatus(listener): () => void {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
 }
 
 /**

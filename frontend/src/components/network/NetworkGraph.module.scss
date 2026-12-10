@@ -1,0 +1,135 @@
+@use '@/styles/mixins' as m;
+
+.graph {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.notice {
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-warning);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-m);
+}
+
+.heading {
+  fill: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.edge {
+  stroke: var(--color-text-muted);
+  stroke-linecap: round;
+  opacity: 0.85;
+
+  &[data-sign='positive'] {
+    stroke: var(--color-positive);
+  }
+
+  &[data-sign='negative'] {
+    stroke: var(--color-negative);
+  }
+
+  &[data-selected='true'] {
+    stroke: var(--color-accent);
+    opacity: 1;
+  }
+
+  &[data-changed='true'] {
+    stroke-dasharray: 6 3;
+  }
+
+  &[data-pulse='true'] {
+    stroke-dasharray: 8 6;
+
+    @include m.reduced-motion-safe {
+      animation: flow 1.2s linear infinite;
+    }
+  }
+}
+
+@keyframes flow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+.edgeLabel {
+  fill: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: var(--color-bg);
+  stroke-width: 3px;
+
+  &[data-sign='positive'] {
+    fill: var(--color-positive);
+  }
+
+  &[data-sign='negative'] {
+    fill: var(--color-negative);
+  }
+}
+
+.hit {
+  stroke: transparent;
+  cursor: pointer;
+
+  &:focus-visible {
+    @include m.focus-ring;
+  }
+}
+
+.node {
+  fill: var(--color-surface);
+  stroke: var(--color-border);
+  stroke-width: 2;
+
+  &[data-selectable='true'] {
+    cursor: pointer;
+  }
+
+  &[data-selected='true'] {
+    stroke: var(--color-accent);
+    stroke-width: 4;
+  }
+
+  &[data-chosen='true'] {
+    stroke: var(--color-accent);
+    stroke-width: 4;
+  }
+
+  &:focus-visible {
+    @include m.focus-ring;
+  }
+}
+
+.nodeLabel {
+  fill: var(--color-text);
+  font-size: var(--font-size-xs);
+}
+
+.nodeValue {
+  fill: var(--color-text);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.nodeBias {
+  fill: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.chosen {
+  fill: var(--color-accent);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+}

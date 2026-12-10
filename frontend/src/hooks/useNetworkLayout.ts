@@ -1,53 +1,34 @@
-import { FEATURE } from '@/constants/features';
+import { useMemo } from 'react';
+
+import { useWorld } from '@/hooks/useWorld';
 import type { ModelArchitecture } from '@/types';
-import { notImplemented } from '@/utils/notImplemented';
+import type { GraphSize, LayoutEdge, LayoutNode, NetworkLayout as Layout } from '@/types/network';
+import { computeLayout, neuronTitle } from '@/utils/networkLayout';
 
 /** Pixel size of the drawing area of `NetworkGraph`. */
-export interface NetworkLayoutSize {
-  width: number;
-  height: number;
-}
+export type NetworkLayoutSize = GraphSize;
 
-/** One neuron of the drawing. */
-export interface NetworkNode {
-  /** Index of the layer, 0 is the input layer. */
-  layer: number;
-  /** Index of the neuron in its layer. */
-  index: number;
-  x: number;
-  y: number;
-  /** Observation or action title for input and output neurons, a short name otherwise. */
-  label: string;
-}
+/** One neuron of the drawing; `layer` 0 is the input layer, the label is the world title or `Н{n}`. */
+export type NetworkNode = LayoutNode;
 
-/** One connection of the drawing. */
-export interface NetworkEdge {
-  /** Index of the source layer (index into `parameters.weights`). */
-  layer: number;
-  /** Neuron index in the source layer. */
-  from: number;
-  /** Neuron index in the target layer. */
-  to: number;
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-}
+/** One connection of the drawing; `layer` is the index into `parameters.weights`. */
+export type NetworkEdge = LayoutEdge;
 
 /** Result of `useNetworkLayout`. */
-export interface NetworkLayout {
-  nodes: NetworkNode[];
-  edges: NetworkEdge[];
-}
+export type NetworkLayout = Layout;
 
 /**
- * Positions of neurons and connections for `NetworkGraph`.
+ * Positions of neurons and connections for `NetworkGraph`, titled from the world of the session.
  *
  * @param architecture - layers of the model
  * @param size - drawing area in CSS pixels
  * @returns nodes and edges with coordinates
- * @throws Error not implemented in the skeleton: feature/05-ui-kit
  */
 export function useNetworkLayout(architecture: ModelArchitecture, size: NetworkLayoutSize): NetworkLayout {
-  return notImplemented(FEATURE.UI_KIT, architecture, size);
+  const { observationTitle, actionTitle } = useWorld();
+  const { width, height } = size;
+  return useMemo(
+    () => computeLayout(architecture, { width, height }, neuronTitle({ observationTitle, actionTitle })),
+    [architecture, width, height, observationTitle, actionTitle],
+  );
 }

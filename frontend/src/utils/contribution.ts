@@ -1,0 +1,91 @@
+import type { DecisionTraceResponse, TraceEdgeDto } from '@/types';
+import type { EdgeRef, NeuronRef } from '@/types/network';
+
+import { idKey } from './networkLayout';
+import { formatPlain, formatSigned } from './numberFormat';
+
+/** One term `input x weight` of a neuron's sum. */
+export interface ContributionTerm {
+  input: number;
+  weight: number;
+  contribution: number;
+}
+
+/** The arithmetic of one neuron in the trace. */
+export interface NeuronMath {
+  terms: ContributionTerm[];
+  bias: number;
+  weightedSum: number;
+  activation: number;
+}
+
+function term(edge: TraceEdgeDto): ContributionTerm {
+  return { input: edge.input, weight: edge.weight, contribution: edge.contribution };
+}
+
+/**
+ * The trace row of one edge, or null when the trace does not hold it.
+ *
+ * @param trace - decision trace
+ * @param edge - the weight
+ */
+export function edgeMath(trace: DecisionTraceResponse, edge: EdgeRef): ContributionTerm | null {
+  const found = trace.edges.find((e) => e.layer === edge.layer && e.from === edge.from && e.to === edge.to);
+  return found ? term(found) : null;
+}
+
+/**
+ * Terms, bias, sum and activation of one neuron, or null when the trace does not hold it.
+ *
+ * @param trace - decision trace
+ * @param neuron - the neuron (`layer` >= 1)
+ */
+export function neuronMath(trace: DecisionTraceResponse, neuron: NeuronRef): NeuronMath | null {
+  const row = trace.layers.find((l) => l.index === neuron.layer)?.neurons.find((n) => n.index === neuron.index);
+  if (!row) return null;
+  const terms = trace.edges
+    .filter((e) => e.layer === neuron.layer - 1 && e.to === neuron.index)
+    .sort((a, b) => a.from - b.from)
+    .map(term);
+  return { terms, bias: row.bias, weightedSum: row.weightedSum, activation: row.activation };
+}
+
+function compact(value: number): string {
+  const text = formatPlain(value, 2);
+  return text.includes(',') ? text.replace(/,?0+$/, '') : text;
+}
+
+/**
+ * One line of the sum: `1 × (+0,70) + 1 × (−0,50) = +0,20`; a bias that shows as 0,00 is left out.
+ *
+ * @param terms - the terms of the neuron
+ * @param bias - the neuron's bias
+ * @param sum - the weighted sum
+ */
+export function mathLine(terms: readonly ContributionTerm[], bias: number, sum: number): string {
+  const parts = terms.map((t) => `${compact(t.input)} × (${formatSigned(t.weight, 2)})`);
+  if (formatSigned(bias, 2) !== formatSigned(0, 2)) parts.push(`(${formatSigned(bias, 2)})`);
+  return `${parts.join(' + ')} = ${formatSigned(sum, 2)}`;
+}
+
+/**
+ * The edges with the largest absolute contribution into each target neuron.
+ *
+ * @param trace - decision trace
+ * @param perNeuron - how many edges to keep per target neuron
+ */
+export function topContributions(trace: DecisionTraceResponse, perNeuron: number): EdgeRef[] {
+  const groups = new Map<string, TraceEdgeDto[]>();
+  for (const edge of trace.edges) {
+    const key = idKey(edge.layer, edge.to);
+    groups.set(key, [...(groups.get(key) ?? []), edge]);
+  }
+  const result: EdgeRef[] = [];
+  for (const group of groups.values()) {
+    group
+      .sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution) || a.from - b.from)
+      .slice(0, perNeuron)
+      .forEach((e) => result.push({ layer: e.layer, from: e.from, to: e.to }));
+  }
+  return result;
+}
