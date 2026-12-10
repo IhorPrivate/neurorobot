@@ -1,0 +1,2758 @@
+openapi: 3.1.0
+info:
+  title: NeuroRobot API
+  version: 1.0.0
+  summary: Frozen REST contract of the NeuroRobot backend (Java 25, Spring Boot 4.1, modular monolith).
+  description: |
+    Source: master specification v1.0, section 21, plus the routes the flows need.
+    Realtime events are described in `events.md`; the database in `V1__init.sql`.
+
+    ## Conventions
+
+    **Authentication.** Opaque random tokens (32 bytes, base64url) in cookies; the database stores only
+    the SHA-256 hash. There is no server HTTP session. Three independent cookies, all
+    `HttpOnly; Secure; SameSite=Strict; Path=/`:
+
+    | Cookie | Role | Issued by | Lifetime |
+    |---|---|---|---|
+    | `nr_admin` | teacher | `POST /admin/login` | 12 h |
+    | `nr_player` | participant | `POST /join`, `POST /recover` | until the session expires |
+    | `nr_screen` | projector, read-only | `POST /screen/{sessionId}/access` | until the session expires |
+
+    A participant cookie is bound to one participant of one session, a screen cookie to one session.
+
+    **CSRF.** Double-submit token. `GET /csrf` sets the readable cookie `XSRF-TOKEN`; every `POST`,
+    `PUT`, `PATCH` and `DELETE` must send the same value in the header `X-XSRF-TOKEN` (these are the
+    axios defaults). A missing or wrong token gives `403` with code `CSRF_INVALID`.
+
+    **Commands.** Every mutation of versioned game state carries `commandId` (UUID chosen by the client,
+    one per user intent, reused on retry) and `expectedStateVersion`:
+    - player commands compare `expectedStateVersion` with the participant's state version
+      (`PlayerSnapshot.version`);
+    - admin session commands compare it with the session version (`SessionSnapshot.version`).
+
+    Processing order: (1) a known `commandId` with the same body returns the stored response again
+    (same status, header `Idempotent-Replay: true`) and changes nothing; a known `commandId` with a
+    different body gives `409 COMMAND_ID_REUSED`; (2) a version mismatch gives
+    `409 STATE_VERSION_CONFLICT` with `currentStateVersion`; (3) state-machine guards; (4) rules;
+    (5) the change, the version increment and the receipt commit in one transaction; (6) events are
+    published after the commit.
+    `createSession` and `joinSession` carry `commandId` only (no state exists yet). Login, logout, CSRF
+    bootstrap, recovery, screen access, screen-token rotation and heartbeat are not versioned commands.
+
+    **Responses of mutations** return the changed resource and the new `stateVersion`; the full
+    authoritative state is always `GET /player/me/snapshot` (player) or the dashboard (admin).
+
+    **Errors.** RFC 9457 problem details, media type `application/problem+json`, with the extension
+    members `code` (machine-readable, see `ProblemCode`), `errors` (field errors, on 400),
+    `currentStateVersion` (on `STATE_VERSION_CONFLICT`) and `retryAfterSeconds` (on 429).
+
+    | Status | Meaning here |
+    |---|---|
+    | 400 | malformed JSON or Bean Validation failure |
+    | 401 | missing, expired or revoked cookie; wrong credentials |
+    | 403 | authenticated but not allowed (other session, other role); CSRF failure |
+    | 404 | unknown id, or a resource of another participant |
+    | 409 | state version conflict, reused command id, state-machine conflict (paused, wrong stage, attempt or training in progress) |
+    | 422 | well-formed request that breaks a game rule (attempt limit, balance, architecture, limits) |
+    | 429 | rate limit; header `Retry-After` |
+
+    **Numbers.** Scores are decimals 0..100 rounded half-up to 3 places. Seeds are integers
+    0..2^53-1. Timestamps are ISO-8601 UTC. Weights, biases, activations and Q-values are finite
+    doubles; the server never emits NaN or Infinity.
+
+    **Privacy.** No route returns another participant's weights, attempts or credentials to a
+    participant. Admin inspector routes are read-only. Screen routes return public data only.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: /api/v1
+    description: Same origin as the SPA (nginx proxies /api and /ws to the backend).
+tags:
+  - name: Auth
+    description: Module `auth`. Admin login, CSRF, screen access.
+  - name: Worlds
+    description: Module `worlds`. Installed thematic worlds.
+  - name: Sessions
+    description: Module `sessions`. Session life cycle and teacher commands.
+  - name: Participants
+    description: Module `participants`. Session lookup for joining, join, recovery, readiness, presence.
+  - name: Sync
+    description: Module `sync`. Authoritative snapshots for reconnect - player, teacher dashboard, projector.
+  - name: Models
+    description: Module `models`. Architecture, weights, versions, diff, decision trace.
+  - name: Training
+    description: Module `training`. Reinforcement-learning jobs.
+  - name: Wallet
+    description: Module `wallet`. Currency ledger and shop.
+  - name: Attempts
+    description: Module `attempts`. Scored runs and replays.
+  - name: Scores
+    description: Module `scores`. Public leaderboard.
+security: []
+
+paths:
+  # ------------------------------------------------------------------ auth
+  /csrf:
+    get:
+      operationId: getCsrfToken
+      tags: [Auth]
+      summary: CSRF bootstrap. Sets the cookie XSRF-TOKEN and returns the same token.
+      security: []
+      responses:
+        '200':
+          description: Token issued (or the current one repeated).
+          headers:
+            Set-Cookie:
+              description: "`XSRF-TOKEN=<token>; Secure; SameSite=Strict; Path=/` (not HttpOnly)."
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CsrfTokenResponse'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /admin/login:
+    post:
+      operationId: adminLogin
+      tags: [Auth]
+      summary: Teacher login. Sets the cookie nr_admin.
+      description: Limited to 5 attempts per minute per client address; the answer never tells whether the user name exists.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdminLoginRequest'}
+      responses:
+        '200':
+          description: Logged in.
+          headers:
+            Set-Cookie:
+              description: "`nr_admin=<token>; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=43200`."
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminMeResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401':
+          description: "`INVALID_CREDENTIALS`."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /admin/logout:
+    post:
+      operationId: adminLogout
+      tags: [Auth]
+      summary: Revokes the admin token and clears the cookie.
+      security:
+        - adminCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Logged out.
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /admin/me:
+    get:
+      operationId: getAdminMe
+      tags: [Auth]
+      summary: The authenticated teacher.
+      security:
+        - adminCookie: []
+      responses:
+        '200':
+          description: Current admin.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminMeResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /screen/{sessionId}/access:
+    post:
+      operationId: openScreenAccess
+      tags: [Auth]
+      summary: Exchanges the read-only screen token (from the screen URL) for the cookie nr_screen.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScreenAccessRequest'}
+      responses:
+        '200':
+          description: Screen access granted.
+          headers:
+            Set-Cookie:
+              description: "`nr_screen=<token>; HttpOnly; Secure; SameSite=Strict; Path=/`."
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScreenAccessResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401':
+          description: "`SCREEN_TOKEN_INVALID` (unknown session, wrong or rotated token; one answer for all)."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  # ------------------------------------------------------------------ worlds
+  /admin/worlds:
+    get:
+      operationId: listWorlds
+      tags: [Worlds]
+      summary: Installed active worlds the teacher can choose from.
+      security:
+        - adminCookie: []
+      responses:
+        '200':
+          description: Worlds, ordered by title.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WorldListResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  # ------------------------------------------------------------------ sessions
+  /admin/sessions:
+    post:
+      operationId: createSession
+      tags: [Sessions]
+      summary: Creates a session in LOBBY with its join code and the read-only screen token.
+      description: The screen token is returned only here and by `rotateScreenToken`.
+      security:
+        - adminCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateSessionRequest'}
+      responses:
+        '201':
+          description: Session created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CreateSessionResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404':
+          description: "`WORLD_NOT_FOUND`."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '409':
+          description: "`ACTIVE_SESSION_EXISTS` (one live session per admin) or `COMMAND_ID_REUSED`."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '422':
+          description: "`WORLD_NOT_ACTIVE`."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+    get:
+      operationId: listAdminSessions
+      tags: [Sessions]
+      summary: The teacher's sessions, newest first (at most 20); the live one, if any, is first.
+      security:
+        - adminCookie: []
+      responses:
+        '200':
+          description: Sessions of this admin.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminSessionListResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /admin/sessions/{sessionId}/start:
+    post:
+      operationId: startSession
+      tags: [Sessions]
+      summary: LOBBY to ACTIVE, stage 1. Opens stage 1 for every participant.
+      security:
+        - adminCookie: []
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SessionCommandRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/SessionCommandOk'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/SessionConflict'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /admin/sessions/{sessionId}/pause:
+    post:
+      operationId: pauseSession
+      tags: [Sessions]
+      summary: Global pause. Freezes simulations, training, purchases and model edits.
+      security:
+        - adminCookie: []
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PauseSessionRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/SessionCommandOk'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/SessionConflict'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /admin/sessions/{sessionId}/resume:
+    post:
+      operationId: resumeSession
+      tags: [Sessions]
+      summary: Ends the pause; frozen simulations and training continue from their checkpoints.
+      security:
+        - adminCookie: []
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SessionCommandRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/SessionCommandOk'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/SessionConflict'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /admin/sessions/{sessionId}/unlock:
+    post:
+      operationId: unlockStage
+      tags: [Sessions]
+      summary: Closes the current stage for everyone and opens the next one.
+      description: |
+        Allowed while paused (the session stays paused). Running scored attempts of the closed stage
+        become `ABORTED` (`STAGE_CLOSED`); best scores already reached are kept. Running training jobs
+        stop at the next episode boundary and are finalised with the episodes done.
+      security:
+        - adminCookie: []
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UnlockStageRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/SessionCommandOk'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/SessionConflict'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /admin/sessions/{sessionId}/finish:
+    post:
+      operationId: finishSession
+      tags: [Sessions]
+      summary: Ends the session and freezes the final leaderboard.
+      description: Allowed from ACTIVE (paused or not). Running attempts become `ABORTED` (`SESSION_FINISHED`); running training jobs are cancelled.
+      security:
+        - adminCookie: []
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SessionCommandRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/SessionCommandOk'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/SessionConflict'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /admin/sessions/{sessionId}/cancel:
+    post:
+      operationId: cancelSession
+      tags: [Sessions]
+      summary: Abandons a LOBBY or ACTIVE session without a final table, so that a new one can be created.
+      security:
+        - adminCookie: []
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SessionCommandRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/SessionCommandOk'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/SessionConflict'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /admin/sessions/{sessionId}/screen-token:
+    post:
+      operationId: rotateScreenToken
+      tags: [Sessions]
+      summary: Issues a new screen token and URL; the previous token and its cookies stop working.
+      security:
+        - adminCookie: []
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: New screen token.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScreenTokenResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: "`SESSION_FINISHED` (the session is FINISHED or CANCELLED)."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /admin/sessions/{sessionId}/dashboard:
+    get:
+      operationId: getAdminDashboard
+      tags: [Sync]
+      summary: Authoritative teacher view. Session, participants, leaderboard, analytics, timer.
+      security:
+        - adminCookie: []
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: Dashboard.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminDashboard'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /sessions/by-code/{code}:
+    get:
+      operationId: lookupSessionByCode
+      tags: [Participants]
+      summary: Public lookup for the join screen. Is this code valid and joinable, and which avatar options exist.
+      description: Limited to 30 requests per minute per client address.
+      security: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: {$ref: '#/components/schemas/SessionCode'}
+      responses:
+        '200':
+          description: Session found.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SessionLookupResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /screen/{sessionId}/session:
+    get:
+      operationId: getScreenSession
+      tags: [Sync]
+      summary: What the projector needs besides the leaderboard. Session state, join URL for the QR code, head count.
+      security:
+        - screenCookie: []
+        - adminCookie: []
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: Public session view.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScreenSessionResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  # ------------------------------------------------------------------ participants
+  /join:
+    post:
+      operationId: joinSession
+      tags: [Participants]
+      summary: Joins a session by code without an account. Sets the cookie nr_player.
+      description: |
+        Creates the participant, its state, both stage rows, the initial model (through the models
+        module) and the start budget (through the wallet module) in one transaction. Late joining is
+        allowed while the session is ACTIVE. The recovery code is shown once. A retry with the same
+        `commandId` and alias returns the same participant with a fresh token and a fresh recovery code.
+        Limited to 10 requests per minute per client address.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/JoinRequest'}
+      responses:
+        '201':
+          description: Joined.
+          headers:
+            Set-Cookie:
+              description: "`nr_player=<token>; HttpOnly; Secure; SameSite=Strict; Path=/`."
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JoinResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404':
+          description: "`SESSION_NOT_FOUND` (unknown code)."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '409':
+          description: "`ALIAS_TAKEN`, `SESSION_NOT_JOINABLE` (FINISHED or CANCELLED) or `COMMAND_ID_REUSED`."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '422':
+          description: "`ALIAS_REJECTED` (moderation list) or `SESSION_FULL`."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /recover:
+    post:
+      operationId: recoverParticipant
+      tags: [Participants]
+      summary: Returns to an existing participant with the personal recovery code. Rotates the token.
+      description: The previous cookie stops working. The recovery code itself stays valid. Limited to 5 requests per minute per client address.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RecoverRequest'}
+      responses:
+        '200':
+          description: Recovered.
+          headers:
+            Set-Cookie:
+              description: "`nr_player=<new token>; HttpOnly; Secure; SameSite=Strict; Path=/`."
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecoverResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401':
+          description: "`RECOVERY_FAILED` (unknown session code or wrong recovery code; one answer for both)."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /player/ready:
+    post:
+      operationId: setReady
+      tags: [Participants]
+      summary: Lobby readiness toggle (JOINED and READY).
+      security:
+        - participantCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReadyRequest'}
+      responses:
+        '200':
+          description: Status stored.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ParticipantCommandResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: "`STATE_VERSION_CONFLICT`, `COMMAND_ID_REUSED` or `SESSION_NOT_IN_LOBBY`."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /player/heartbeat:
+    post:
+      operationId: heartbeat
+      tags: [Participants]
+      summary: Presence signal every 15 s; also returns the current versions so that a client with a dead socket notices a gap.
+      description: Not a versioned command. A participant without a heartbeat or socket for 45 s is shown offline.
+      security:
+        - participantCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Presence recorded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HeartbeatResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /player/stage/complete:
+    post:
+      operationId: completeStage
+      tags: [Participants]
+      summary: The participant declares the current stage done and waits for the teacher (stage OPEN to WAITING).
+      description: Not reversible for that stage. Happens automatically when the last allowed attempt is settled.
+      security:
+        - participantCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StageCompleteRequest'}
+      responses:
+        '200':
+          description: Stage marked WAITING.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ParticipantCommandResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/PlayerConflict'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /player/me/snapshot:
+    get:
+      operationId: getPlayerSnapshot
+      tags: [Sync]
+      summary: Full authoritative state of the participant, for first load, reconnect and event gaps.
+      security:
+        - participantCookie: []
+      responses:
+        '200':
+          description: Snapshot.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlayerSnapshot'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  # ------------------------------------------------------------------ models (player)
+  /player/model:
+    get:
+      operationId: getCurrentModel
+      tags: [Models]
+      summary: The participant's current model, or one of the participant's own versions.
+      security:
+        - participantCookie: []
+      parameters:
+        - $ref: '#/components/parameters/ModelIdQuery'
+      responses:
+        '200':
+          description: Model with architecture and parameters.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ModelDto'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /player/model/versions:
+    get:
+      operationId: listModelVersions
+      tags: [Models]
+      summary: Version history of the participant's model (newest first), for comparison and rollback.
+      security:
+        - participantCookie: []
+      responses:
+        '200':
+          description: Versions without parameters.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ModelHistoryResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /player/model/architecture:
+    put:
+      operationId: changeArchitecture
+      tags: [Models]
+      summary: Replaces the hidden layers. Creates a new model version with freshly initialised weights.
+      description: Inputs and outputs are fixed by the world. Initial weights come from a seed derived from the participant and the new revision, so the result is reproducible.
+      security:
+        - participantCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ArchitectureRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/ModelCommandOk'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/PlayerConflict'}
+        '422':
+          description: "`ARCHITECTURE_NOT_ALLOWED` (not in the level's list) or `MODEL_VERSION_LIMIT`."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /player/model/weights:
+    patch:
+      operationId: patchWeights
+      tags: [Models]
+      summary: Sets individual weights and biases by hand. Creates a new model version (MANUAL_WEIGHTS).
+      security:
+        - participantCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WeightsPatchRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/ModelCommandOk'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/PlayerConflict'}
+        '422':
+          description: "`WEIGHT_NOT_EDITABLE` (stage or selector), `WEIGHT_INDEX_OUT_OF_RANGE` or `MODEL_VERSION_LIMIT`."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /player/model/rollback:
+    post:
+      operationId: rollbackModel
+      tags: [Models]
+      summary: Makes an earlier own version current again, as a new version (ROLLBACK). Free of charge.
+      security:
+        - participantCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RollbackRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/ModelCommandOk'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404':
+          description: "`MODEL_NOT_FOUND` (unknown id or a model of another participant)."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '409': {$ref: '#/components/responses/PlayerConflict'}
+        '422':
+          description: "`ROLLBACK_TARGET_INVALID` (the target is the current model, or its architecture is not allowed at this stage) or `MODEL_VERSION_LIMIT`."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /player/model/diff:
+    get:
+      operationId: getModelDiff
+      tags: [Models]
+      summary: Before and after of every weight and bias between two own versions.
+      description: Defaults - `to` is the current model, `from` is its parent.
+      security:
+        - participantCookie: []
+      parameters:
+        - $ref: '#/components/parameters/DiffFrom'
+        - $ref: '#/components/parameters/DiffTo'
+      responses:
+        '200':
+          description: Difference; `comparable` is false when the two architectures differ.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ModelDiffResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /player/model/trace:
+    get:
+      operationId: getDecisionTrace
+      tags: [Models]
+      summary: Show the math. The real forward pass of a model for one observation.
+      description: |
+        Two modes, exactly one must be used:
+        - `observation` (and optionally `modelId`): a static situation chosen in the lab;
+        - `attemptId` and `stepNo`: a recorded step, computed with the model frozen for that attempt.
+        The numbers come from the same inference code the simulation uses.
+      security:
+        - participantCookie: []
+      parameters:
+        - $ref: '#/components/parameters/ModelIdQuery'
+        - $ref: '#/components/parameters/ObservationQuery'
+        - $ref: '#/components/parameters/AttemptIdQuery'
+        - $ref: '#/components/parameters/StepNoQuery'
+      responses:
+        '200':
+          description: Activations, weighted sums, contributions and action scores.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DecisionTraceResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422':
+          description: "`OBSERVATION_SIZE_MISMATCH` or `OBSERVATION_OUT_OF_RANGE`."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  # ------------------------------------------------------------------ training
+  /player/train:
+    post:
+      operationId: startTraining
+      tags: [Training]
+      summary: Buys a training pack and queues the job. Progress arrives as events; the result is a new model version.
+      description: |
+        The price is charged in the same transaction that creates the job. One unfinished job per
+        participant. A job that fails is refunded automatically.
+      security:
+        - participantCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrainRequest'}
+      responses:
+        '202':
+          description: Job queued.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrainResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/PlayerConflict'}
+        '422':
+          description: "`INSUFFICIENT_BALANCE`, `PACK_NOT_AVAILABLE` (unknown key or wrong stage), `PACK_LIMIT_REACHED` or `STRATEGY_NOT_ALLOWED`."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /player/train/{jobId}:
+    get:
+      operationId: getTrainingJob
+      tags: [Training]
+      summary: Status, progress and per-episode summaries of one own training job.
+      security:
+        - participantCookie: []
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Job with `episodes`.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrainingJobDto'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  # ------------------------------------------------------------------ wallet
+  /player/shop:
+    get:
+      operationId: getShopCatalogue
+      tags: [Wallet]
+      summary: Shop catalogue of the session's world with prices, and what this participant may buy now.
+      security:
+        - participantCookie: []
+      responses:
+        '200':
+          description: Catalogue.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ShopCatalogueResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /player/upgrades:
+    post:
+      operationId: purchaseUpgrade
+      tags: [Wallet]
+      summary: Buys an upgrade of kind SENSOR. Training packs are bought through `startTraining`.
+      description: A sensor extends the input layer; the new input weights start at 0, so behaviour is unchanged until the model is trained or edited. The result is a new model version (UPGRADE).
+      security:
+        - participantCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PurchaseRequest'}
+      responses:
+        '200':
+          description: Bought and applied.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PurchaseResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/PlayerConflict'}
+        '422':
+          description: "`INSUFFICIENT_BALANCE`, `UPGRADE_NOT_AVAILABLE` (unknown key, wrong stage or a training pack) or `UPGRADE_ALREADY_OWNED`."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /player/wallet/transactions:
+    get:
+      operationId: getWalletHistory
+      tags: [Wallet]
+      summary: Balance and the immutable list of grants and spends, newest first.
+      security:
+        - participantCookie: []
+      responses:
+        '200':
+          description: Wallet history.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WalletHistoryResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  # ------------------------------------------------------------------ attempts
+  /player/attempts:
+    post:
+      operationId: startAttempt
+      tags: [Attempts]
+      summary: Starts a scored run with the current model frozen. The server runs it tick by tick.
+      description: |
+        The model version, the seed and the attempt number are fixed at start. Steps arrive as
+        `attempt.step` events and the result as `attempt.finished`; both are also readable through the
+        snapshot and the replay. The run continues if the client disconnects.
+      security:
+        - participantCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StartAttemptRequest'}
+      responses:
+        '201':
+          description: Attempt started (status RUNNING).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StartAttemptResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/PlayerConflict'}
+        '422':
+          description: "`ATTEMPT_LIMIT_REACHED` (3 per stage) or `NO_MODEL`."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+    get:
+      operationId: listAttempts
+      tags: [Attempts]
+      summary: The participant's own scored attempts, by stage and attempt number.
+      security:
+        - participantCookie: []
+      parameters:
+        - $ref: '#/components/parameters/StageQuery'
+      responses:
+        '200':
+          description: Attempts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttemptListResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /player/attempts/{attemptId}/replay:
+    get:
+      operationId: getAttemptReplay
+      tags: [Attempts]
+      summary: Every recorded step of one own attempt, with the frozen model and the scene.
+      description: For a RUNNING attempt it returns the steps recorded so far.
+      security:
+        - participantCookie: []
+      parameters:
+        - $ref: '#/components/parameters/AttemptId'
+      responses:
+        '200':
+          description: Replay.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttemptReplay'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  # ------------------------------------------------------------------ admin inspector (read-only)
+  /admin/sessions/{sessionId}/participants/{participantId}/model:
+    get:
+      operationId: inspectModel
+      tags: [Models]
+      summary: Inspector. A participant's current model, or one of its versions.
+      security:
+        - adminCookie: []
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/ParticipantId'
+        - $ref: '#/components/parameters/ModelIdQuery'
+      responses:
+        '200':
+          description: Model with architecture and parameters.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ModelDto'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /admin/sessions/{sessionId}/participants/{participantId}/model/versions:
+    get:
+      operationId: inspectModelVersions
+      tags: [Models]
+      summary: Inspector. Version history of a participant's model.
+      security:
+        - adminCookie: []
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/ParticipantId'
+      responses:
+        '200':
+          description: Versions without parameters.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ModelHistoryResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /admin/sessions/{sessionId}/participants/{participantId}/model/diff:
+    get:
+      operationId: inspectModelDiff
+      tags: [Models]
+      summary: Inspector. Before and after between two versions of a participant's model.
+      security:
+        - adminCookie: []
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/ParticipantId'
+        - $ref: '#/components/parameters/DiffFrom'
+        - $ref: '#/components/parameters/DiffTo'
+      responses:
+        '200':
+          description: Difference.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ModelDiffResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /admin/sessions/{sessionId}/participants/{participantId}/model/trace:
+    get:
+      operationId: inspectDecisionTrace
+      tags: [Models]
+      summary: Inspector. Show the math for a participant's model (same two modes as the player route).
+      security:
+        - adminCookie: []
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/ParticipantId'
+        - $ref: '#/components/parameters/ModelIdQuery'
+        - $ref: '#/components/parameters/ObservationQuery'
+        - $ref: '#/components/parameters/AttemptIdQuery'
+        - $ref: '#/components/parameters/StepNoQuery'
+      responses:
+        '200':
+          description: Decision trace.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DecisionTraceResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422':
+          description: "`OBSERVATION_SIZE_MISMATCH` or `OBSERVATION_OUT_OF_RANGE`."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /admin/sessions/{sessionId}/participants/{participantId}/attempts:
+    get:
+      operationId: inspectAttempts
+      tags: [Attempts]
+      summary: Inspector. A participant's scored attempts.
+      security:
+        - adminCookie: []
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/ParticipantId'
+        - $ref: '#/components/parameters/StageQuery'
+      responses:
+        '200':
+          description: Attempts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttemptListResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /admin/sessions/{sessionId}/participants/{participantId}/attempts/{attemptId}/replay:
+    get:
+      operationId: inspectAttemptReplay
+      tags: [Attempts]
+      summary: Inspector. Step-by-step replay of a participant's attempt.
+      security:
+        - adminCookie: []
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/ParticipantId'
+        - $ref: '#/components/parameters/AttemptId'
+      responses:
+        '200':
+          description: Replay.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttemptReplay'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  # ------------------------------------------------------------------ scores
+  /screen/{sessionId}/leaderboard:
+    get:
+      operationId: getLeaderboard
+      tags: [Scores]
+      summary: Public leaderboard without secrets. Overall, quality and speed tables.
+      description: After `finishSession` it returns the frozen final table (`final` is true).
+      security:
+        - screenCookie: []
+        - adminCookie: []
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: Leaderboard.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LeaderboardView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+components:
+  securitySchemes:
+    adminCookie:
+      type: apiKey
+      in: cookie
+      name: nr_admin
+      description: Opaque teacher token. HttpOnly, Secure, SameSite=Strict. SHA-256 hash in `admin_auth_sessions`.
+    participantCookie:
+      type: apiKey
+      in: cookie
+      name: nr_player
+      description: Opaque participant token bound to one participant of one session. Hash in `participant_credentials`.
+    screenCookie:
+      type: apiKey
+      in: cookie
+      name: nr_screen
+      description: Read-only projector token bound to one session. Hash in `game_sessions.screen_token_hash`.
+
+  parameters:
+    CsrfToken:
+      name: X-XSRF-TOKEN
+      in: header
+      required: true
+      description: Value of the cookie `XSRF-TOKEN` (double-submit CSRF token).
+      schema: {type: string, minLength: 16, maxLength: 128}
+    SessionId:
+      name: sessionId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    ParticipantId:
+      name: participantId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    AttemptId:
+      name: attemptId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    ModelIdQuery:
+      name: modelId
+      in: query
+      required: false
+      description: A model version of the same participant. Default - the current model.
+      schema: {type: string, format: uuid}
+    DiffFrom:
+      name: from
+      in: query
+      required: false
+      description: Older model version. Default - the parent of `to`.
+      schema: {type: string, format: uuid}
+    DiffTo:
+      name: to
+      in: query
+      required: false
+      description: Newer model version. Default - the current model.
+      schema: {type: string, format: uuid}
+    ObservationQuery:
+      name: observation
+      in: query
+      required: false
+      description: Feature values in the order of the model's `observationKeys`, comma separated (for example `1,0,1,0`).
+      style: form
+      explode: false
+      schema:
+        type: array
+        minItems: 1
+        maxItems: 16
+        items: {type: number, format: double, minimum: -1, maximum: 1}
+    AttemptIdQuery:
+      name: attemptId
+      in: query
+      required: false
+      description: Together with `stepNo` - trace a recorded step of this attempt.
+      schema: {type: string, format: uuid}
+    StepNoQuery:
+      name: stepNo
+      in: query
+      required: false
+      schema: {type: integer, format: int32, minimum: 1, maximum: 500}
+    StageQuery:
+      name: stage
+      in: query
+      required: false
+      description: Only attempts of this stage.
+      schema: {type: integer, format: int32, minimum: 1, maximum: 2}
+
+  responses:
+    BadRequest:
+      description: "`VALIDATION_FAILED` (with `errors`) or `MALFORMED_REQUEST`."
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/ProblemDetail'}
+    Unauthorized:
+      description: "`UNAUTHENTICATED` - the cookie is missing, expired or revoked."
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/ProblemDetail'}
+    Forbidden:
+      description: "`FORBIDDEN` (wrong role, a session of another admin, another session) or `CSRF_INVALID`."
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/ProblemDetail'}
+    NotFound:
+      description: "`SESSION_NOT_FOUND`, `PARTICIPANT_NOT_FOUND`, `MODEL_NOT_FOUND`, `ATTEMPT_NOT_FOUND`, `TRAINING_JOB_NOT_FOUND` or `WORLD_NOT_FOUND`. A resource of another participant is reported as not found."
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/ProblemDetail'}
+    TooManyRequests:
+      description: "`RATE_LIMITED`."
+      headers:
+        Retry-After:
+          description: Seconds to wait.
+          schema: {type: integer, format: int32, minimum: 1}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/ProblemDetail'}
+    SessionCommandOk:
+      description: Command applied (or replayed); the session after it.
+      headers:
+        Idempotent-Replay:
+          description: Present with value `true` when a stored response is returned again.
+          schema: {type: boolean}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/SessionSnapshot'}
+    SessionConflict:
+      description: "`STATE_VERSION_CONFLICT` (with `currentStateVersion`), `COMMAND_ID_REUSED` or `ILLEGAL_TRANSITION` (the command is not allowed in the current session state)."
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/ProblemDetail'}
+    PlayerConflict:
+      description: "`STATE_VERSION_CONFLICT` (with `currentStateVersion`), `COMMAND_ID_REUSED`, or a guard of the session state machine - `SESSION_NOT_ACTIVE`, `SESSION_PAUSED`, `SESSION_FINISHED`, `STAGE_NOT_OPEN`, `ATTEMPT_RUNNING`, `TRAINING_ACTIVE`."
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/ProblemDetail'}
+    ModelCommandOk:
+      description: New model version created and made current (or the stored response replayed).
+      headers:
+        Idempotent-Replay:
+          description: Present with value `true` when a stored response is returned again.
+          schema: {type: boolean}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ModelCommandResponse'}
+
+  schemas:
+    # ---------------------------------------------------------------- primitives and enums
+    SessionCode:
+      type: string
+      description: Join code shown on the projector. Upper-case letters and digits without 0, 1, I, O.
+      pattern: '^[A-HJ-NP-Z2-9]{6}$'
+      examples: ['K7QM2X']
+    RecoveryCode:
+      type: string
+      description: Personal recovery code, shown once after joining.
+      pattern: '^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$'
+      examples: ['H4TK-9WPA']
+    StateVersion:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Monotonic version of a mutable state (session or participant).
+    Score:
+      type: number
+      format: double
+      minimum: 0
+      maximum: 100
+      description: Rating value, rounded half-up to 3 decimals.
+    Seed:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 9007199254740991
+    SessionStatus:
+      type: string
+      enum: [LOBBY, ACTIVE, FINISHED, CANCELLED]
+    ParticipantStatus:
+      type: string
+      description: Life-cycle status. Presence is the separate flag `online`.
+      enum: [JOINED, READY, PLAYING, WAITING, FINISHED]
+    StageStatus:
+      type: string
+      enum: [LOCKED, OPEN, WAITING, CLOSED]
+    TrainingStrategy:
+      type: string
+      enum: [EXPLORER, CAUTIOUS, REWARD_SEEKER]
+    AttemptStatus:
+      type: string
+      enum: [RUNNING, SUCCESS, FAILURE, ABORTED]
+    AttemptEndReason:
+      type: string
+      description: GOAL - finish reached. LOOP - the frozen model returned to a state it had already been in. TICK_LIMIT - step limit. STAGE_CLOSED and SESSION_FINISHED - aborted by the teacher's transition.
+      enum: [GOAL, LOOP, TICK_LIMIT, STAGE_CLOSED, SESSION_FINISHED]
+    ModelOrigin:
+      type: string
+      enum: [INITIAL, ARCHITECTURE, MANUAL_WEIGHTS, TRAINED, ROLLBACK, UPGRADE]
+    TrainingJobStatus:
+      type: string
+      enum: [QUEUED, RUNNING, PAUSED, COMPLETED, FAILED, CANCELLED]
+    LayerKind:
+      type: string
+      enum: [INPUT, DENSE, OUTPUT]
+    Activation:
+      type: string
+      enum: [LINEAR, TANH, RELU]
+    WalletReason:
+      type: string
+      enum: [START_BUDGET, ATTEMPT_PARTICIPATION, FIRST_SUCCESS, PERSONAL_BEST, BONUS_COLLECTED, TRAINING_PURCHASE, UPGRADE_PURCHASE, REFUND]
+    WalletSourceType:
+      type: string
+      enum: [SESSION, ATTEMPT, TRAINING_JOB, PURCHASE]
+    UpgradeKind:
+      type: string
+      enum: [TRAINING_PACK, SENSOR]
+    WorldType:
+      type: string
+      enum: [GRID_NAVIGATION, SOUND_LAB, OTHER]
+    ProblemCode:
+      type: string
+      description: Machine-readable error code; the HTTP status of each code is fixed (see the table in `docs/architecture.md`).
+      enum:
+        - VALIDATION_FAILED
+        - MALFORMED_REQUEST
+        - UNAUTHENTICATED
+        - INVALID_CREDENTIALS
+        - RECOVERY_FAILED
+        - SCREEN_TOKEN_INVALID
+        - FORBIDDEN
+        - CSRF_INVALID
+        - SESSION_NOT_FOUND
+        - PARTICIPANT_NOT_FOUND
+        - MODEL_NOT_FOUND
+        - ATTEMPT_NOT_FOUND
+        - TRAINING_JOB_NOT_FOUND
+        - WORLD_NOT_FOUND
+        - STATE_VERSION_CONFLICT
+        - COMMAND_ID_REUSED
+        - ILLEGAL_TRANSITION
+        - ACTIVE_SESSION_EXISTS
+        - ALIAS_TAKEN
+        - SESSION_NOT_JOINABLE
+        - SESSION_NOT_IN_LOBBY
+        - SESSION_NOT_ACTIVE
+        - SESSION_PAUSED
+        - SESSION_FINISHED
+        - STAGE_NOT_OPEN
+        - ATTEMPT_RUNNING
+        - TRAINING_ACTIVE
+        - ATTEMPT_LIMIT_REACHED
+        - NO_MODEL
+        - INSUFFICIENT_BALANCE
+        - ARCHITECTURE_NOT_ALLOWED
+        - WEIGHT_NOT_EDITABLE
+        - WEIGHT_INDEX_OUT_OF_RANGE
+        - MODEL_VERSION_LIMIT
+        - ROLLBACK_TARGET_INVALID
+        - OBSERVATION_SIZE_MISMATCH
+        - OBSERVATION_OUT_OF_RANGE
+        - PACK_NOT_AVAILABLE
+        - PACK_LIMIT_REACHED
+        - STRATEGY_NOT_ALLOWED
+        - UPGRADE_NOT_AVAILABLE
+        - UPGRADE_ALREADY_OWNED
+        - ALIAS_REJECTED
+        - SESSION_FULL
+        - WORLD_NOT_ACTIVE
+        - RATE_LIMITED
+        - INTERNAL_ERROR
+
+    # ---------------------------------------------------------------- errors
+    ProblemDetail:
+      type: object
+      description: RFC 9457 problem details with NeuroRobot extension members.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: "`urn:neurorobot:problem:<code in kebab-case>`."
+        title: {type: string, maxLength: 120}
+        status: {type: integer, format: int32, minimum: 400, maximum: 599}
+        detail: {type: string, maxLength: 500, description: "Human-readable, safe to show; never contains secrets."}
+        instance: {type: string, format: uri-reference, description: "Request path."}
+        code: {$ref: '#/components/schemas/ProblemCode'}
+        errors:
+          type: array
+          description: Field errors, present for `VALIDATION_FAILED`.
+          maxItems: 50
+          items: {$ref: '#/components/schemas/FieldErrorDto'}
+        currentStateVersion:
+          description: Present for `STATE_VERSION_CONFLICT` - the version the server has now.
+          $ref: '#/components/schemas/StateVersion'
+        retryAfterSeconds:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Present for `RATE_LIMITED`.
+    FieldErrorDto:
+      type: object
+      required: [field, message]
+      properties:
+        field: {type: string, maxLength: 120, description: "JSON path of the field, for example `changes[2].value`."}
+        message: {type: string, maxLength: 200}
+
+    # ---------------------------------------------------------------- auth
+    CsrfTokenResponse:
+      type: object
+      required: [token, headerName, cookieName]
+      properties:
+        token: {type: string, minLength: 16, maxLength: 128}
+        headerName: {type: string, const: X-XSRF-TOKEN}
+        cookieName: {type: string, const: XSRF-TOKEN}
+    AdminLoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: {type: string, minLength: 3, maxLength: 80}
+        password: {type: string, format: password, minLength: 8, maxLength: 200}
+    AdminMeResponse:
+      type: object
+      required: [adminId, username, sessionExpiresAt]
+      properties:
+        adminId: {type: string, format: uuid}
+        username: {type: string, minLength: 3, maxLength: 80}
+        sessionExpiresAt: {type: string, format: date-time, description: "When the cookie nr_admin stops working."}
+    ScreenAccessRequest:
+      type: object
+      required: [token]
+      properties:
+        token: {type: string, minLength: 32, maxLength: 128, description: "Screen token from the fragment of the screen URL."}
+    ScreenAccessResponse:
+      type: object
+      required: [sessionId, expiresAt]
+      properties:
+        sessionId: {type: string, format: uuid}
+        expiresAt: {type: string, format: date-time}
+
+    # ---------------------------------------------------------------- worlds
+    WorldListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/WorldSummaryDto'}
+    WorldSummaryDto:
+      type: object
+      required: [worldKey, worldVersion, title, description, type, levels]
+      properties:
+        worldKey: {type: string, pattern: '^[a-z][a-z0-9-]{1,63}$'}
+        worldVersion: {type: string, pattern: '^\d+\.\d+\.\d+$', maxLength: 32}
+        title: {type: string, maxLength: 80}
+        description: {type: string, maxLength: 400}
+        type: {$ref: '#/components/schemas/WorldType'}
+        levels:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items: {$ref: '#/components/schemas/WorldLevelSummaryDto'}
+    WorldLevelSummaryDto:
+      type: object
+      required: [stageNo, name]
+      properties:
+        stageNo: {type: integer, format: int32, minimum: 1, maximum: 2}
+        name: {type: string, maxLength: 60}
+    WorldViewDto:
+      type: object
+      description: The part of the world manifest a client may see. Reward values, seeds and training hyperparameters are not included.
+      required: [worldKey, worldVersion, title, description, type, observations, actions, levels, scoring, strategies, weightStep, cta]
+      properties:
+        worldKey: {type: string, pattern: '^[a-z][a-z0-9-]{1,63}$'}
+        worldVersion: {type: string, pattern: '^\d+\.\d+\.\d+$', maxLength: 32}
+        title: {type: string, maxLength: 80}
+        description: {type: string, maxLength: 400}
+        type: {$ref: '#/components/schemas/WorldType'}
+        observations:
+          type: array
+          description: Every observation key of the world, base and purchasable, in manifest order.
+          minItems: 1
+          maxItems: 16
+          items: {$ref: '#/components/schemas/ObservationKeyDto'}
+        actions:
+          type: array
+          minItems: 2
+          maxItems: 8
+          items: {$ref: '#/components/schemas/ActionKeyDto'}
+        levels:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items: {$ref: '#/components/schemas/WorldLevelViewDto'}
+        scoring: {$ref: '#/components/schemas/ScoringPolicyDto'}
+        strategies:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items: {$ref: '#/components/schemas/StrategyViewDto'}
+        weightStep: {type: number, format: double, exclusiveMinimum: 0, maximum: 1, description: "Slider step of the weight editor."}
+        cta:
+          oneOf:
+            - $ref: '#/components/schemas/CtaDto'
+            - type: 'null'
+    ObservationKeyDto:
+      type: object
+      required: [key, title, description, min, max, base]
+      properties:
+        key: {type: string, pattern: '^[a-z][a-z0-9_]{1,39}$'}
+        title: {type: string, maxLength: 60}
+        description: {type: string, maxLength: 200}
+        min: {type: number, format: double, minimum: -1, maximum: 1}
+        max: {type: number, format: double, minimum: -1, maximum: 1}
+        base: {type: boolean, description: "True - every model has this input. False - it is added by a SENSOR upgrade."}
+    ActionKeyDto:
+      type: object
+      required: [key, title, description]
+      properties:
+        key: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,39}$'}
+        title: {type: string, maxLength: 60}
+        description: {type: string, maxLength: 200}
+    WorldLevelViewDto:
+      type: object
+      required: [stageNo, name, maxAttempts, tickLimit, tickIntervalMs, baseObservationKeys, allowedArchitectures, weightsEditable, allowedStrategies, theoreticalMinTicks, scene]
+      properties:
+        stageNo: {type: integer, format: int32, minimum: 1, maximum: 2}
+        name: {type: string, maxLength: 60}
+        maxAttempts: {type: integer, format: int32, minimum: 1, maximum: 3}
+        tickLimit: {type: integer, format: int32, minimum: 1, maximum: 500}
+        tickIntervalMs: {type: integer, format: int32, minimum: 50, maximum: 2000, description: "Server pace of a scored run."}
+        baseObservationKeys:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items: {type: string, maxLength: 40}
+        allowedArchitectures:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items: {$ref: '#/components/schemas/ArchitectureOptionDto'}
+        weightsEditable: {type: boolean, description: "Whether `patchWeights` is allowed at this stage."}
+        allowedStrategies:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items: {$ref: '#/components/schemas/TrainingStrategy'}
+        theoreticalMinTicks: {type: integer, format: int32, minimum: 1, maximum: 500, description: "Denominator of the speed score for this level's scored variant."}
+        scene:
+          type: object
+          description: World-specific render data of the scored variant. For GRID_NAVIGATION see `robotics-world-v1.md` (`GridScene`).
+          additionalProperties: true
+    ArchitectureOptionDto:
+      type: object
+      required: [hiddenLayerSizes]
+      properties:
+        hiddenLayerSizes:
+          type: array
+          maxItems: 4
+          items: {type: integer, format: int32, minimum: 1, maximum: 16}
+    ScoringPolicyDto:
+      type: object
+      description: The public scoring formula of the world, shown to players before they compete.
+      required: [collisionPenalty, dangerPenalty, otherPenalty, qualityWeight, speedWeight]
+      properties:
+        collisionPenalty: {type: number, format: double, minimum: 0, maximum: 100}
+        dangerPenalty: {type: number, format: double, minimum: 0, maximum: 100}
+        otherPenalty: {type: number, format: double, minimum: 0, maximum: 100}
+        qualityWeight: {type: number, format: double, minimum: 0, maximum: 1}
+        speedWeight: {type: number, format: double, minimum: 0, maximum: 1}
+    StrategyViewDto:
+      type: object
+      required: [strategy, title, description]
+      properties:
+        strategy: {$ref: '#/components/schemas/TrainingStrategy'}
+        title: {type: string, maxLength: 60}
+        description: {type: string, maxLength: 300, description: "What really changes in training, in plain words."}
+    CtaDto:
+      type: object
+      required: [title, text, url]
+      properties:
+        title: {type: string, maxLength: 80}
+        text: {type: string, maxLength: 400}
+        url: {type: string, format: uri, maxLength: 300}
+
+    # ---------------------------------------------------------------- sessions
+    SessionSnapshot:
+      type: object
+      description: Authoritative public state of a session. `version` is the `sessionVersion` of realtime events.
+      required: [id, code, status, stage, paused, pauseMessage, version, worldKey, worldVersion, startedAt, endedAt, expiresAt, elapsedMs, effectiveElapsedMs, serverTime]
+      properties:
+        id: {type: string, format: uuid}
+        code: {$ref: '#/components/schemas/SessionCode'}
+        status: {$ref: '#/components/schemas/SessionStatus'}
+        stage: {type: integer, format: int32, minimum: 0, maximum: 3, description: "0 lobby, 1 Architect, 2 Trainer, 3 final."}
+        paused: {type: boolean}
+        pauseMessage: {type: [string, 'null'], maxLength: 200, description: "Teacher's message for the pause overlay."}
+        version: {$ref: '#/components/schemas/StateVersion'}
+        worldKey: {type: string, maxLength: 64}
+        worldVersion: {type: string, maxLength: 32}
+        startedAt: {type: [string, 'null'], format: date-time}
+        endedAt: {type: [string, 'null'], format: date-time}
+        expiresAt: {type: string, format: date-time}
+        elapsedMs: {type: integer, format: int64, minimum: 0, description: "Wall-clock time since start, pauses included (the 30-minute budget)."}
+        effectiveElapsedMs: {type: integer, format: int64, minimum: 0, description: "Play time since start, pauses excluded."}
+        serverTime: {type: string, format: date-time}
+    CreateSessionRequest:
+      type: object
+      required: [commandId, worldKey, worldVersion]
+      properties:
+        commandId: {type: string, format: uuid}
+        worldKey: {type: string, pattern: '^[a-z][a-z0-9-]{1,63}$'}
+        worldVersion: {type: string, pattern: '^\d+\.\d+\.\d+$', maxLength: 32}
+    CreateSessionResponse:
+      type: object
+      required: [session, joinUrl, screenUrl, screenToken]
+      properties:
+        session: {$ref: '#/components/schemas/SessionSnapshot'}
+        joinUrl: {type: string, format: uri, description: "`<public base URL>/player/join?code=<code>`; the QR code is drawn from it in the browser."}
+        screenUrl: {type: string, format: uri, description: "`<public base URL>/screen/<sessionId>#token=<screenToken>`."}
+        screenToken: {type: string, minLength: 32, maxLength: 128}
+    SessionCommandRequest:
+      type: object
+      required: [commandId, expectedStateVersion]
+      properties:
+        commandId: {type: string, format: uuid}
+        expectedStateVersion: {$ref: '#/components/schemas/StateVersion'}
+    PauseSessionRequest:
+      type: object
+      required: [commandId, expectedStateVersion]
+      properties:
+        commandId: {type: string, format: uuid}
+        expectedStateVersion: {$ref: '#/components/schemas/StateVersion'}
+        message: {type: string, maxLength: 200, description: "Plain text for the pause overlay."}
+    UnlockStageRequest:
+      type: object
+      required: [commandId, expectedStateVersion, stage]
+      properties:
+        commandId: {type: string, format: uuid}
+        expectedStateVersion: {$ref: '#/components/schemas/StateVersion'}
+        stage: {type: integer, format: int32, minimum: 2, maximum: 2, description: "The stage to open; must be the current stage plus one."}
+    ScreenTokenResponse:
+      type: object
+      required: [sessionId, screenUrl, screenToken]
+      properties:
+        sessionId: {type: string, format: uuid}
+        screenUrl: {type: string, format: uri}
+        screenToken: {type: string, minLength: 32, maxLength: 128}
+    AdminSessionListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items: {$ref: '#/components/schemas/AdminSessionSummaryDto'}
+    AdminSessionSummaryDto:
+      type: object
+      required: [session, worldTitle, createdAt]
+      properties:
+        session: {$ref: '#/components/schemas/SessionSnapshot'}
+        worldTitle: {type: string, maxLength: 80}
+        createdAt: {type: string, format: date-time}
+    SessionLookupResponse:
+      type: object
+      required: [code, status, joinable, worldTitle, participantCount, maxParticipants, avatarOptions]
+      properties:
+        code: {$ref: '#/components/schemas/SessionCode'}
+        status: {$ref: '#/components/schemas/SessionStatus'}
+        joinable: {type: boolean, description: "True while the session is LOBBY or ACTIVE and not full."}
+        worldTitle: {type: string, maxLength: 80}
+        participantCount: {type: integer, format: int32, minimum: 0, maximum: 100}
+        maxParticipants: {type: integer, format: int32, minimum: 1, maximum: 100}
+        avatarOptions: {$ref: '#/components/schemas/AvatarOptionsDto'}
+    ScreenSessionResponse:
+      type: object
+      required: [session, joinUrl, worldTitle, participantCount]
+      properties:
+        session: {$ref: '#/components/schemas/SessionSnapshot'}
+        joinUrl: {type: string, format: uri}
+        worldTitle: {type: string, maxLength: 80}
+        participantCount: {type: integer, format: int32, minimum: 0, maximum: 100}
+
+    # ---------------------------------------------------------------- participants
+    AvatarDto:
+      type: object
+      description: Cosmetic only; never an input of scoring or training.
+      required: [bodyColor, eyeStyle, detail]
+      properties:
+        bodyColor: {type: string, enum: [SKY, TEAL, MINT, VIOLET, AMBER, CORAL]}
+        eyeStyle: {type: string, enum: [ROUND, OVAL, VISOR, PIXEL]}
+        detail: {type: string, enum: [NONE, ANTENNA, STRIPES, BOLTS]}
+    AvatarOptionsDto:
+      type: object
+      required: [bodyColors, eyeStyles, details]
+      properties:
+        bodyColors: {type: array, minItems: 1, maxItems: 12, items: {type: string, maxLength: 20}}
+        eyeStyles: {type: array, minItems: 1, maxItems: 12, items: {type: string, maxLength: 20}}
+        details: {type: array, minItems: 1, maxItems: 12, items: {type: string, maxLength: 20}}
+    JoinRequest:
+      type: object
+      required: [commandId, sessionCode, alias, robotName, avatar]
+      properties:
+        commandId: {type: string, format: uuid}
+        sessionCode: {$ref: '#/components/schemas/SessionCode'}
+        alias:
+          type: string
+          minLength: 2
+          maxLength: 20
+          pattern: '^[\p{L}\p{N}][\p{L}\p{N} _-]{1,19}$'
+          description: Game nickname, not a real name. Unique in the session, compared case-insensitively after trimming.
+        robotName:
+          type: string
+          minLength: 2
+          maxLength: 20
+          pattern: '^[\p{L}\p{N}][\p{L}\p{N} _-]{1,19}$'
+        avatar: {$ref: '#/components/schemas/AvatarDto'}
+    JoinResponse:
+      type: object
+      required: [participantId, sessionId, recoveryCode, stateVersion]
+      properties:
+        participantId: {type: string, format: uuid}
+        sessionId: {type: string, format: uuid}
+        recoveryCode: {$ref: '#/components/schemas/RecoveryCode'}
+        stateVersion: {$ref: '#/components/schemas/StateVersion'}
+    RecoverRequest:
+      type: object
+      required: [sessionCode, recoveryCode]
+      properties:
+        sessionCode: {$ref: '#/components/schemas/SessionCode'}
+        recoveryCode: {$ref: '#/components/schemas/RecoveryCode'}
+    RecoverResponse:
+      type: object
+      required: [participantId, sessionId, stateVersion]
+      properties:
+        participantId: {type: string, format: uuid}
+        sessionId: {type: string, format: uuid}
+        stateVersion: {$ref: '#/components/schemas/StateVersion'}
+    ParticipantDto:
+      type: object
+      required: [participantId, alias, robotName, avatar, status, online, joinedAt, lastSeenAt]
+      properties:
+        participantId: {type: string, format: uuid}
+        alias: {type: string, minLength: 2, maxLength: 20}
+        robotName: {type: string, minLength: 2, maxLength: 20}
+        avatar: {$ref: '#/components/schemas/AvatarDto'}
+        status: {$ref: '#/components/schemas/ParticipantStatus'}
+        online: {type: boolean, description: "A socket is connected or a heartbeat arrived within 45 s."}
+        joinedAt: {type: string, format: date-time}
+        lastSeenAt: {type: [string, 'null'], format: date-time}
+    StageProgressDto:
+      type: object
+      required: [stageNo, status, attemptsUsed, maxAttempts, unlockedAt, closedAt]
+      properties:
+        stageNo: {type: integer, format: int32, minimum: 1, maximum: 2}
+        status: {$ref: '#/components/schemas/StageStatus'}
+        attemptsUsed: {type: integer, format: int32, minimum: 0, maximum: 3}
+        maxAttempts: {type: integer, format: int32, minimum: 1, maximum: 3}
+        unlockedAt: {type: [string, 'null'], format: date-time}
+        closedAt: {type: [string, 'null'], format: date-time}
+    ReadyRequest:
+      type: object
+      required: [commandId, expectedStateVersion, ready]
+      properties:
+        commandId: {type: string, format: uuid}
+        expectedStateVersion: {$ref: '#/components/schemas/StateVersion'}
+        ready: {type: boolean}
+    StageCompleteRequest:
+      type: object
+      required: [commandId, expectedStateVersion, stage]
+      properties:
+        commandId: {type: string, format: uuid}
+        expectedStateVersion: {$ref: '#/components/schemas/StateVersion'}
+        stage: {type: integer, format: int32, minimum: 1, maximum: 2, description: "Must be the participant's current stage."}
+    ParticipantCommandResponse:
+      type: object
+      required: [stateVersion, participant, stages]
+      properties:
+        stateVersion: {$ref: '#/components/schemas/StateVersion'}
+        participant: {$ref: '#/components/schemas/ParticipantDto'}
+        stages:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items: {$ref: '#/components/schemas/StageProgressDto'}
+    HeartbeatResponse:
+      type: object
+      required: [serverTime, sessionVersion, stateVersion]
+      properties:
+        serverTime: {type: string, format: date-time}
+        sessionVersion: {$ref: '#/components/schemas/StateVersion'}
+        stateVersion: {$ref: '#/components/schemas/StateVersion'}
+
+    # ---------------------------------------------------------------- sync
+    PlayerSnapshot:
+      type: object
+      description: Everything a participant's client needs to rebuild its screen. Contains only this participant's data.
+      required: [participantId, sessionId, version, session, participant, stage, attemptsUsed, stages, walletBalance, currentModel, activeAttempt, activeTraining, lastTraining, ownedUpgradeKeys, scores, permissions, world, serverTime]
+      properties:
+        participantId: {type: string, format: uuid}
+        sessionId: {type: string, format: uuid}
+        version: {description: "Participant state version; `expectedStateVersion` of player commands.", $ref: '#/components/schemas/StateVersion'}
+        session: {$ref: '#/components/schemas/SessionSnapshot'}
+        participant: {$ref: '#/components/schemas/ParticipantDto'}
+        stage: {type: integer, format: int32, minimum: 0, maximum: 3, description: "The participant's current stage (equals the session stage)."}
+        attemptsUsed: {type: integer, format: int32, minimum: 0, maximum: 3, description: "Scored attempts used at the current stage (0 outside stages 1 and 2)."}
+        stages:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items: {$ref: '#/components/schemas/StageProgressDto'}
+        walletBalance: {type: integer, format: int32, minimum: 0, maximum: 1000000}
+        currentModel: {$ref: '#/components/schemas/ModelDto'}
+        activeAttempt:
+          oneOf:
+            - $ref: '#/components/schemas/ActiveAttemptDto'
+            - type: 'null'
+        activeTraining:
+          description: The unfinished training job (QUEUED, RUNNING or PAUSED), without `episodes`.
+          oneOf:
+            - $ref: '#/components/schemas/TrainingJobDto'
+            - type: 'null'
+        lastTraining:
+          description: The most recently finished training job, without `episodes`.
+          oneOf:
+            - $ref: '#/components/schemas/TrainingJobDto'
+            - type: 'null'
+        ownedUpgradeKeys:
+          type: array
+          maxItems: 32
+          items: {type: string, maxLength: 80}
+        scores: {$ref: '#/components/schemas/PlayerScoresDto'}
+        permissions: {$ref: '#/components/schemas/PlayerPermissionsDto'}
+        world: {$ref: '#/components/schemas/WorldViewDto'}
+        serverTime: {type: string, format: date-time}
+    ActiveAttemptDto:
+      type: object
+      description: The RUNNING scored attempt with its last confirmed state.
+      required: [id, stageNo, attemptNo, modelId, stepNo, state]
+      properties:
+        id: {type: string, format: uuid}
+        stageNo: {type: integer, format: int32, minimum: 1, maximum: 2}
+        attemptNo: {type: integer, format: int32, minimum: 1, maximum: 3}
+        modelId: {type: string, format: uuid}
+        stepNo: {type: integer, format: int32, minimum: 0, maximum: 500, description: "Number of the last recorded step (0 before the first tick)."}
+        state: {$ref: '#/components/schemas/EnvironmentStateDto'}
+    PlayerScoresDto:
+      type: object
+      required: [stages, overallScore, finalStanding]
+      properties:
+        stages:
+          type: array
+          description: One entry per stage that has a best successful attempt.
+          maxItems: 2
+          items: {$ref: '#/components/schemas/StageScoreDto'}
+        overallScore: {description: "(best of stage 1 + best of stage 2) / 2; a stage without success counts as 0.", $ref: '#/components/schemas/Score'}
+        finalStanding:
+          description: The participant's own places; present only after the session is FINISHED.
+          oneOf:
+            - $ref: '#/components/schemas/FinalStandingDto'
+            - type: 'null'
+    StageScoreDto:
+      type: object
+      description: The one best successful attempt of a stage; quality and speed come from the same attempt.
+      required: [stageNo, attemptId, attemptNo, quality, speed, combined, simulatedTicks]
+      properties:
+        stageNo: {type: integer, format: int32, minimum: 1, maximum: 2}
+        attemptId: {type: string, format: uuid}
+        attemptNo: {type: integer, format: int32, minimum: 1, maximum: 3}
+        quality: {$ref: '#/components/schemas/Score'}
+        speed: {$ref: '#/components/schemas/Score'}
+        combined: {$ref: '#/components/schemas/Score'}
+        simulatedTicks: {type: integer, format: int32, minimum: 1, maximum: 500}
+    FinalStandingDto:
+      type: object
+      required: [participantCount, overallPosition, qualityPosition, speedPosition]
+      properties:
+        participantCount: {type: integer, format: int32, minimum: 1, maximum: 100}
+        overallPosition: {type: integer, format: int32, minimum: 1, maximum: 100}
+        qualityPosition: {type: [integer, 'null'], format: int32, minimum: 1, maximum: 100}
+        speedPosition: {type: [integer, 'null'], format: int32, minimum: 1, maximum: 100}
+    PlayerPermissionsDto:
+      type: object
+      description: Results of the session state machine guards for this participant right now; the client only mirrors them.
+      required: [canEditArchitecture, canEditWeights, canTrain, canBuy, canStartAttempt]
+      properties:
+        canEditArchitecture: {$ref: '#/components/schemas/PermissionDto'}
+        canEditWeights: {$ref: '#/components/schemas/PermissionDto'}
+        canTrain: {$ref: '#/components/schemas/PermissionDto'}
+        canBuy: {$ref: '#/components/schemas/PermissionDto'}
+        canStartAttempt: {$ref: '#/components/schemas/PermissionDto'}
+    PermissionDto:
+      type: object
+      required: [allowed, reason]
+      properties:
+        allowed: {type: boolean}
+        reason:
+          description: Why not, when `allowed` is false.
+          oneOf:
+            - $ref: '#/components/schemas/ProblemCode'
+            - type: 'null'
+    AdminDashboard:
+      type: object
+      description: Authoritative teacher view of one session.
+      required: [session, joinUrl, world, timer, participants, leaderboard, analytics, serverTime]
+      properties:
+        session: {$ref: '#/components/schemas/SessionSnapshot'}
+        joinUrl: {type: string, format: uri}
+        world: {$ref: '#/components/schemas/WorldSummaryDto'}
+        timer: {$ref: '#/components/schemas/SessionTimerDto'}
+        participants:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/DashboardParticipantDto'}
+        leaderboard: {$ref: '#/components/schemas/LeaderboardView'}
+        analytics: {$ref: '#/components/schemas/DashboardAnalyticsDto'}
+        serverTime: {type: string, format: date-time}
+    SessionTimerDto:
+      type: object
+      required: [plannedDurationMs, elapsedMs, effectiveElapsedMs, pauseTotalMs, remainingMs]
+      properties:
+        plannedDurationMs: {type: integer, format: int64, minimum: 60000, maximum: 14400000, description: "Lesson budget, 1800000 by default."}
+        elapsedMs: {type: integer, format: int64, minimum: 0}
+        effectiveElapsedMs: {type: integer, format: int64, minimum: 0}
+        pauseTotalMs: {type: integer, format: int64, minimum: 0, description: "Finished pauses plus the running one."}
+        remainingMs: {type: integer, format: int64, minimum: -14400000, maximum: 14400000, description: "plannedDurationMs minus elapsedMs; negative when over time."}
+    DashboardParticipantDto:
+      type: object
+      required: [participant, stage, stages, walletBalance, currentModelId, currentModelRevision, hiddenLayerSizes, activeAttemptId, activeTrainingJobId, lastStrategy, stageScores, overallScore]
+      properties:
+        participant: {$ref: '#/components/schemas/ParticipantDto'}
+        stage: {type: integer, format: int32, minimum: 0, maximum: 3}
+        stages:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items: {$ref: '#/components/schemas/StageProgressDto'}
+        walletBalance: {type: integer, format: int32, minimum: 0, maximum: 1000000}
+        currentModelId: {type: string, format: uuid}
+        currentModelRevision: {type: integer, format: int32, minimum: 1}
+        hiddenLayerSizes:
+          type: array
+          maxItems: 4
+          items: {type: integer, format: int32, minimum: 1, maximum: 16}
+        activeAttemptId: {type: [string, 'null'], format: uuid}
+        activeTrainingJobId: {type: [string, 'null'], format: uuid}
+        lastStrategy:
+          description: Strategy of the participant's latest training job.
+          oneOf:
+            - $ref: '#/components/schemas/TrainingStrategy'
+            - type: 'null'
+        stageScores:
+          type: array
+          maxItems: 2
+          items: {$ref: '#/components/schemas/StageScoreDto'}
+        overallScore: {$ref: '#/components/schemas/Score'}
+    DashboardAnalyticsDto:
+      type: object
+      required: [participantCount, onlineCount, readyCount, waitingCount, stage1SuccessCount, stage2SuccessCount, attemptsTotal, attemptsSuccessful, collisionsTotal, dangerousDecisionsTotal, otherMistakesTotal, trainingJobsCompleted, strategyCounts]
+      properties:
+        participantCount: {type: integer, format: int32, minimum: 0, maximum: 100}
+        onlineCount: {type: integer, format: int32, minimum: 0, maximum: 100}
+        readyCount: {type: integer, format: int32, minimum: 0, maximum: 100, description: "Participants with status READY (lobby)."}
+        waitingCount: {type: integer, format: int32, minimum: 0, maximum: 100, description: "Participants whose current stage is WAITING."}
+        stage1SuccessCount: {type: integer, format: int32, minimum: 0, maximum: 100, description: "Participants with a successful attempt at stage 1."}
+        stage2SuccessCount: {type: integer, format: int32, minimum: 0, maximum: 100}
+        attemptsTotal: {type: integer, format: int32, minimum: 0}
+        attemptsSuccessful: {type: integer, format: int32, minimum: 0}
+        collisionsTotal: {type: integer, format: int32, minimum: 0}
+        dangerousDecisionsTotal: {type: integer, format: int32, minimum: 0}
+        otherMistakesTotal: {type: integer, format: int32, minimum: 0}
+        trainingJobsCompleted: {type: integer, format: int32, minimum: 0}
+        strategyCounts: {$ref: '#/components/schemas/StrategyCountsDto'}
+    StrategyCountsDto:
+      type: object
+      description: Number of training jobs started per strategy.
+      required: [EXPLORER, CAUTIOUS, REWARD_SEEKER]
+      properties:
+        EXPLORER: {type: integer, format: int32, minimum: 0}
+        CAUTIOUS: {type: integer, format: int32, minimum: 0}
+        REWARD_SEEKER: {type: integer, format: int32, minimum: 0}
+
+    # ---------------------------------------------------------------- models
+    LayerSpec:
+      type: object
+      required: [kind, units, activation]
+      properties:
+        kind: {$ref: '#/components/schemas/LayerKind'}
+        units: {type: integer, format: int32, minimum: 1, maximum: 16}
+        activation: {$ref: '#/components/schemas/Activation'}
+    ModelArchitecture:
+      type: object
+      description: |
+        `layers[0]` is INPUT (units = number of observation keys, LINEAR), then 0..4 DENSE layers,
+        the last is OUTPUT (units = number of action keys, LINEAR; its values are Q(s, a), not
+        probabilities). `observationKeys` is the ordered subset of the world's keys this model reads.
+      required: [schemaVersion, observationKeys, actionKeys, layers]
+      properties:
+        schemaVersion: {type: integer, format: int32, const: 1}
+        observationKeys:
+          type: array
+          minItems: 1
+          maxItems: 16
+          uniqueItems: true
+          items: {type: string, pattern: '^[a-z][a-z0-9_]{1,39}$'}
+        actionKeys:
+          type: array
+          minItems: 2
+          maxItems: 8
+          uniqueItems: true
+          items: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,39}$'}
+        layers:
+          type: array
+          minItems: 2
+          maxItems: 6
+          items: {$ref: '#/components/schemas/LayerSpec'}
+    ParameterTensor:
+      type: object
+      description: Weights between two neighbouring layers. Row-major - `values[to * cols + from]`.
+      required: [rows, cols, values]
+      properties:
+        rows: {type: integer, format: int32, minimum: 1, maximum: 16, description: "Units of the target layer."}
+        cols: {type: integer, format: int32, minimum: 1, maximum: 16, description: "Units of the source layer."}
+        values:
+          type: array
+          minItems: 1
+          maxItems: 256
+          items: {type: number, format: double, minimum: -1, maximum: 1}
+    ModelParameters:
+      type: object
+      description: |
+        `weights[k]` connects `layers[k]` to `layers[k + 1]`; `biases[k]` belongs to `layers[k + 1]`.
+        Both arrays have `layers.length - 1` entries. Every value is finite and within -1..1.
+      required: [schemaVersion, weights, biases]
+      properties:
+        schemaVersion: {type: integer, format: int32, const: 1}
+        weights:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items: {$ref: '#/components/schemas/ParameterTensor'}
+        biases:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items:
+            type: array
+            minItems: 1
+            maxItems: 16
+            items: {type: number, format: double, minimum: -1, maximum: 1}
+    ModelDto:
+      type: object
+      description: One immutable model version (the specification's ModelSnapshot).
+      required: [id, revision, parentModelId, sourceModelId, stageNo, origin, architecture, parameters, sha256, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        revision: {type: integer, format: int32, minimum: 1}
+        parentModelId: {type: [string, 'null'], format: uuid, description: "The model that was current before this one; null for INITIAL."}
+        sourceModelId: {type: [string, 'null'], format: uuid, description: "For ROLLBACK - the version whose content was restored."}
+        stageNo: {type: integer, format: int32, minimum: 1, maximum: 2, description: "Stage at which the version was created."}
+        origin: {$ref: '#/components/schemas/ModelOrigin'}
+        architecture: {$ref: '#/components/schemas/ModelArchitecture'}
+        parameters: {$ref: '#/components/schemas/ModelParameters'}
+        sha256: {type: string, pattern: '^[0-9a-f]{64}$', description: "Hash of the canonical parameters."}
+        createdAt: {type: string, format: date-time}
+    ModelVersionSummaryDto:
+      type: object
+      required: [id, revision, parentModelId, sourceModelId, stageNo, origin, hiddenLayerSizes, observationKeys, current, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        revision: {type: integer, format: int32, minimum: 1}
+        parentModelId: {type: [string, 'null'], format: uuid}
+        sourceModelId: {type: [string, 'null'], format: uuid}
+        stageNo: {type: integer, format: int32, minimum: 1, maximum: 2}
+        origin: {$ref: '#/components/schemas/ModelOrigin'}
+        hiddenLayerSizes:
+          type: array
+          maxItems: 4
+          items: {type: integer, format: int32, minimum: 1, maximum: 16}
+        observationKeys:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items: {type: string, maxLength: 40}
+        current: {type: boolean}
+        createdAt: {type: string, format: date-time}
+    ModelHistoryResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items: {$ref: '#/components/schemas/ModelVersionSummaryDto'}
+    ArchitectureRequest:
+      type: object
+      required: [commandId, expectedStateVersion, hiddenLayerSizes]
+      properties:
+        commandId: {type: string, format: uuid}
+        expectedStateVersion: {$ref: '#/components/schemas/StateVersion'}
+        hiddenLayerSizes:
+          type: array
+          description: Empty - inputs connect directly to outputs. Must be one of the level's `allowedArchitectures`.
+          maxItems: 4
+          items: {type: integer, format: int32, minimum: 1, maximum: 16}
+    WeightChangeDto:
+      type: object
+      required: [layer, to, from, value]
+      properties:
+        layer: {type: integer, format: int32, minimum: 0, maximum: 4, description: "Index into `parameters.weights` (the source layer)."}
+        to: {type: integer, format: int32, minimum: 0, maximum: 15, description: "Neuron index in the target layer."}
+        from: {type: integer, format: int32, minimum: 0, maximum: 15, description: "Neuron index in the source layer."}
+        value: {type: number, format: double, minimum: -1, maximum: 1}
+    BiasChangeDto:
+      type: object
+      required: [layer, index, value]
+      properties:
+        layer: {type: integer, format: int32, minimum: 0, maximum: 4, description: "Index into `parameters.biases` (target layer index minus one)."}
+        index: {type: integer, format: int32, minimum: 0, maximum: 15}
+        value: {type: number, format: double, minimum: -1, maximum: 1}
+    WeightsPatchRequest:
+      type: object
+      description: At least one entry in `changes` or `biasChanges`.
+      required: [commandId, expectedStateVersion, changes]
+      properties:
+        commandId: {type: string, format: uuid}
+        expectedStateVersion: {$ref: '#/components/schemas/StateVersion'}
+        changes:
+          type: array
+          maxItems: 64
+          items: {$ref: '#/components/schemas/WeightChangeDto'}
+        biasChanges:
+          type: array
+          maxItems: 32
+          items: {$ref: '#/components/schemas/BiasChangeDto'}
+    RollbackRequest:
+      type: object
+      required: [commandId, expectedStateVersion, modelId]
+      properties:
+        commandId: {type: string, format: uuid}
+        expectedStateVersion: {$ref: '#/components/schemas/StateVersion'}
+        modelId: {type: string, format: uuid, description: "An earlier version of the same participant."}
+    ModelCommandResponse:
+      type: object
+      required: [stateVersion, model]
+      properties:
+        stateVersion: {$ref: '#/components/schemas/StateVersion'}
+        model: {$ref: '#/components/schemas/ModelDto'}
+    ModelDiffResponse:
+      type: object
+      required: [fromModelId, fromRevision, toModelId, toRevision, comparable, changedCount, weights, biases]
+      properties:
+        fromModelId: {type: string, format: uuid}
+        fromRevision: {type: integer, format: int32, minimum: 1}
+        toModelId: {type: string, format: uuid}
+        toRevision: {type: integer, format: int32, minimum: 1}
+        comparable: {type: boolean, description: "False when the architectures differ; then `weights` and `biases` are empty."}
+        changedCount: {type: integer, format: int32, minimum: 0, description: "Number of entries whose delta is not 0."}
+        weights:
+          type: array
+          description: Every weight of the model, changed or not.
+          maxItems: 1280
+          items: {$ref: '#/components/schemas/WeightDiffDto'}
+        biases:
+          type: array
+          maxItems: 80
+          items: {$ref: '#/components/schemas/BiasDiffDto'}
+    WeightDiffDto:
+      type: object
+      required: [layer, to, from, before, after, delta]
+      properties:
+        layer: {type: integer, format: int32, minimum: 0, maximum: 4}
+        to: {type: integer, format: int32, minimum: 0, maximum: 15}
+        from: {type: integer, format: int32, minimum: 0, maximum: 15}
+        before: {type: number, format: double, minimum: -1, maximum: 1}
+        after: {type: number, format: double, minimum: -1, maximum: 1}
+        delta: {type: number, format: double, minimum: -2, maximum: 2}
+    BiasDiffDto:
+      type: object
+      required: [layer, index, before, after, delta]
+      properties:
+        layer: {type: integer, format: int32, minimum: 0, maximum: 4}
+        index: {type: integer, format: int32, minimum: 0, maximum: 15}
+        before: {type: number, format: double, minimum: -1, maximum: 1}
+        after: {type: number, format: double, minimum: -1, maximum: 1}
+        delta: {type: number, format: double, minimum: -2, maximum: 2}
+    ActionScoreDto:
+      type: object
+      required: [actionKey, value]
+      properties:
+        actionKey: {type: string, maxLength: 40}
+        value: {type: number, format: double, description: "Q(s, a) - an estimate, not a probability."}
+    DecisionTraceResponse:
+      type: object
+      description: One real forward pass. `contribution = weight * input`; `weightedSum = sum of contributions + bias`; `activation = f(weightedSum)`.
+      required: [modelId, revision, source, observationKeys, observation, layers, edges, actionScores, chosenAction]
+      properties:
+        modelId: {type: string, format: uuid}
+        revision: {type: integer, format: int32, minimum: 1}
+        source:
+          description: The recorded step this trace belongs to; null for a static observation.
+          oneOf:
+            - $ref: '#/components/schemas/TraceSourceDto'
+            - type: 'null'
+        observationKeys:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items: {type: string, maxLength: 40}
+        observation:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items: {type: number, format: double, minimum: -1, maximum: 1}
+        layers:
+          type: array
+          minItems: 2
+          maxItems: 6
+          items: {$ref: '#/components/schemas/TraceLayerDto'}
+        edges:
+          type: array
+          maxItems: 1280
+          items: {$ref: '#/components/schemas/TraceEdgeDto'}
+        actionScores:
+          type: array
+          minItems: 2
+          maxItems: 8
+          items: {$ref: '#/components/schemas/ActionScoreDto'}
+        chosenAction: {type: string, maxLength: 40, description: "The action with the highest score; ties go to the first one in `actionKeys` order."}
+    TraceSourceDto:
+      type: object
+      required: [attemptId, stepNo]
+      properties:
+        attemptId: {type: string, format: uuid}
+        stepNo: {type: integer, format: int32, minimum: 1, maximum: 500}
+    TraceLayerDto:
+      type: object
+      required: [index, kind, activation, neurons]
+      properties:
+        index: {type: integer, format: int32, minimum: 0, maximum: 5}
+        kind: {$ref: '#/components/schemas/LayerKind'}
+        activation: {$ref: '#/components/schemas/Activation'}
+        neurons:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items: {$ref: '#/components/schemas/TraceNeuronDto'}
+    TraceNeuronDto:
+      type: object
+      required: [index, key, weightedSum, bias, activation]
+      properties:
+        index: {type: integer, format: int32, minimum: 0, maximum: 15}
+        key: {type: [string, 'null'], maxLength: 40, description: "Observation key (INPUT) or action key (OUTPUT); null for DENSE."}
+        weightedSum: {type: number, format: double, description: "For INPUT - the feature value."}
+        bias: {type: number, format: double, minimum: -1, maximum: 1, description: "0 for INPUT."}
+        activation: {type: number, format: double}
+    TraceEdgeDto:
+      type: object
+      required: [layer, from, to, weight, input, contribution]
+      properties:
+        layer: {type: integer, format: int32, minimum: 0, maximum: 4, description: "Index into `parameters.weights`."}
+        from: {type: integer, format: int32, minimum: 0, maximum: 15}
+        to: {type: integer, format: int32, minimum: 0, maximum: 15}
+        weight: {type: number, format: double, minimum: -1, maximum: 1}
+        input: {type: number, format: double, description: "Activation of the source neuron."}
+        contribution: {type: number, format: double}
+
+    # ---------------------------------------------------------------- training
+    TrainRequest:
+      type: object
+      required: [commandId, expectedStateVersion, packKey, strategy]
+      properties:
+        commandId: {type: string, format: uuid}
+        expectedStateVersion: {$ref: '#/components/schemas/StateVersion'}
+        packKey: {type: string, pattern: '^[a-z][a-z0-9._-]{1,79}$', description: "A shop item of kind TRAINING_PACK available at the current stage."}
+        strategy: {$ref: '#/components/schemas/TrainingStrategy'}
+    TrainResponse:
+      type: object
+      required: [stateVersion, job, walletBalance, transaction]
+      properties:
+        stateVersion: {$ref: '#/components/schemas/StateVersion'}
+        job: {$ref: '#/components/schemas/TrainingJobDto'}
+        walletBalance: {type: integer, format: int32, minimum: 0, maximum: 1000000}
+        transaction:
+          description: The charge; null for a free pack.
+          oneOf:
+            - $ref: '#/components/schemas/WalletTransactionDto'
+            - type: 'null'
+    TrainingJobDto:
+      type: object
+      required: [id, stageNo, packKey, strategy, status, requestedEpisodes, completedEpisodes, cost, inputModelId, outputModelId, createdAt, startedAt, finishedAt, errorCode, summary]
+      properties:
+        id: {type: string, format: uuid}
+        stageNo: {type: integer, format: int32, minimum: 1, maximum: 2}
+        packKey: {type: string, maxLength: 80}
+        strategy: {$ref: '#/components/schemas/TrainingStrategy'}
+        status: {$ref: '#/components/schemas/TrainingJobStatus'}
+        requestedEpisodes: {type: integer, format: int32, minimum: 1, maximum: 500}
+        completedEpisodes: {type: integer, format: int32, minimum: 0, maximum: 500}
+        cost: {type: integer, format: int32, minimum: 0, maximum: 100000}
+        inputModelId: {type: string, format: uuid}
+        outputModelId: {type: [string, 'null'], format: uuid, description: "The TRAINED model version, once COMPLETED."}
+        createdAt: {type: string, format: date-time}
+        startedAt: {type: [string, 'null'], format: date-time}
+        finishedAt: {type: [string, 'null'], format: date-time}
+        errorCode: {type: [string, 'null'], maxLength: 80, description: "For FAILED or CANCELLED: `TIME_LIMIT`, `NON_FINITE_VALUE`, `STAGE_CLOSED`, `SESSION_FINISHED`, `INTERNAL`."}
+        summary: {$ref: '#/components/schemas/TrainingSummaryDto'}
+        episodes:
+          type: array
+          description: Per-episode results; returned only by `getTrainingJob`.
+          maxItems: 500
+          items: {$ref: '#/components/schemas/TrainingEpisodeDto'}
+    TrainingSummaryDto:
+      type: object
+      description: Honest aggregate of the episodes done so far; no improvement is implied.
+      required: [meanReward, successRate, firstQuarterSuccessRate, lastQuarterSuccessRate, meanSteps]
+      properties:
+        meanReward: {type: [number, 'null'], format: double, description: "Null before the first episode."}
+        successRate: {type: [number, 'null'], format: double, minimum: 0, maximum: 1}
+        firstQuarterSuccessRate: {type: [number, 'null'], format: double, minimum: 0, maximum: 1}
+        lastQuarterSuccessRate: {type: [number, 'null'], format: double, minimum: 0, maximum: 1}
+        meanSteps: {type: [number, 'null'], format: double, minimum: 0}
+    TrainingEpisodeDto:
+      type: object
+      required: [episodeNo, totalReward, steps, success]
+      properties:
+        episodeNo: {type: integer, format: int32, minimum: 1, maximum: 500}
+        totalReward: {type: number, format: double}
+        steps: {type: integer, format: int32, minimum: 0, maximum: 500}
+        success: {type: boolean}
+
+    # ---------------------------------------------------------------- wallet
+    ShopCatalogueResponse:
+      type: object
+      required: [stage, walletBalance, items]
+      properties:
+        stage: {type: integer, format: int32, minimum: 0, maximum: 3}
+        walletBalance: {type: integer, format: int32, minimum: 0, maximum: 1000000}
+        items:
+          type: array
+          maxItems: 32
+          items: {$ref: '#/components/schemas/ShopItemDto'}
+    ShopItemDto:
+      type: object
+      required: [key, kind, title, description, price, stages, episodes, observationKey, maxPurchasesPerStage, purchasedAtStage, available, unavailableReason]
+      properties:
+        key: {type: string, pattern: '^[a-z][a-z0-9._-]{1,79}$'}
+        kind: {$ref: '#/components/schemas/UpgradeKind'}
+        title: {type: string, maxLength: 60}
+        description: {type: string, maxLength: 300}
+        price: {type: integer, format: int32, minimum: 0, maximum: 100000}
+        stages:
+          type: array
+          description: Stages at which the item is sold.
+          minItems: 1
+          maxItems: 2
+          items: {type: integer, format: int32, minimum: 1, maximum: 2}
+        episodes: {type: [integer, 'null'], format: int32, minimum: 1, maximum: 500, description: "For TRAINING_PACK."}
+        observationKey: {type: [string, 'null'], maxLength: 40, description: "For SENSOR - the input it adds."}
+        maxPurchasesPerStage: {type: [integer, 'null'], format: int32, minimum: 1, maximum: 100, description: "Null - no limit."}
+        purchasedAtStage: {type: integer, format: int32, minimum: 0, maximum: 100, description: "How many times this participant bought it at the current stage."}
+        available: {type: boolean, description: "Sold at the current stage, limit not reached, not already owned. Balance and guards are not part of it."}
+        unavailableReason:
+          oneOf:
+            - $ref: '#/components/schemas/ProblemCode'
+            - type: 'null'
+    PurchaseRequest:
+      type: object
+      required: [commandId, expectedStateVersion, upgradeKey]
+      properties:
+        commandId: {type: string, format: uuid}
+        expectedStateVersion: {$ref: '#/components/schemas/StateVersion'}
+        upgradeKey: {type: string, pattern: '^[a-z][a-z0-9._-]{1,79}$'}
+        params:
+          type: object
+          description: Upgrade-specific parameters; empty for every upgrade of robotics v1.
+          maxProperties: 8
+          additionalProperties: true
+    PurchaseDto:
+      type: object
+      required: [id, stageNo, upgradeKey, price, walletTransactionId, resultingModelId, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        stageNo: {type: integer, format: int32, minimum: 1, maximum: 2}
+        upgradeKey: {type: string, maxLength: 80}
+        price: {type: integer, format: int32, minimum: 0, maximum: 100000}
+        walletTransactionId: {type: [string, 'null'], format: uuid}
+        resultingModelId: {type: [string, 'null'], format: uuid}
+        createdAt: {type: string, format: date-time}
+    PurchaseResponse:
+      type: object
+      required: [stateVersion, purchase, walletBalance, model]
+      properties:
+        stateVersion: {$ref: '#/components/schemas/StateVersion'}
+        purchase: {$ref: '#/components/schemas/PurchaseDto'}
+        walletBalance: {type: integer, format: int32, minimum: 0, maximum: 1000000}
+        model:
+          description: The new current model when the upgrade changed it.
+          oneOf:
+            - $ref: '#/components/schemas/ModelDto'
+            - type: 'null'
+    WalletTransactionDto:
+      type: object
+      required: [id, amount, balanceAfter, reason, sourceType, sourceId, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        amount: {type: integer, format: int32, minimum: -100000, maximum: 100000, description: "Positive - grant, negative - spend; never 0."}
+        balanceAfter: {type: integer, format: int32, minimum: 0, maximum: 1000000}
+        reason: {$ref: '#/components/schemas/WalletReason'}
+        sourceType: {$ref: '#/components/schemas/WalletSourceType'}
+        sourceId: {type: [string, 'null'], format: uuid}
+        createdAt: {type: string, format: date-time}
+    WalletHistoryResponse:
+      type: object
+      required: [balance, transactions]
+      properties:
+        balance: {type: integer, format: int32, minimum: 0, maximum: 1000000}
+        transactions:
+          type: array
+          maxItems: 200
+          items: {$ref: '#/components/schemas/WalletTransactionDto'}
+
+    # ---------------------------------------------------------------- attempts
+    StartAttemptRequest:
+      type: object
+      required: [commandId, expectedStateVersion]
+      properties:
+        commandId: {type: string, format: uuid}
+        expectedStateVersion: {$ref: '#/components/schemas/StateVersion'}
+    StartAttemptResponse:
+      type: object
+      required: [stateVersion, attempt, initialState, tickIntervalMs]
+      properties:
+        stateVersion: {$ref: '#/components/schemas/StateVersion'}
+        attempt: {$ref: '#/components/schemas/AttemptDto'}
+        initialState: {$ref: '#/components/schemas/EnvironmentStateDto'}
+        tickIntervalMs: {type: integer, format: int32, minimum: 50, maximum: 2000}
+    EnvironmentStateDto:
+      type: object
+      required: [tick, ended, data]
+      properties:
+        tick: {type: integer, format: int32, minimum: 0, maximum: 500}
+        ended: {type: boolean}
+        data:
+          type: object
+          description: World-specific state. For GRID_NAVIGATION see `robotics-world-v1.md` (`GridState`).
+          additionalProperties: true
+    AttemptDto:
+      type: object
+      description: One scored attempt. Scores are computed by the server only.
+      required: [id, stageNo, attemptNo, modelId, modelRevision, status, endReason, startedAt, finishedAt, steps, simulatedTicks, mistakes, collisions, dangerousDecisions, otherMistakes, bonusesCollected, qualityScore, speedScore, combinedScore, rewardSum, coinsEarned, best]
+      properties:
+        id: {type: string, format: uuid}
+        stageNo: {type: integer, format: int32, minimum: 1, maximum: 2}
+        attemptNo: {type: integer, format: int32, minimum: 1, maximum: 3}
+        modelId: {type: string, format: uuid}
+        modelRevision: {type: integer, format: int32, minimum: 1}
+        status: {$ref: '#/components/schemas/AttemptStatus'}
+        endReason:
+          oneOf:
+            - $ref: '#/components/schemas/AttemptEndReason'
+            - type: 'null'
+        startedAt: {type: string, format: date-time}
+        finishedAt: {type: [string, 'null'], format: date-time}
+        steps: {type: integer, format: int32, minimum: 0, maximum: 500, description: "Steps recorded so far."}
+        simulatedTicks: {type: [integer, 'null'], format: int32, minimum: 0, maximum: 500, description: "Game ticks of the finished run; the basis of speed."}
+        mistakes: {type: integer, format: int32, minimum: 0, description: "collisions + dangerousDecisions + otherMistakes."}
+        collisions: {type: integer, format: int32, minimum: 0}
+        dangerousDecisions: {type: integer, format: int32, minimum: 0}
+        otherMistakes: {type: integer, format: int32, minimum: 0}
+        bonusesCollected: {type: integer, format: int32, minimum: 0}
+        qualityScore:
+          description: Null unless SUCCESS.
+          oneOf:
+            - $ref: '#/components/schemas/Score'
+            - type: 'null'
+        speedScore:
+          description: Null unless SUCCESS.
+          oneOf:
+            - $ref: '#/components/schemas/Score'
+            - type: 'null'
+        combinedScore:
+          description: SUCCESS - 0.5 quality + 0.5 speed. FAILURE - 0. RUNNING and ABORTED - null.
+          oneOf:
+            - $ref: '#/components/schemas/Score'
+            - type: 'null'
+        rewardSum: {type: number, format: double, description: "Sum of the neutral training reward along the run; diagnostic only, not a score."}
+        coinsEarned: {type: integer, format: int32, minimum: 0, maximum: 100000, description: "Currency granted for this attempt."}
+        best: {type: boolean, description: "This attempt is the participant's best of its stage."}
+    AttemptListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 6
+          items: {$ref: '#/components/schemas/AttemptDto'}
+    AttemptStepDto:
+      type: object
+      required: [stepNo, observation, action, qValues, reward, events, mistakesDelta, state]
+      properties:
+        stepNo: {type: integer, format: int32, minimum: 1, maximum: 500}
+        observation:
+          type: array
+          description: Feature values before the action, in the order of the model's `observationKeys`.
+          minItems: 1
+          maxItems: 16
+          items: {type: number, format: double, minimum: -1, maximum: 1}
+        action: {type: string, maxLength: 60, description: "The chosen action key."}
+        qValues:
+          type: array
+          description: Q(s, a) for every action, in the order of the model's `actionKeys`.
+          minItems: 2
+          maxItems: 8
+          items: {type: number, format: double}
+        reward: {type: number, format: double, description: "Neutral training reward of the step; diagnostic only."}
+        events:
+          type: array
+          description: World outcome keys of the step, in the world's order (for robotics v1 - GOAL, COLLISION, HAZARD, REVISIT, BONUS, PROGRESS, REGRESS, STEP).
+          maxItems: 8
+          items: {type: string, maxLength: 40}
+        mistakesDelta: {type: integer, format: int32, minimum: 0, maximum: 3}
+        state: {$ref: '#/components/schemas/EnvironmentStateDto'}
+    AttemptReplay:
+      type: object
+      description: Complete record of an attempt. The same model, seed and world always reproduce the same steps.
+      required: [attempt, model, worldKey, worldVersion, environmentSeed, environmentDigest, tickIntervalMs, theoreticalMinTicks, scene, initialState, steps]
+      properties:
+        attempt: {$ref: '#/components/schemas/AttemptDto'}
+        model: {$ref: '#/components/schemas/ModelDto'}
+        worldKey: {type: string, maxLength: 64}
+        worldVersion: {type: string, maxLength: 32}
+        environmentSeed: {$ref: '#/components/schemas/Seed'}
+        environmentDigest: {type: string, pattern: '^[0-9a-f]{64}$', description: "Hash of the scored variant (scene and rules version)."}
+        tickIntervalMs: {type: integer, format: int32, minimum: 50, maximum: 2000}
+        theoreticalMinTicks: {type: integer, format: int32, minimum: 1, maximum: 500}
+        scene:
+          type: object
+          description: World-specific render data (`GridScene` for robotics v1).
+          additionalProperties: true
+        initialState: {$ref: '#/components/schemas/EnvironmentStateDto'}
+        steps:
+          type: array
+          maxItems: 500
+          items: {$ref: '#/components/schemas/AttemptStepDto'}
+
+    # ---------------------------------------------------------------- scores
+    LeaderboardView:
+      type: object
+      description: Public leaderboard - three tables. Contains aliases, robot names, avatars and scores only.
+      required: [sessionId, version, final, preliminary, stage, generatedAt, overall, quality, speed]
+      properties:
+        sessionId: {type: string, format: uuid}
+        version: {type: integer, format: int64, minimum: 0, description: "Increases by one with every published change of the table."}
+        final: {type: boolean, description: "True - frozen by `finishSession`."}
+        preliminary: {type: boolean, description: "Always the opposite of `final`; shown as a label while stages are still open."}
+        stage: {type: integer, format: int32, minimum: 0, maximum: 3}
+        generatedAt: {type: string, format: date-time}
+        overall:
+          type: array
+          description: Every participant, ordered by place.
+          maxItems: 100
+          items: {$ref: '#/components/schemas/LeaderboardRowDto'}
+        quality:
+          type: array
+          description: Nomination by quality; only participants with at least one successful attempt.
+          maxItems: 100
+          items: {$ref: '#/components/schemas/NominationRowDto'}
+        speed:
+          type: array
+          description: Nomination by speed; only participants with at least one successful attempt.
+          maxItems: 100
+          items: {$ref: '#/components/schemas/NominationRowDto'}
+    LeaderboardRowDto:
+      type: object
+      required: [position, participantId, alias, robotName, avatar, currentStage, completedStages, overallScore, stageScores]
+      properties:
+        position: {type: integer, format: int32, minimum: 1, maximum: 100}
+        participantId: {type: string, format: uuid}
+        alias: {type: string, maxLength: 20}
+        robotName: {type: string, maxLength: 20}
+        avatar: {$ref: '#/components/schemas/AvatarDto'}
+        currentStage: {type: integer, format: int32, minimum: 0, maximum: 3}
+        completedStages: {type: integer, format: int32, minimum: 0, maximum: 2, description: "Stages with a successful attempt."}
+        overallScore: {$ref: '#/components/schemas/Score'}
+        stageScores:
+          type: array
+          maxItems: 2
+          items: {$ref: '#/components/schemas/StageScoreDto'}
+    NominationRowDto:
+      type: object
+      required: [position, participantId, alias, robotName, avatar, value]
+      properties:
+        position: {type: integer, format: int32, minimum: 1, maximum: 100}
+        participantId: {type: string, format: uuid}
+        alias: {type: string, maxLength: 20}
+        robotName: {type: string, maxLength: 20}
+        avatar: {$ref: '#/components/schemas/AvatarDto'}
+        value: {description: "(stage 1 value + stage 2 value) / 2 of the best attempts; a stage without success counts as 0.", $ref: '#/components/schemas/Score'}
