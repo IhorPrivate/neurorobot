@@ -75,9 +75,23 @@ jobs:
           java-version: '25'
           cache: maven
       # verify = unit tests (surefire) + integration tests (failsafe, Testcontainers) + JaCoCo gate
-      - run: mvn -B -ntp verify
+      - if: ${{ !startsWith(github.ref, 'refs/heads/sabotage/') }}
+        run: mvn -B -ntp verify
+      # On a sabotage/** branch a failed test does not stop Maven, so one run shows both the unit and
+      # the integration tests the sabotage turns red; the last step of the job then fails it.
+      - if: ${{ startsWith(github.ref, 'refs/heads/sabotage/') }}
+        run: mvn -B -ntp verify -Dmaven.test.failure.ignore=true
       # every class a feature lists in backend/coverage-gates/*.gate must reach 90 % lines and branches
       - run: python3 ../tools/coverage_gate.py jacoco target/site/jacoco/jacoco.csv coverage-gates
+      - name: Fail the sabotage run when a test failed
+        if: ${{ !cancelled() && startsWith(github.ref, 'refs/heads/sabotage/') }}
+        run: |
+          failed=$(grep -lE '<(failure|error)[ >]' target/surefire-reports/TEST-*.xml target/failsafe-reports/TEST-*.xml 2>/dev/null || true)
+          if [ -n "$failed" ]; then
+            echo "Test classes with failures or errors:"
+            echo "$failed"
+            exit 1
+          fi
       - if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -119,13 +133,14 @@ jobs:
           retention-days: 7
 
   # The three images, the compose stack and the Playwright project against it. The expensive job:
-  # it starts only after `backend` and `frontend` succeeded or were skipped, and it is one job so
-  # that the images are not moved between runners.
+  # it starts only after `backend` and `frontend` succeeded or were skipped, never on a sabotage/**
+  # branch, and it is one job so that the images are not moved between runners.
   stack:
     needs: [changes, backend, frontend]
     if: >-
       ${{ !cancelled()
           && needs.changes.outputs.stack == 'true'
+          && !startsWith(github.ref, 'refs/heads/sabotage/')
           && (needs.backend.result == 'success' || needs.backend.result == 'skipped')
           && (needs.frontend.result == 'success' || needs.frontend.result == 'skipped') }}
     runs-on: ubuntu-24.04
