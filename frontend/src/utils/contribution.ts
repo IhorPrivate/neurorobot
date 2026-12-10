@@ -1,4 +1,4 @@
-import type { DecisionTraceResponse, TraceEdgeDto } from '@/types';
+import type { Activation, DecisionTraceResponse, TraceEdgeDto } from '@/types';
 import type { EdgeRef, NeuronRef } from '@/types/network';
 
 import { idKey } from './networkLayout';
@@ -48,6 +48,23 @@ export function neuronMath(trace: DecisionTraceResponse, neuron: NeuronRef): Neu
     .sort((a, b) => a.from - b.from)
     .map(term);
   return { terms, bias: row.bias, weightedSum: row.weightedSum, activation: row.activation };
+}
+
+/**
+ * The activation function of a layer applied to a weighted sum (the backend's forward pass).
+ *
+ * @param fn - activation of the layer
+ * @param sum - weighted sum
+ */
+export function activate(fn: Activation, sum: number): number {
+  switch (fn) {
+    case 'LINEAR':
+      return sum;
+    case 'TANH':
+      return Math.tanh(sum);
+    case 'RELU':
+      return Math.max(0, sum);
+  }
 }
 
 function compact(value: number): string {

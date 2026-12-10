@@ -14,11 +14,11 @@
   font-size: var(--font-size-xl);
   font-variant-numeric: tabular-nums;
 
-  &[data-sign='положительный'] {
+  &[data-sign='positive'] {
     color: var(--color-positive);
   }
 
-  &[data-sign='отрицательный'] {
+  &[data-sign='negative'] {
     color: var(--color-negative);
   }
 }

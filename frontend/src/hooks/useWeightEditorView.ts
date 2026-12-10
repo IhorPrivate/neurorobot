@@ -1,9 +1,10 @@
 import { type ChangeEvent, useState } from 'react';
 
 import { NETWORK_TEXTS } from '@/constants/networkTexts';
+import { UI_TEXTS } from '@/constants/uiTexts';
 import { useWorld } from '@/hooks/useWorld';
-import type { WeightEditorProps } from '@/types/network';
-import { edgeMath, mathLine, neuronMath } from '@/utils/contribution';
+import type { WeightEditorProps, WeightSign } from '@/types/network';
+import { activate, edgeMath, mathLine, neuronMath } from '@/utils/contribution';
 import { neuronKey, neuronTitle } from '@/utils/networkLayout';
 import { formatPlain, formatSigned } from '@/utils/numberFormat';
 import { weightSign } from '@/utils/weightStyle';
@@ -27,6 +28,8 @@ export interface WeightEditorView {
   valueText: string;
   /** Sign word of the current value, shown beside the number. */
   signText: string;
+  /** Sign key of the current value; the colour is selected by it, not by the word. */
+  signKey: WeightSign;
   savedText: string;
   rangeText: string;
   min: number;
@@ -38,11 +41,14 @@ export interface WeightEditorView {
   discardDisabled: boolean;
   disabledReason: string | null;
   error: string | null;
+  /** Saving: `aria-busy` and the pending text. */
+  pending: boolean;
+  pendingText: string;
   showMath: boolean;
   mathToggleText: string;
   /** Rows of the math block; empty without a trace. */
   mathRows: MathRow[];
-  /** One line of the sum (bias editor), or null. */
+  /** One line of the target neuron's sum with the draft value, or null. */
   mathLine: string | null;
   /** True when the trace holds no data for this target. */
   noTrace: boolean;
@@ -87,6 +93,12 @@ export function useWeightEditorView(props: WeightEditorProps): WeightEditorView 
         rows.push({ label: NETWORK_TEXTS.INPUT_SIGNAL, value: formatPlain(m.input, 2) });
         rows.push({ label: NETWORK_TEXTS.WEIGHT, value: formatSigned(value, 2) });
         rows.push({ label: NETWORK_TEXTS.CONTRIBUTION, value: formatSigned(m.input * value, 2) });
+        // The sum of the target neuron with the draft weight in place of the traced one (spec 9.3).
+        const neuron = neuronMath(trace, { layer: target.edge.layer + 1, index: target.edge.to });
+        if (neuron) {
+          const terms = neuron.terms.map((t, from) => (from === target.edge.from ? { ...t, weight: value, contribution: t.input * value } : t));
+          line = mathLine(terms, neuron.bias, neuron.weightedSum - m.contribution + m.input * value);
+        }
       }
     } else {
       const m = neuronMath(trace, target.neuron);
@@ -95,7 +107,9 @@ export function useWeightEditorView(props: WeightEditorProps): WeightEditorView 
         const sum = m.weightedSum - m.bias + value;
         rows.push({ label: NETWORK_TEXTS.BIAS, value: formatSigned(value, 2) });
         rows.push({ label: NETWORK_TEXTS.WEIGHTED_SUM, value: formatSigned(sum, 2) });
-        rows.push({ label: NETWORK_TEXTS.ACTIVATION, value: formatPlain(m.activation, 2) });
+        const fn = architecture.layers[target.neuron.layer]?.activation;
+        // Recomputed with the layer's function, so it moves with the sum while the slider moves.
+        rows.push({ label: NETWORK_TEXTS.ACTIVATION, value: formatPlain(fn ? activate(fn, sum) : m.activation, 2) });
         line = mathLine(m.terms, value, sum);
       }
     }
@@ -106,6 +120,7 @@ export function useWeightEditorView(props: WeightEditorProps): WeightEditorView 
     title: heading,
     valueText: formatSigned(value, 2),
     signText: SIGN_TEXT[weightSign(value)],
+    signKey: weightSign(value),
     savedText: formatSigned(savedValue, 2),
     rangeText: `${NETWORK_TEXTS.RANGE}: ${formatSigned(WEIGHT_MIN, 2)} … ${formatSigned(WEIGHT_MAX, 2)}`,
     min: WEIGHT_MIN,
@@ -117,6 +132,8 @@ export function useWeightEditorView(props: WeightEditorProps): WeightEditorView 
     discardDisabled: pending || !dirty,
     disabledReason,
     error,
+    pending,
+    pendingText: UI_TEXTS.COMMON.PENDING,
     showMath,
     mathToggleText: showMath ? NETWORK_TEXTS.HIDE_MATH : NETWORK_TEXTS.SHOW_MATH,
     mathRows: rows,

@@ -11,9 +11,9 @@ export function WeightEditor(props: WeightEditorProps): ReactElement {
   const view = useWeightEditorView(props);
 
   return (
-    <section className={styles.editor} aria-label={view.title}>
+    <section className={styles.editor} aria-label={view.title} aria-busy={view.pending}>
       <h3 className={styles.title}>{view.title}</h3>
-      <p className={styles.value} data-sign={view.signText}>
+      <p className={styles.value} data-sign={view.signKey}>
         <output aria-live="polite">
           {view.valueText} ({view.signText})
         </output>
@@ -34,6 +34,11 @@ export function WeightEditor(props: WeightEditorProps): ReactElement {
       {view.disabledReason !== null && (
         <p className={styles.reason} role="note">
           {view.disabledReason}
+        </p>
+      )}
+      {view.pending && (
+        <p className={styles.reason}>
+          {view.pendingText}
         </p>
       )}
       {view.error !== null && (
