@@ -41,21 +41,24 @@ public class AdminAccountBootstrap implements ApplicationRunner {
         String username = auth.admin().username();
         String password = auth.admin().password();
         Optional<AdminAccount> found = accounts.findByUsername(username);
-        AdminAccount account;
         if (found.isEmpty()) {
-            account = new AdminAccount();
+            AdminAccount account = new AdminAccount();
             account.setUsername(username);
             account.setPasswordHash(encoder.encode(password));
             account.setCreatedAt(clock.instant());
+            account.setActive(true);
+            accounts.saveAndFlush(account);
         } else {
-            account = found.get();
-            if (!encoder.matches(password, account.getPasswordHash())) {
-                account.setPasswordHash(encoder.encode(password));
+            AdminAccount account = found.get();
+            boolean matches = encoder.matches(password, account.getPasswordHash());
+            if (!matches || !account.isActive()) {
+                if (!matches) {
+                    account.setPasswordHash(encoder.encode(password));
+                }
+                account.setActive(true);
+                accounts.saveAndFlush(account);
             }
         }
-        account.setActive(true);
-        accounts.save(account);
-        accounts.flush();
         accounts.deactivateAllExcept(username);
     }
 }

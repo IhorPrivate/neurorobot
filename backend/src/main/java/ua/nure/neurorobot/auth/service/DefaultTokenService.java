@@ -90,7 +90,10 @@ public class DefaultTokenService implements TokenService {
     /** {@inheritDoc} */
     @Override
     public String cookieHeader(Role role, String rawToken, Instant expiresAt) {
-        long seconds = Math.max(0, Duration.between(clock.instant(), expiresAt).getSeconds());
+        // Rounded up: the instant of issue was taken a few milliseconds before this call, so a TTL of 43200 s
+        // must read Max-Age=43200, not 43199.
+        Duration left = Duration.between(clock.instant(), expiresAt);
+        long seconds = Math.max(0, left.getSeconds() + (left.getNano() > 0 ? 1 : 0));
         return cookie(role, rawToken, seconds);
     }
 
