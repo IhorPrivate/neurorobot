@@ -4,14 +4,16 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import org.springframework.data.domain.Persistable;
 import tools.jackson.databind.JsonNode;
 import ua.nure.neurorobot.worlds.sdk.UpgradeKind;
 
@@ -19,14 +21,14 @@ import ua.nure.neurorobot.worlds.sdk.UpgradeKind;
  * One shop purchase (training pack or sensor) with its ledger row and resulting model.
  * Table {@code purchases} of {@code V1__init.sql}; the mapping is proved by Hibernate {@code validate} at start-up.
  * Columns that the SQL fills by default ({@code now()}) are set by the owning service from the application clock.
+ * The id is assigned by the service before the insert (the ledger row needs it as its source), hence {@link Persistable}.
  * Never leaves the service layer of this module. Owner: {@code feature/09-wallet-upgrades}.
  */
 @Entity
 @Table(name = "purchases")
-public class Purchase {
+public class Purchase implements Persistable<UUID> {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
 
@@ -62,12 +64,37 @@ public class Purchase {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Transient
+    private boolean isNew = true;
+
     /** For JPA and for the owning service, which fills the fields through the setters. */
     public Purchase() {
     }
 
+    @Override
     public UUID getId() {
         return id;
+    }
+
+    /**
+     * Assigns the id before the first save.
+     *
+     * @param id the purchase id
+     */
+    public void setId(UUID id) {
+        this.id = id;
+    }
+
+    /** True until the row was loaded or inserted; tells Spring Data to persist instead of merge. */
+    @Override
+    public boolean isNew() {
+        return isNew;
+    }
+
+    @PostLoad
+    @PostPersist
+    void markNotNew() {
+        this.isNew = false;
     }
 
     public UUID getParticipantId() {

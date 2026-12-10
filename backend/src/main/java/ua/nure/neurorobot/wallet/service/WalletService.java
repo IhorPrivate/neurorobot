@@ -26,4 +26,7 @@ public interface WalletService {
 
     /** Transactions, newest first. */
     List<WalletTransactionDto> history(UUID participantId);
+
+    /** Keys of the SENSOR upgrades the participant bought, in manifest order; empty when none. */
+    List<String> ownedUpgradeKeys(UUID participantId);
 }
