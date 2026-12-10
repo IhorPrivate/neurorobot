@@ -10,13 +10,15 @@ const titles = neuronTitle({ observationTitle: (key) => `in:${key}`, actionTitle
 
 describe('networkLayout', () => {
   // Red when the margin is dropped, so the first column sits on the edge of the drawing.
-  it('T04 computeLayout([4,3,3]) gives 10 nodes in 3 evenly spaced columns inside the size with a margin', () => {
+  it('T04 computeLayout([4,3,3]) gives 10 nodes in 3 columns spaced by the edge count between them, inside the size with a margin', () => {
     const { nodes } = computeLayout(anArchitecture([4, 3, 3]), SIZE, titles);
 
     expect(nodes).toHaveLength(10);
     const [a = Number.NaN, b = Number.NaN, c = Number.NaN] = [0, 1, 2].map((layer) => nodes.find((n) => n.layer === layer)?.x ?? Number.NaN);
-    expect(b - a).toBeCloseTo(c - b);
-    expect(b - a).toBeGreaterThan(0);
+    // Gaps grow with the square root of the edges between two columns (12 and 9 here), so the denser fan gets more room.
+    expect((b - a) / (c - b)).toBeCloseTo(Math.sqrt(12) / Math.sqrt(9));
+    expect(a).toBe(32);
+    expect(c).toBe(SIZE.width - 32);
     nodes.forEach((n) => {
       expect(n.x).toBeGreaterThanOrEqual(16);
       expect(n.x).toBeLessThanOrEqual(SIZE.width - 16);
@@ -88,7 +90,8 @@ describe('networkLayout', () => {
 
     expect(single.edges).toHaveLength(0);
     expect(single.nodes.map((n) => n.x)).toEqual([180, 180, 180]);
-    expect(chain.nodes.map((n) => n.y)).toEqual([140, 140, 140]);
+    // A lone neuron sits in the middle of its column's band (below the headings and title line; the output band keeps a line for «Выбрано»).
+    expect(chain.nodes.map((n) => n.y)).toEqual([155, 155, 149]);
     [...single.nodes, ...chain.nodes].forEach((n) => {
       expect(Number.isFinite(n.x)).toBe(true);
       expect(Number.isFinite(n.y)).toBe(true);

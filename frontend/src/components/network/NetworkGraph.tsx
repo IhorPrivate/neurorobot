@@ -24,9 +24,16 @@ export function NetworkGraph(props: NetworkGraphProps): ReactElement {
           {view.notice}
         </p>
       )}
-      <svg className={styles.svg} viewBox={view.viewBox} role={view.role} aria-label={props.title}>
+      <svg
+        className={styles.svg}
+        viewBox={view.viewBox}
+        role={view.role}
+        aria-label={props.title}
+        data-selectable={view.onPointerSelect ? 'true' : undefined}
+        onClick={view.onPointerSelect ?? undefined}
+      >
         {view.columns.map((column) => (
-          <text key={column.key} className={styles.heading} x={column.x} y={14} textAnchor="middle">
+          <text key={column.key} className={styles.heading} x={column.x} y={column.y} textAnchor="middle">
             {column.label}
           </text>
         ))}
@@ -44,7 +51,14 @@ export function NetworkGraph(props: NetworkGraphProps): ReactElement {
               y2={edge.y2}
               strokeWidth={edge.width}
             />
-            <text className={styles.edgeLabel} data-sign={edge.sign} x={edge.labelX} y={edge.labelY} textAnchor="middle">
+            <text
+              className={styles.edgeLabel}
+              data-sign={edge.sign}
+              x={edge.labelX}
+              y={edge.labelY}
+              textAnchor="middle"
+              dominantBaseline="central"
+            >
               {edge.label}
             </text>
             {edge.selectable && (
@@ -59,7 +73,7 @@ export function NetworkGraph(props: NetworkGraphProps): ReactElement {
                 x2={edge.x2}
                 y2={edge.y2}
                 strokeWidth={edge.hitWidth}
-                onClick={edge.onClick}
+                data-target={edge.target}
                 onKeyDown={edge.onKeyDown}
               />
             )}
@@ -71,6 +85,7 @@ export function NetworkGraph(props: NetworkGraphProps): ReactElement {
               className={styles.node}
               data-chosen={node.chosen ? 'true' : undefined}
               data-selected={node.selected ? 'true' : undefined}
+              data-changed={node.changed ? 'true' : undefined}
               data-selectable={node.selectable ? 'true' : undefined}
               cx={node.x}
               cy={node.y}
@@ -79,24 +94,24 @@ export function NetworkGraph(props: NetworkGraphProps): ReactElement {
               tabIndex={node.selectable ? 0 : undefined}
               aria-pressed={node.selectable ? node.selected : undefined}
               aria-label={node.selectable ? node.ariaLabel : undefined}
-              onClick={node.selectable ? node.onClick : undefined}
+              data-target={node.selectable ? node.target : undefined}
               onKeyDown={node.selectable ? node.onKeyDown : undefined}
             />
-            <text className={styles.nodeLabel} x={node.x} y={node.y - node.r - 4} textAnchor="middle">
+            <text className={styles.nodeLabel} x={node.labelX} y={node.labelY} textAnchor={node.labelAnchor}>
               {node.label}
             </text>
             {node.activation !== null && (
-              <text className={styles.nodeValue} x={node.x} y={node.y + 4} textAnchor="middle">
+              <text className={styles.nodeValue} x={node.x} y={node.activationY} textAnchor="middle" dominantBaseline="central">
                 {node.activation}
               </text>
             )}
             {node.bias !== null && (
-              <text className={styles.nodeBias} x={node.x} y={node.y + node.r + 12} textAnchor="middle">
+              <text className={styles.nodeBias} x={node.x} y={node.biasY} textAnchor="middle" dominantBaseline="central">
                 {node.bias}
               </text>
             )}
             {node.chosen && (
-              <text className={styles.chosen} x={node.x} y={node.y + node.r + 24} textAnchor="middle">
+              <text className={styles.chosen} x={node.x} y={node.chosenY} textAnchor="middle">
                 {node.chosenText}
               </text>
             )}

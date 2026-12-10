@@ -73,6 +73,11 @@ export interface NetworkGraphProps {
   onSelect?: (target: WeightTarget) => void;
   /** Pulse the edges of the trace (CSS only, reduced motion respected). */
   pulse?: boolean;
+  /**
+   * ViewBox size, default 360 x 280. The drawing scales to its container: pass the rendered width
+   * (or keep the container at least this wide), or the 44-unit hit bands and 22-unit node radius
+   * fall below 44 CSS px.
+   */
   size?: GraphSize;
 }
 

@@ -133,7 +133,7 @@ describe('NetworkGraph', () => {
   it('T45 diff marks the changed edges with before and after values; comparable=false shows the notice', () => {
     const { container, unmount } = renderGraph({ onSelect: vi.fn(), diff: aDiff() });
 
-    expect(screen.getByText('+0,7 → +0,2')).toBeInTheDocument();
+    expect(screen.getByText('+0,70 → +0,20')).toBeInTheDocument();
     expect(container.querySelectorAll('line[data-changed="true"]')).toHaveLength(1);
     expect(screen.queryByText(NETWORK_TEXTS.NOT_COMPARABLE)).not.toBeInTheDocument();
     unmount();

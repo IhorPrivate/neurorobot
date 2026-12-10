@@ -12,7 +12,18 @@ export function idKey(...parts: number[]): string {
 }
 
 const MARGIN = 32;
-const MAX_NODE_GAP = 64;
+const MAX_NODE_GAP = 80;
+/** Band above the nodes for the column headings (baseline at `HEADING_BASELINE`). */
+export const HEADING_BAND = 20;
+export const HEADING_BASELINE = 14;
+/** One line of node text (title above a node, «Выбрано» below an output node). */
+export const TEXT_LINE = 14;
+/** Radius of an input neuron (never selectable; holds only the activation). */
+export const INPUT_RADIUS = 12;
+/** Radius of a hidden or output neuron that can be tapped (44 px target). */
+export const SELECTABLE_RADIUS = 22;
+/** Radius of a read-only hidden or output neuron (room for activation and bias inside). */
+export const STATIC_RADIUS = 20;
 
 /** Titles of the world for the input and output neurons. */
 export interface NeuronTitles {
@@ -49,8 +60,9 @@ export function neuronTitle(titles: NeuronTitles): NeuronTitle {
 }
 
 /**
- * Positions neurons in evenly spaced columns, centred per column; edges in the order
- * `layer, to, from` (`values[to * cols + from]`).
+ * Positions neurons in evenly spaced columns, centred per column below the heading band, with a
+ * text line above every node for its title and, in the output column, one below for «Выбрано»;
+ * edges in the order `layer, to, from` (`values[to * cols + from]`).
  *
  * @param architecture - layers of the model
  * @param size - drawing area
@@ -58,14 +70,21 @@ export function neuronTitle(titles: NeuronTitles): NeuronTitle {
  */
 export function computeLayout(architecture: ModelArchitecture, size: GraphSize, title: NeuronTitle): NetworkLayout {
   const layers = architecture.layers;
-  const columnGap = layers.length > 1 ? (size.width - 2 * MARGIN) / (layers.length - 1) : 0;
+  // Column gaps grow with the square root of the edges between two columns, so the denser fan gets more room.
+  const weights = layers.slice(1).map((spec, k) => Math.sqrt((layers[k]?.units ?? 0) * spec.units));
+  const total = weights.reduce((sum, w) => sum + w, 0);
+  const columnX: number[] = [MARGIN];
+  weights.forEach((w, k) => columnX.push((columnX[k] ?? MARGIN) + (total > 0 ? ((size.width - 2 * MARGIN) * w) / total : 0)));
   const nodes: LayoutNode[] = [];
 
   layers.forEach((spec, layer) => {
-    const x = layers.length > 1 ? MARGIN + layer * columnGap : size.width / 2;
-    const gap = spec.units > 1 ? Math.min(MAX_NODE_GAP, (size.height - 2 * MARGIN) / (spec.units - 1)) : 0;
+    const x = layers.length > 1 ? (columnX[layer] ?? MARGIN) : size.width / 2;
+    const r = layer === 0 ? INPUT_RADIUS : SELECTABLE_RADIUS;
+    const top = HEADING_BAND + TEXT_LINE + r;
+    const bottom = size.height - r - (layer === layers.length - 1 ? TEXT_LINE + 2 : 4);
+    const gap = spec.units > 1 ? Math.min(MAX_NODE_GAP, (bottom - top) / (spec.units - 1)) : 0;
     for (let index = 0; index < spec.units; index += 1) {
-      const y = size.height / 2 + (index - (spec.units - 1) / 2) * gap;
+      const y = (top + bottom) / 2 + (index - (spec.units - 1) / 2) * gap;
       nodes.push({ layer, index, x, y, label: title(layer, index, neuronKey(architecture, layer, index)) });
     }
   });

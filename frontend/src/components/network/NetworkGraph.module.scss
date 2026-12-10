@@ -10,6 +10,10 @@
   width: 100%;
   height: auto;
   overflow: visible;
+
+  &[data-selectable='true'] {
+    cursor: pointer;
+  }
 }
 
 .notice {
@@ -62,6 +66,7 @@
 }
 
 .edgeLabel {
+  pointer-events: none;
   fill: var(--color-text-muted);
   font-size: var(--font-size-xs);
   font-variant-numeric: tabular-nums;
@@ -106,6 +111,10 @@
     stroke-width: 4;
   }
 
+  &[data-changed='true'] {
+    stroke-dasharray: 6 3;
+  }
+
   &:focus-visible {
     @include m.focus-ring;
   }
@@ -114,6 +123,10 @@
 .nodeLabel {
   fill: var(--color-text);
   font-size: var(--font-size-xs);
+  paint-order: stroke;
+  stroke: var(--color-bg);
+  stroke-width: 3px;
+  pointer-events: none;
 }
 
 .nodeValue {
