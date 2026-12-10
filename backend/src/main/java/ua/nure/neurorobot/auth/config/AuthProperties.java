@@ -23,16 +23,23 @@ import org.springframework.validation.annotation.Validated;
 public record AuthProperties(
         @NotNull @Valid @DefaultValue Admin admin,
         @NotNull @DefaultValue("PT12H") Duration adminSessionTtl,
-        @NotBlank @Size(min = 32) @DefaultValue("local-dev-pepper-0123456789abcdef0123") String recoveryPepper) {
+        @NotBlank @Size(min = 32) @DefaultValue(AuthProperties.DEFAULT_RECOVERY_PEPPER) String recoveryPepper) {
+
+    /** Built-in admin password, accepted only while the public base URL is a loopback address ({@link DefaultSecretsGuard}). */
+    public static final String DEFAULT_ADMIN_PASSWORD = "local-dev-password";
+
+    /** Built-in recovery pepper, accepted only while the public base URL is a loopback address ({@link DefaultSecretsGuard}). */
+    public static final String DEFAULT_RECOVERY_PEPPER = "local-dev-pepper-0123456789abcdef0123";
 
     /**
      * The teacher account.
      *
      * @param username user name, 3 to 80 characters
-     * @param password clear password from configuration, 8 to 200 characters
+     * @param password clear password from configuration, 8 to 72 characters; BCrypt accepts at most 72 UTF-8 bytes,
+     *                 so a password with non-ASCII letters must stay shorter (a Cyrillic letter takes 2 bytes)
      */
     public record Admin(
             @NotBlank @Size(min = 3, max = 80) @DefaultValue("teacher") String username,
-            @NotBlank @Size(min = 8, max = 200) @DefaultValue("local-dev-password") String password) {
+            @NotBlank @Size(min = 8, max = 72) @DefaultValue(AuthProperties.DEFAULT_ADMIN_PASSWORD) String password) {
     }
 }

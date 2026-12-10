@@ -141,7 +141,8 @@ class AdminAuthFlowIT extends AbstractIT {
         assertThat(Duration.between(loginExpiry, meExpiry).abs()).isLessThan(Duration.ofMillis(1));
     }
 
-    // red when: the revoked token is still accepted, or logout answers another status or does not clear the cookie
+    // red when: the revoked token is still accepted by the authenticator, or logout answers another status or does not
+    // clear the cookie; the second logout has no session lookup of its own, so only the authenticator can refuse it
     @Test
     void I04_logout_revokesTheTokenAndClearsTheCookie() throws Exception {
         String csrf = fetchCsrfToken();
@@ -149,12 +150,15 @@ class AdminAuthFlowIT extends AbstractIT {
 
         HttpResponse<String> logout = call("POST", LOGOUT, csrf, raw);
         HttpResponse<String> me = call("GET", ME, null, raw);
+        HttpResponse<String> secondLogout = call("POST", LOGOUT, csrf, raw);
 
         assertThat(logout.statusCode()).isEqualTo(204);
         String cleared = adminCookie(logout);
         assertThat(cleared).startsWith("nr_admin=;").contains("Max-Age=0");
         assertThat(me.statusCode()).isEqualTo(401);
         assertThat(me.body()).contains("\"code\":\"UNAUTHENTICATED\"");
+        assertThat(secondLogout.statusCode()).as(secondLogout.body()).isEqualTo(401);
+        assertThat(secondLogout.body()).contains("\"code\":\"UNAUTHENTICATED\"");
     }
 
     // red when: the unknown user gets another status, detail or cookie than the wrong password
@@ -189,6 +193,30 @@ class AdminAuthFlowIT extends AbstractIT {
         assertThat(Integer.parseInt(limited.headers().firstValue("Retry-After").orElse("0"))).isGreaterThanOrEqualTo(1);
         assertThat(adminCookie(limited)).isNull();
         assertThat(otherAddress.statusCode()).isEqualTo(200);
+    }
+
+    // red when: the limiter picks its bucket by the raw request URI, so an encoded spelling of the login route reaches
+    // adminLogin without touching the login bucket (review R1-X1)
+    @Test
+    void I12_login_encodedPathSpelling_countsAgainstTheLoginLimit() throws Exception {
+        String csrf = fetchCsrfToken();
+        String encodedLogin = "/api/v1/admin/logi%6E";
+        for (int i = 0; i < 5; i++) {
+            HttpResponse<String> attempt = http.send(HttpRequest.newBuilder(uri(encodedLogin))
+                    .header("Content-Type", "application/json")
+                    .header("X-Forwarded-For", "10.1.12.1")
+                    .header("Cookie", "XSRF-TOKEN=" + csrf).header("X-XSRF-TOKEN", csrf)
+                    .POST(HttpRequest.BodyPublishers.ofString("{\"username\":\"" + auth.admin().username() + "\",\"password\":\"not-the-password\"}"))
+                    .build(), HttpResponse.BodyHandlers.ofString());
+            // the encoded path reaches the login handler: the guess is checked
+            assertThat(attempt.statusCode()).as("attempt " + (i + 1) + ": " + attempt.body()).isEqualTo(401);
+            assertThat(attempt.body()).contains("\"code\":\"INVALID_CREDENTIALS\"");
+        }
+
+        HttpResponse<String> limited = login("10.1.12.1", csrf, auth.admin().username(), "not-the-password");
+
+        assertThat(limited.statusCode()).as(limited.body()).isEqualTo(429);
+        assertThat(limited.body()).contains("\"code\":\"RATE_LIMITED\"");
     }
 
     // red when: login or logout is exempt from the CSRF check, or the answer is not CSRF_INVALID
