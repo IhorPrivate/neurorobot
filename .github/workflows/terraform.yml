@@ -1,0 +1,86 @@
+name: terraform
+
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - 'infra/terraform/**'
+      - '.github/workflows/terraform.yml'
+  push:
+    branches: [develop, main, 'sabotage/**']
+    paths:
+      - 'infra/terraform/**'
+      - '.github/workflows/terraform.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  terraform:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    if: ${{ !github.event.pull_request.draft }}
+    env:
+      TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.terraform-plugin-cache
+      TF_IN_AUTOMATION: '1'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: '~1.14.0'
+          terraform_wrapper: false
+
+      - name: plugin cache directory
+        run: mkdir -p "$TF_PLUGIN_CACHE_DIR"
+
+      - name: fmt
+        run: terraform fmt -check -recursive -diff infra/terraform
+
+      - name: 'bootstrap: providers lock'
+        run: terraform -chdir=infra/terraform/bootstrap providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=linux_arm64
+
+      - name: 'bootstrap: init'
+        run: terraform -chdir=infra/terraform/bootstrap init -backend=false -input=false
+
+      - name: 'bootstrap: validate'
+        run: terraform -chdir=infra/terraform/bootstrap validate
+
+      - name: 'bootstrap: test'
+        run: terraform -chdir=infra/terraform/bootstrap test
+
+      - name: 'env: providers lock'
+        run: terraform -chdir=infra/terraform/env providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=linux_arm64
+
+      - name: 'env: init'
+        run: terraform -chdir=infra/terraform/env init -backend=false -input=false
+
+      - name: print lock files
+        run: |
+          for stack in bootstrap env; do
+            lock="infra/terraform/$stack/.terraform.lock.hcl"
+            if git ls-files --error-unmatch "$lock" > /dev/null 2>&1; then
+              continue
+            fi
+            echo "=====BEGIN $stack.lock====="
+            cat "$lock"
+            echo "=====END $stack.lock====="
+          done
+
+      - name: 'env: validate'
+        run: terraform -chdir=infra/terraform/env validate
+
+      - name: 'env: test'
+        run: terraform -chdir=infra/terraform/env test
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: terraform-lock-files
+          path: infra/terraform/*/.terraform.lock.hcl
+          include-hidden-files: true
+          retention-days: 7
