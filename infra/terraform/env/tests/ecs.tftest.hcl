@@ -277,7 +277,7 @@ run "e23_ecs_credit_specification" {
   command = plan
 
   assert {
-    condition     = one(aws_launch_template.ecs.credit_specification).cpu_credits == "standard"
-    error_message = "E23: the burstable ECS instance must run in standard credit mode"
+    condition     = alltrue([for c in aws_launch_template.ecs.credit_specification : c.cpu_credits != "standard"])
+    error_message = "E23: the ECS launch template must not force standard credits (no launch credits, throttled lessons)"
   }
 }

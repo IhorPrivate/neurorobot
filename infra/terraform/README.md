@@ -32,7 +32,7 @@ The first apply starts tasks that fail until the images for `image_tag` are push
 
 ## 4. What costs money
 - While `env` is up, about 2 USD per day: the ECS instance, ALB (hourly and LCU), RDS `db.t4g.micro` with 20 GB, the bastion that is also the NAT instance, public IPv4 addresses (0.005 USD per hour each), the RDS secret, log ingestion and ECR storage. `nat_mode = "gateway"` adds about 1.1 USD per day.
-- The ECS instance runs in `standard` credit mode: above its CPU baseline (20 % on `t3a.small`) it is throttled, not billed surplus credits.
+- The ECS instance runs in the AWS default `unlimited` credit mode, so training is never throttled; above its CPU baseline (20 % per vCPU on `t3a.small`) AWS bills surplus credits, about 0.05 USD per vCPU-hour, at most about 0.08 USD per hour of full load (verify on the EC2 pricing page).
 - While only `bootstrap` exists: the hosted zone (0.50 USD per month) and a few cents of S3.
 - Snapshots a db-engineer takes by hand are not managed by Terraform: they survive `destroy` and are billed until deleted.
 

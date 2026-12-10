@@ -32,15 +32,6 @@ resource "aws_launch_template" "ecs" {
     http_put_response_hop_limit = 1
   }
 
-  # standard credits throttle a burstable instance at its baseline instead of billing surplus credits
-  dynamic "credit_specification" {
-    for_each = startswith(var.ecs_instance_type, "t") ? ["standard"] : []
-
-    content {
-      cpu_credits = credit_specification.value
-    }
-  }
-
   network_interfaces {
     associate_public_ip_address = false
     security_groups             = [aws_security_group.ecs.id]
