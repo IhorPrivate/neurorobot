@@ -102,9 +102,9 @@ setup() {
   done
 }
 
-@test "T36e infra-down is scheduled as the plan says" {
-  # goes red when the cron differs from 23 */3 * * * (every third hour, UTC)
-  [ "$(wf_json infra-down | jq -r '.on.schedule[0].cron')" = "23 */3 * * *" ]
+@test "T36e infra-down is scheduled once a day" {
+  # goes red when the cron differs from 17 3 * * * (once a day, UTC), for example the three-hourly 23 */3 * * *
+  [ "$(wf_json infra-down | jq -r '.on.schedule[0].cron')" = "17 3 * * *" ]
 }
 
 @test "T36f the inputs are ttl, confirm and force as the plan says" {
