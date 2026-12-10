@@ -1,0 +1,153 @@
+# NeuroRobot
+
+An educational multiplayer web application for one lesson. Pupils join a session from their phones,
+build a small neural network that drives a robot (stage "Architect"), train it (stage "Trainer") and
+send it on scored runs; the teacher creates and steers the session; a projector shows the join code
+and the live rating.
+
+- **Backend**: Java 25, Spring Boot 4.1, Maven, PostgreSQL 18, Flyway. One modular monolith; stateless
+  REST for commands and snapshots, STOMP over WebSocket for announcements.
+- **Frontend**: React, TypeScript, Vite, SCSS, Yarn 4. One SPA with the entry routes `/player`,
+  `/admin` and `/screen`.
+- **End-to-end tests**: a separate Playwright project.
+- **Delivery**: three container images (postgres, backend, frontend with nginx), one compose stack,
+  GitHub Actions.
+
+## Layout
+
+```
+backend/                  Maven project; src/main, src/test (unit, slice), src/integrationTest (*IT, Testcontainers)
+frontend/                 Vite project; src/{components,hooks,services,context,pages,routes,...}
+e2e/                      Playwright project: fixtures/, pages/, tests/
+infra/docker/<image>/     Dockerfile and its allow-list Dockerfile.dockerignore; frontend/nginx/ the web server
+infra/compose/            docker-compose.yml and env/*.env.example (one file per container)
+infra/terraform/          AWS (bootstrap and env stacks)
+docs/architecture.md      modules, layers, ports, state machines (frozen contract)
+docs/contracts/           openapi.yaml, events.md, robotics-world-v1.md (frozen contracts)
+tools/coverage_gate.py    per-feature coverage gate used by CI
+.github/workflows/ci.yml  jobs: changes, backend, frontend, stack
+```
+
+## Run it locally
+
+Needs Docker with Compose v2 and BuildKit. Everything is built inside the images; no JDK or Node on the host.
+
+```bash
+# 1. one env file per container, from the committed examples (the copies are git-ignored)
+cd infra/compose
+for f in env/*.env.example; do cp "$f" "${f%.example}"; done
+#    then change the passwords in env/postgres.env and env/backend.env (the database password in both)
+
+# 2. build the three images and start; returns when every health check is green
+docker compose up -d --build --wait
+
+# 3. open the application
+#    http://localhost:8088/player/join   pupils
+#    http://localhost:8088/admin         teacher
+#    http://localhost:8088/screen/<id>   projector (link shown to the teacher)
+```
+
+`docker compose logs -f backend` follows a container; `docker compose down` stops the stack and
+keeps the database; `docker compose down -v` also deletes the database volume.
+
+To keep the real env files outside the repository, put `postgres.env`, `backend.env` and
+`frontend.env` in one directory and name it with an absolute path:
+`ENV_DIR=/path/to/Instructions/env docker compose up -d --build --wait`.
+
+Only the frontend container publishes a port (8088). nginx serves the SPA and proxies `/api`, `/ws`
+and the API documentation to the backend; the backend and the database are reachable only inside
+the compose network. For a classroom, set `NEUROROBOT_PUBLIC_BASE_URL` in `backend.env` to the
+address the pupils' phones use (for example `http://192.168.1.10:8088`): it is the base of the join
+links and the only accepted WebSocket origin.
+
+### Without containers (development)
+
+```bash
+# backend: needs JDK 25 and a PostgreSQL 18 on localhost:5432 (database, user and password "neurorobot")
+cd backend && mvn spring-boot:run          # http://localhost:8080
+
+# frontend: needs Node 24 (or 22) with corepack; the dev server proxies /api and /ws to localhost:8080
+cd frontend && corepack enable && yarn install && yarn dev     # http://localhost:5173
+```
+
+## API documentation (Swagger UI)
+
+The backend serves the OpenAPI document and Swagger UI when `NEUROROBOT_DOCS_ENABLED=true`, as the
+env example sets it for the local and the CI stack (keep it off in production):
+
+- Swagger UI: <http://localhost:8088/swagger-ui.html> (stack) or <http://localhost:8080/swagger-ui.html> (backend alone)
+- OpenAPI document: `/v3/api-docs` (JSON) and `/v3/api-docs.yaml`
+
+The contract the code is tested against is `docs/contracts/openapi.yaml`; realtime events are in
+`docs/contracts/events.md`.
+
+## Tests
+
+| Tier | Where | Command | What runs |
+|---|---|---|---|
+| Backend | `backend/` | `mvn -B -ntp verify` | unit and slice tests (surefire), `*IT` integration tests with a PostgreSQL 18 container (failsafe, Testcontainers; needs Docker), JaCoCo report in `target/site/jacoco` |
+| Frontend | `frontend/` | `yarn lint && yarn typecheck && yarn test:coverage` | ESLint, TypeScript, Vitest with Testing Library, coverage in `coverage/` |
+| End-to-end | `e2e/` | `yarn test` | Playwright on Chromium, projects `mobile-portrait` and `desktop`, against a running stack |
+
+`yarn test` in `frontend/` runs Vitest once without coverage; `yarn test:watch` watches.
+
+Coverage gate: every class or file a feature lists in `backend/coverage-gates/*.gate` or
+`frontend/coverage-gates/*.gate` must reach 90 % of lines and of branches. CI runs
+`tools/coverage_gate.py` after the tests of each tier; its header explains the file format.
+
+### End-to-end tests
+
+```bash
+cd e2e
+corepack enable && yarn install
+yarn install:browsers        # once: Chromium and its system libraries
+yarn test                    # all tests against http://localhost:8088 (the compose stack)
+yarn ui                      # Playwright UI mode: pick tests, watch them, inspect traces
+yarn report                  # open the HTML report of the last run
+```
+
+- Another address: `E2E_BASE_URL=http://host:port yarn test`.
+- Tags: `@page` needs only the SPA, `@stack` needs the backend behind the same origin, `@docs` needs
+  the API documentation switched on, `@multi` drives several roles at once.
+  The page tests also run against the Vite dev server:
+  `E2E_BASE_URL=http://localhost:5173 yarn test --grep @page`.
+- `fixtures/roles.ts` gives a test one browser context per role (teacher, pupils, projector);
+  `fixtures/api.ts` arranges sessions through REST; `pages/` holds page objects.
+- A failed test keeps its screenshot and video; a retried test (CI) also keeps a trace. All of it is
+  in the HTML report, which CI uploads as the artifact `playwright-report`.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request into `develop` or `main` and on pushes to them.
+A job runs only when its part of the tree changed:
+
+- `backend`: `mvn -B -ntp verify`, then the coverage gate.
+- `frontend`: lint, type check, tests with coverage, the coverage gate, production build.
+- `stack`: after the two above succeeded or were skipped, when `backend/`, `frontend/`,
+  `infra/docker/`, `infra/compose/`, `e2e/` or the workflow changed. It builds the three images from
+  the compose file (layers cached in the GitHub Actions cache), starts the stack from the
+  `*.env.example` files, waits for the health checks and runs the Playwright project against it.
+
+## Configuration
+
+Configuration comes from environment variables only; each container reads its own env file and
+nothing else.
+
+| Container | File (example in `infra/compose/env/`) | Variables |
+|---|---|---|
+| postgres | `postgres.env` | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` (read when the volume is first initialised) |
+| backend | `backend.env` | `SPRING_DATASOURCE_URL`, `_USERNAME`, `_PASSWORD`; `NEUROROBOT_PUBLIC_BASE_URL`; `NEUROROBOT_COOKIE_SECURE` (`false` only over plain HTTP); `NEUROROBOT_DOCS_ENABLED`; `NEUROROBOT_AUTH_ADMIN_USERNAME`, `NEUROROBOT_AUTH_ADMIN_PASSWORD`, `NEUROROBOT_AUTH_RECOVERYPEPPER` |
+| frontend | `frontend.env` | `BACKEND_ORIGIN` (where nginx proxies), `NGINX_RESOLVER` (DNS server nginx asks) |
+
+Every other backend setting and its default (limits, rate limits, purge) is listed in
+`backend/src/main/resources/application.yaml`; a module adds its own `NEUROROBOT_<MODULE>_<KEY>`
+variables without editing that file. Real env files are never committed: `*.env` is git-ignored and
+only `*.env.example` is tracked. Ports, users, health checks and start commands are part of the
+images (`infra/docker/<image>/Dockerfile`), so compose and AWS ECS run the same images the same way.
+
+Base images are pinned by tag and digest in the Dockerfiles; refresh the digests in a pull request
+of their own.
+
+## License
+
+See `LICENSE`.
