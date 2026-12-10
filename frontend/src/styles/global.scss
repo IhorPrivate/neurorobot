@@ -1,0 +1,103 @@
+// The only global stylesheet; imported once in main.tsx. Everything else is a SCSS module.
+@use 'sass:map';
+@use 'sass:meta';
+@use 'tokens' as t;
+@use 'mixins' as m;
+
+@mixin custom-properties($prefix, $tokens) {
+  @each $name, $value in $tokens {
+    --#{$prefix}-#{$name}: #{meta.inspect($value)};
+  }
+}
+
+:root {
+  @include custom-properties('color', t.$colors);
+  @include custom-properties('space', t.$spaces);
+  @include custom-properties('radius', t.$radii);
+  @include custom-properties('font-size', t.$font-sizes);
+  @include custom-properties('font-weight', t.$font-weights);
+  @include custom-properties('line-height', t.$line-heights);
+  @include custom-properties('font-family', t.$font-families);
+  @include custom-properties('z', t.$z-layers);
+  @include custom-properties('duration', t.$durations);
+
+  --touch-target: #{t.$touch-target};
+
+  color-scheme: dark;
+}
+
+// ---- reset ------------------------------------------------------------------------------------
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100dvh;
+  margin: 0;
+  color: var(--color-text);
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-m);
+  line-height: var(--line-height-normal);
+  background: var(--color-bg);
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+figure,
+blockquote,
+dl,
+dd {
+  margin: 0;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: var(--line-height-tight);
+}
+
+ul[role='list'],
+ol[role='list'] {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+img,
+svg,
+video,
+canvas {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  color: inherit;
+  font: inherit;
+}
+
+a {
+  color: var(--color-accent);
+}
+
+:focus-visible {
+  @include m.focus-ring;
+}
+
+#root {
+  min-height: 100dvh;
+}

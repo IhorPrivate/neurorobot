@@ -1,0 +1,13 @@
+# Yarn 4 with the node-modules linker and the global cache: the install state stays local.
+# (The patterns of the root .gitignore that contain a slash apply to the repository root only.)
+.yarn/*
+!.yarn/releases
+!.yarn/patches
+!.yarn/plugins
+!.yarn/sdks
+!.yarn/versions
+.pnp.*
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
