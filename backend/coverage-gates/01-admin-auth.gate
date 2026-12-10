@@ -1,0 +1,4 @@
+ua.nure.neurorobot.auth.service.DefaultTokenService*
+ua.nure.neurorobot.auth.service.DefaultAdminAuthService*
+ua.nure.neurorobot.auth.service.AdminTokenAuthenticator*
+ua.nure.neurorobot.auth.service.AdminAccountBootstrap*
