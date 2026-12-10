@@ -18,7 +18,7 @@ import ua.nure.neurorobot.auth.service.SessionAccessResolver;
 /** Rows U01 to U08 and U13: the subscription rules of events.md section 2. */
 class SubscriptionAuthorizerTest {
 
-    private static final UUID SESSION = UUID.fromString("11111111-2222-3333-4444-555555555555");
+    private static final UUID SESSION = UUID.fromString("1a1a1a1a-2b2b-3c3c-4d4d-5e5e5e5e5e5e");
     private static final UUID OTHER_SESSION = UUID.fromString("66666666-7777-8888-9999-000000000000");
     private static final UUID PARTICIPANT = UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
     private static final UUID ADMIN = UUID.fromString("12121212-3434-5656-7878-909090909090");
