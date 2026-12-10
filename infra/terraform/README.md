@@ -28,7 +28,7 @@ terraform init -backend-config=bucket=<state_bucket> -backend-config=region=<reg
 terraform apply -var domain_name=example.org -var ttl=2026-12-31T18:00:00Z -var image_tag=<sha>
 terraform destroy -var domain_name=example.org -var ttl=2026-12-31T18:00:00Z -var image_tag=<sha>
 ```
-The first apply starts tasks that fail until the images for `image_tag` are pushed to ECR.
+`infra-up` creates the ECR repositories and pushes the images before the full apply; see `infra/README.md`.
 
 ## 4. What costs money
 - While `env` is up, about 2 USD per day: the ECS instance, ALB (hourly and LCU), RDS `db.t4g.micro` with 20 GB, the bastion that is also the NAT instance, public IPv4 addresses (0.005 USD per hour each), the RDS secret, log ingestion and ECR storage. `nat_mode = "gateway"` adds about 1.1 USD per day.
