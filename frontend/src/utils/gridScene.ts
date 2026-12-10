@@ -123,20 +123,25 @@ export function headingAngle(heading: Heading): number {
 }
 
 /**
- * Polyline points through the centres of the visited cells.
+ * Path data through the centres of the visited cells. `visited` lists cells in first-entry order,
+ * not the route, so two consecutive cells that are not neighbours start a new sub-path (`M`)
+ * instead of a line the robot never drove.
  *
  * @param visited - cell indexes in the order they were first entered
  * @param width - columns of the grid
  * @param cell - side of one cell in SVG units
- * @returns the SVG `points` value; empty for no cells
+ * @returns the SVG `d` value; empty for no cells
  */
-export function pathPoints(visited: readonly number[], width: number, cell: number): string {
-  return visited
-    .map((index) => {
-      const { x, y } = cellOf(index, width);
-      return `${String((x + 0.5) * cell)},${String((y + 0.5) * cell)}`;
-    })
-    .join(' ');
+export function pathData(visited: readonly number[], width: number, cell: number): string {
+  let previous: GridCell | null = null;
+  const parts: string[] = [];
+  for (const index of visited) {
+    const at = cellOf(index, width);
+    const joined = previous !== null && Math.abs(previous.x - at.x) + Math.abs(previous.y - at.y) === 1;
+    parts.push(`${joined ? 'L' : 'M'}${String((at.x + 0.5) * cell)},${String((at.y + 0.5) * cell)}`);
+    previous = at;
+  }
+  return parts.join(' ');
 }
 
 /**

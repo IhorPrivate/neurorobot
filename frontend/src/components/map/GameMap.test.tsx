@@ -36,15 +36,15 @@ describe('GameMap', () => {
   it('T54 GameMap with state=null puts the robot at the start; the path is drawn from visited; an invalid scene shows «Карта недоступна»', () => {
     const idle = render(<GameMap scene={aScene()} avatar={AN_AVATAR} title="Карта" highlightAhead />);
     expect(robotAt(idle.container).transform).toBe('translate(0px, 192px)');
-    expect(idle.container.querySelector('polyline')).toBeNull();
+    expect(idle.container.querySelector('[data-path="visited"]')).toBeNull();
     idle.unmount();
 
     const walked = render(<GameMap scene={aScene()} state={aState({ x: 1, y: 3, visited: [20, 15, 16] })} avatar={AN_AVATAR} title="Карта" />);
-    expect(walked.container.querySelector('polyline')).toHaveAttribute('points', '24,216 24,168 72,168');
+    expect(walked.container.querySelector('[data-path="visited"]')).toHaveAttribute('d', 'M24,216 L24,168 L72,168');
     walked.unmount();
 
     const hidden = render(<GameMap scene={aScene()} state={aState({ visited: [20, 15] })} showPath={false} avatar={AN_AVATAR} title="Карта" />);
-    expect(hidden.container.querySelector('polyline')).toBeNull();
+    expect(hidden.container.querySelector('[data-path="visited"]')).toBeNull();
     hidden.unmount();
 
     render(<GameMap scene={{ width: 2 }} avatar={AN_AVATAR} title="Карта" />);

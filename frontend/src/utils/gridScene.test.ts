@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { aScene, aState } from '@/test/uiKitBuilders';
 
-import { aheadCell, cellOf, headingAngle, parseGridScene, parseGridState, pathPoints } from './gridScene';
+import { aheadCell, cellOf, headingAngle, parseGridScene, parseGridState, pathData } from './gridScene';
 
 describe('gridScene', () => {
   // Red when the parser asks for a field the contract does not have.
@@ -58,14 +58,14 @@ describe('gridScene', () => {
   });
 
   // Red when x and y are swapped in `cellOf`, or an angle or a direction is wrong.
-  it('T18 cellOf(7, 5) is (2,1); headingAngle N0 E90 S180 W270; aheadCell per heading; pathPoints in visited order', () => {
+  it('T18 cellOf(7, 5) is (2,1); headingAngle N0 E90 S180 W270; aheadCell per heading; pathData in visited order', () => {
     expect(cellOf(7, 5)).toEqual({ x: 2, y: 1 });
     expect([headingAngle('N'), headingAngle('E'), headingAngle('S'), headingAngle('W')]).toEqual([0, 90, 180, 270]);
     expect(aheadCell(2, 2, 'N')).toEqual({ x: 2, y: 1 });
     expect(aheadCell(2, 2, 'E')).toEqual({ x: 3, y: 2 });
     expect(aheadCell(2, 2, 'S')).toEqual({ x: 2, y: 3 });
     expect(aheadCell(2, 2, 'W')).toEqual({ x: 1, y: 2 });
-    expect(pathPoints([0, 1, 6], 5, 10)).toBe('5,5 15,5 15,15');
-    expect(pathPoints([], 5, 10)).toBe('');
+    expect(pathData([0, 1, 6], 5, 10)).toBe('M5,5 L15,5 L15,15');
+    expect(pathData([], 5, 10)).toBe('');
   });
 });

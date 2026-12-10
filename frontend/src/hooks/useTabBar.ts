@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useRef } from 'react';
+import { type KeyboardEvent, useId, useRef } from 'react';
 
 /** Input of `useTabBar`. */
 export interface UseTabBarInput {
@@ -37,6 +37,8 @@ export interface TabBarView {
 export function useTabBar(input: UseTabBarInput): TabBarView {
   const { tabs, activeId, onSelect } = input;
   const elements = useRef(new Map<string, HTMLButtonElement>());
+  // Unique per tab bar: two bars on one page must not repeat DOM ids.
+  const prefix = useId();
   const found = tabs.findIndex((tab) => tab.id === activeId);
   const current = Math.max(found, 0);
 
@@ -50,7 +52,7 @@ export function useTabBar(input: UseTabBarInput): TabBarView {
   return {
     tabs: tabs.map((tab, i) => ({
       id: tab.id,
-      domId: `tab-${tab.id}`,
+      domId: `${prefix}tab-${tab.id}`,
       label: tab.label,
       badge: tab.badge ?? null,
       selected: i === current,

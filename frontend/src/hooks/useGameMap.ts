@@ -1,7 +1,7 @@
 import { ROBOT_STATES, UI_TEXTS } from '@/constants/uiTexts';
 import type { EnvironmentStateDto, Heading } from '@/types';
 import type { RobotState } from '@/types/scene';
-import { aheadCell, parseGridState, pathPoints } from '@/utils/gridScene';
+import { aheadCell, parseGridState, pathData } from '@/utils/gridScene';
 
 import { useGridScene } from './useGridScene';
 
@@ -47,7 +47,7 @@ export type GameMapView =
       bonuses: BonusMarker[];
       goal: MapMarker;
       start: MapMarker;
-      /** Polyline points of the visited cells; empty when hidden or shorter than two cells. */
+      /** Path data (`d`) of the visited cells, broken where two cells are not neighbours; empty when hidden or shorter than two cells. */
       path: string;
       /** Cell the robot faces, when asked for and inside the grid. */
       ahead: { x: number; y: number } | null;
@@ -73,7 +73,7 @@ export function useGameMap(input: UseGameMapInput): GameMapView {
   const pose = grid ?? { x: scene.start.x, y: scene.start.y, heading: scene.start.heading };
   const front = aheadCell(pose.x, pose.y, pose.heading);
   const frontInside = front.x >= 0 && front.y >= 0 && front.x < scene.width && front.y < scene.height;
-  const path = input.showPath && grid !== null && grid.visited.length > 1 ? pathPoints(grid.visited, scene.width, cell) : '';
+  const path = input.showPath && grid !== null && grid.visited.length > 1 ? pathData(grid.visited, scene.width, cell) : '';
 
   const lines: string[] = [];
   for (let x = 0; x <= scene.width; x += 1) lines.push(`M${String(x * cell)} 0V${String(scene.height * cell)}`);

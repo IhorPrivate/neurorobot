@@ -34,7 +34,7 @@ export function useBottomSheet(input: UseBottomSheetInput): BottomSheetView {
     const before = document.activeElement;
     (element.querySelector<HTMLElement>(FOCUSABLE) ?? element).focus();
     return () => {
-      if (before instanceof HTMLElement) before.focus();
+      if (before instanceof HTMLElement || before instanceof SVGElement) before.focus();
     };
   }, []);
 

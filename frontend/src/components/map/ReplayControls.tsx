@@ -19,7 +19,7 @@ export interface ReplayControlsProps {
 export function ReplayControls({ index, total, playing, disabled = false, onPlay, onPause, onSeek }: ReplayControlsProps) {
   const view = useReplayControls({ index, total, playing, disabled, onPlay, onPause, onSeek });
   return (
-    <div className={styles.controls} role="group" aria-label={UI_TEXTS.REPLAY.PLAY}>
+    <div className={styles.controls} role="group" aria-label={UI_TEXTS.REPLAY.CONTROLS}>
       <div className={styles.buttons}>
         <button type="button" className={styles.button} onClick={view.onPrev} disabled={view.prevDisabled}>
           <span aria-hidden="true">◀</span>

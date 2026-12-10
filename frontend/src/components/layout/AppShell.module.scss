@@ -3,7 +3,8 @@
 .shell {
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
+  // Fixed to the viewport: `.main` scrolls, the action area stays in the bottom safe area.
+  height: 100dvh;
   color: var(--color-text);
   background: var(--color-bg);
 }

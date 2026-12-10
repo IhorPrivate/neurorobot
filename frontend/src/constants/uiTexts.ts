@@ -33,6 +33,8 @@ export const UI_TEXTS = {
     MAP_INVALID: 'Карта недоступна',
   },
   REPLAY: {
+    /** Accessible name of the replay controls group. */
+    CONTROLS: 'Управление повтором',
     PLAY: 'Воспроизвести',
     PAUSE: 'Пауза',
     PREV: 'Предыдущий шаг',

@@ -89,7 +89,7 @@ export function GameMap({
             </text>
           </g>
         ))}
-        {view.path === '' ? null : <polyline className={styles.path} points={view.path} />}
+        {view.path === '' ? null : <path className={styles.path} data-path="visited" d={view.path} />}
         {view.ahead === null ? null : (
           <rect className={styles.ahead} x={view.ahead.x + 2} y={view.ahead.y + 2} width={cell - 4} height={cell - 4} rx="6" />
         )}
