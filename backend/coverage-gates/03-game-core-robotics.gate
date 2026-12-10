@@ -1,0 +1,10 @@
+# feature 03: worlds
+ua.nure.neurorobot.worlds.robotics.*
+ua.nure.neurorobot.worlds.service.*
+ua.nure.neurorobot.worlds.sdk.StrategyProfile
+ua.nure.neurorobot.worlds.sdk.RewardPolicy
+ua.nure.neurorobot.worlds.sdk.Observation
+!ua.nure.neurorobot.worlds.service.Stub*
+!ua.nure.neurorobot.worlds.service.WorldRegistry
+!ua.nure.neurorobot.worlds.service.WorldConfigService
+!ua.nure.neurorobot.worlds.service.WorldCatalogService
