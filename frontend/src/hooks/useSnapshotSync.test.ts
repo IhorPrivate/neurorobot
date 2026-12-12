@@ -354,7 +354,7 @@ describe('useSnapshotSync', () => {
   });
 
   // Red when noteVersions replaces a counter instead of raising it, or a note given during a load is lost.
-  it('T30f noteVersions raises the counters so the next event applies without a fetch, never lowers them, and also holds for a note given during a load', async () => {
+  it('T30f noteVersions raises the counter by one so the next event applies without a fetch, and never lowers it', async () => {
     const raised = await loaded({ stateVersion: 5 });
     act(() => {
       raised.result.current.noteVersions({ stateVersion: 6 });
@@ -374,22 +374,58 @@ describe('useSnapshotSync', () => {
       expect(lowered.result.current.accept(finished(5))).toBe('ignore');
     });
 
+  });
+
+  // Red when a noted version two above the known one is absorbed (N1a): both events of the skipped version would be ignored without a fetch.
+  it('T30g a noted version of known + 2 starts exactly one refetch, and the events of the skipped version apply once', async () => {
+    const { result, control, applyEvent } = await loaded({ stateVersion: 5 });
+    act(() => {
+      result.current.noteVersions({ stateVersion: 7 });
+    });
+    expect(control.fetchSnapshot).toHaveBeenCalledTimes(2);
+    const model = anEvent('model.updated', 5, { participantId: 'p1', stateVersion: 6 });
+    const training = finished(6);
+    act(() => {
+      result.current.accept(model);
+      result.current.accept(training);
+    });
+    await control.answer(5, 6);
+    await waitFor(() => {
+      expect(result.current.syncing).toBe(false);
+    });
+
+    expect(applyEvent.mock.calls.map(([event]) => event)).toEqual([model, training]);
+    act(() => {
+      expect(result.current.accept(training)).toBe('ignore');
+      result.current.noteVersions({ stateVersion: 7 });
+      expect(result.current.accept(finished(8))).toBe('apply');
+    });
+    expect(control.fetchSnapshot).toHaveBeenCalledTimes(2);
+  });
+
+  // Red when a version noted during a load is laid over an older snapshot (N1b), or when the extra load repeats.
+  it('T30h a version noted during a load and newer than the fetched snapshot causes one more load, no loop', async () => {
     const control = controlledFetch();
     const applyEvent = vi.fn<(event: NeuroRobotEvent) => void>();
-    const during = renderHook(() => useSnapshotSync({ fetchSnapshot: control.fetchSnapshot, applyEvent }));
+    const { result } = renderHook(() => useSnapshotSync({ fetchSnapshot: control.fetchSnapshot, applyEvent }));
     act(() => {
-      void during.result.current.resync();
+      void result.current.resync();
     });
     act(() => {
-      during.result.current.noteVersions({ stateVersion: 6 });
+      result.current.noteVersions({ stateVersion: 6 });
     });
-    await control.answer(5, 5);
+    await control.answer(5, 4);
+    expect(control.fetchSnapshot).toHaveBeenCalledTimes(2);
+    expect(result.current.syncing).toBe(true);
+    await control.answer(5, 6);
     await waitFor(() => {
-      expect(during.result.current.syncing).toBe(false);
+      expect(result.current.syncing).toBe(false);
     });
+
+    expect(control.fetchSnapshot).toHaveBeenCalledTimes(2);
     act(() => {
-      expect(during.result.current.accept(finished(7))).toBe('apply');
+      expect(result.current.accept(finished(7))).toBe('apply');
     });
-    expect(control.fetchSnapshot).toHaveBeenCalledTimes(1);
+    expect(control.fetchSnapshot).toHaveBeenCalledTimes(2);
   });
 });

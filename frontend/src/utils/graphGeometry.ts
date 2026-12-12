@@ -165,20 +165,21 @@ export interface PickArea {
 }
 
 /**
- * What a tap at a point selects: a node whose circle holds it, else the nearest edge within
+ * What a tap at a point selects: a node whose circle holds it (nothing for a node that is not
+ * selectable, so a tap on an input neuron never opens one of its connections), else the nearest edge within
  * `EDGE_REACH`, where a point on an edge's label box counts as a quarter of its distance to the
  * label centre; null when nothing is near.
  * Replaces "the last drawn hit line wins", so every edge can be tapped on its own line and label.
  *
  * @param x - point x in viewBox units
  * @param y - point y in viewBox units
- * @param nodes - selectable nodes
+ * @param nodes - every node; `key` null for one that is not selectable (a tap on it selects nothing)
  * @param edges - selectable edges with their label boxes
  */
 export function pickTarget(
   x: number,
   y: number,
-  nodes: ReadonlyArray<PickArea & { x: number; y: number; r: number }>,
+  nodes: ReadonlyArray<{ key: string | null; x: number; y: number; r: number }>,
   edges: ReadonlyArray<PickArea & { segment: Segment; label: Box }>,
 ): string | null {
   for (const node of nodes) {

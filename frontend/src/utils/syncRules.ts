@@ -150,9 +150,29 @@ export interface NotedVersions {
 }
 
 /**
- * Raises the counters to versions learned from a REST response; never lowers them. A state version
- * raises every known participant counter, or the pending one before the first state event (the
- * player role sees only its own participant).
+ * True when a noted version lies more than `margin` above the counter it belongs to: the session
+ * version, every known participant counter or the pending one (nothing known: false). With margin 1
+ * this is the gap rule of events.md 5 for a REST answer; with margin 0 it tells that the fetched
+ * snapshot is older than the answer.
+ *
+ * @param state - counters so far
+ * @param versions - the noted versions
+ * @param margin - how far above the counter a version may lie
+ */
+export function notedBeyond(state: SyncState, versions: NotedVersions, margin: number): boolean {
+  const { sessionVersion, stateVersion } = versions;
+  if (sessionVersion !== undefined && sessionVersion > state.sessionVersion + margin) return true;
+  if (stateVersion === undefined) return false;
+  const known = Object.values(state.stateVersions);
+  if (known.length > 0) return known.some((v) => stateVersion > v + margin);
+  return state.pendingStateVersion !== null && stateVersion > state.pendingStateVersion + margin;
+}
+
+/**
+ * Raises the counters to versions learned from a REST response; never lowers them. Callers raise only
+ * by at most one (`notedBeyond(state, versions, 1)` false); a larger jump is a gap and needs a refetch.
+ * A state version raises every known participant counter, or the pending one before the first state
+ * event (the player role sees only its own participant).
  *
  * @param state - counters so far
  * @param versions - the learned versions

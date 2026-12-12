@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { NETWORK_TEXTS } from '@/constants/networkTexts';
 import { aBoard, anEvent } from '@/test/uiKitBuilders';
 
-import { bannerState, initialSyncState, judgeEvent, noteVersions, SEEN_IDS_LIMIT, skipToStep } from './syncRules';
+import { bannerState, initialSyncState, judgeEvent, notedBeyond, noteVersions, SEEN_IDS_LIMIT, skipToStep } from './syncRules';
 
 const fresh = (sessionVersion = 5, stateVersion: number | null = null, leaderboardVersion: number | null = null) =>
   initialSyncState({ sessionVersion, stateVersion, leaderboardVersion });
@@ -122,5 +122,22 @@ describe('syncRules', () => {
     const step = anEvent('attempt.step', 5, { attemptId: 'a1', step: { ...anEvent('attempt.step', 5).data.step, stepNo: 4 } });
     expect(skipToStep(base, step).steps).toEqual({ a1: 4 });
     expect(skipToStep(base, anEvent('session.paused', 5))).toBe(base);
+  });
+
+  // Red when a noted version is compared without its margin, or a participant counter is skipped for the pending one.
+  it('T15e notedBeyond: session and state versions more than the margin above the counter; every participant counter; nothing known is never beyond', () => {
+    const base = fresh(5, 5);
+    expect(notedBeyond(base, { sessionVersion: 6 }, 1)).toBe(false);
+    expect(notedBeyond(base, { sessionVersion: 7 }, 1)).toBe(true);
+    expect(notedBeyond(base, { stateVersion: 6 }, 1)).toBe(false);
+    expect(notedBeyond(base, { stateVersion: 7 }, 1)).toBe(true);
+    expect(notedBeyond(base, { stateVersion: 6 }, 0)).toBe(true);
+    expect(notedBeyond(base, { stateVersion: 5 }, 0)).toBe(false);
+    expect(notedBeyond(base, {}, 0)).toBe(false);
+    expect(notedBeyond(fresh(5, null), { stateVersion: 99 }, 1)).toBe(false);
+    const keyed = judgeEvent(base, anEvent('attempt.finished', 5, { participantId: 'p1', stateVersion: 6 })).state;
+    expect(notedBeyond(keyed, { stateVersion: 7 }, 1)).toBe(false);
+    expect(notedBeyond(keyed, { stateVersion: 8 }, 1)).toBe(true);
+    expect(notedBeyond(keyed, { stateVersion: 7 }, 0)).toBe(true);
   });
 });

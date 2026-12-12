@@ -134,14 +134,17 @@ export function headingAngle(heading: Heading): number {
  */
 export function pathData(visited: readonly number[], width: number, cell: number): string {
   let previous: GridCell | null = null;
-  const parts: string[] = [];
+  const parts: Array<{ joined: boolean; point: string }> = [];
   for (const index of visited) {
     const at = cellOf(index, width);
     const joined = previous !== null && Math.abs(previous.x - at.x) + Math.abs(previous.y - at.y) === 1;
-    parts.push(`${joined ? 'L' : 'M'}${String((at.x + 0.5) * cell)},${String((at.y + 0.5) * cell)}`);
+    parts.push({ joined, point: `${String((at.x + 0.5) * cell)},${String((at.y + 0.5) * cell)}` });
     previous = at;
   }
-  return parts.join(' ');
+  // A cell joined to neither neighbour gets `h0`: the round line cap then draws it as a dot.
+  return parts
+    .map((part, i) => (part.joined ? `L${part.point}` : parts[i + 1]?.joined === true ? `M${part.point}` : `M${part.point} h0`))
+    .join(' ');
 }
 
 /**

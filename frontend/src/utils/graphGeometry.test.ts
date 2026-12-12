@@ -53,6 +53,8 @@ describe('graphGeometry', () => {
     const node = [{ key: 'n1', x: 100, y: 100, r: 20 }];
 
     expect(pickTarget(105, 100, node, [{ key: 'e1', segment: line(100), label: far }])).toBe('n1');
+    // N2: a node that is not selectable stops the search too: nothing is selected, not its edge.
+    expect(pickTarget(105, 100, [{ key: null, x: 100, y: 100, r: 20 }], [{ key: 'e1', segment: line(100), label: far }])).toBeNull();
     expect(pickTarget(100, 60, [], [{ key: 'A', segment: line(50), label: far }, { key: 'B', segment: line(75), label: far }])).toBe('A');
     const labelOfA = { x: 80, y: 44, width: 40, height: 16 };
     const edges = (label: typeof labelOfA) => [

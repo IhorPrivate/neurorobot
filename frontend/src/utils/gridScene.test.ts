@@ -71,6 +71,9 @@ describe('gridScene', () => {
 
   // Red when every visited cell is joined with a line, drawing a jump the robot never made.
   it('T18b pathData of the level-2 route with a revisit starts a new sub-path at the jump', () => {
-    expect(pathData([42, 43, 44, 37, 36, 45], 7, 10)).toBe('M5,65 L15,65 L25,65 L25,55 L15,55 M35,65');
+    expect(pathData([42, 43, 44, 37, 36, 45], 7, 10)).toBe('M5,65 L15,65 L25,65 L25,55 L15,55 M35,65 h0');
+    // N3: a lone cell is drawn as a dot (`h0` with the round cap), also when it is the first or the only one.
+    expect(pathData([0, 2, 3], 5, 10)).toBe('M5,5 h0 M25,5 L35,5');
+    expect(pathData([7], 5, 10)).toBe('M25,15 h0');
   });
 });

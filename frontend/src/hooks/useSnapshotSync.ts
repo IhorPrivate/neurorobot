@@ -5,6 +5,7 @@ import {
   initialSyncState,
   judgeEvent,
   type NotedVersions,
+  notedBeyond,
   noteVersions,
   skipToStep,
   type SyncState,
@@ -51,7 +52,8 @@ export interface UseSnapshotSyncResult {
   accept: (event: NeuroRobotEvent) => SyncDecision;
   /**
    * Reports versions learned from a REST command response (`stateVersion` of the player's own
-   * commands), so the next event is judged against them; never lowers a counter.
+   * commands), judged like an event: known + 1 raises the counter, lower is ignored, higher starts
+   * `resync()`; during a load, one newer than the fetched snapshot requests one more load.
    */
   noteVersions: (versions: NotedVersions) => void;
 }
@@ -122,7 +124,9 @@ export function useSnapshotSync(options: SnapshotSyncOptions): UseSnapshotSyncRe
       requested.current = false;
       try {
         const fetched = initialSyncState(await latest.current.fetchSnapshot());
-        state.current = noted.current.reduce(noteVersions, fetched);
+        // A command answered during the load and newer than the snapshot: load once more, never lay it over.
+        if (noted.current.some((versions) => notedBeyond(fetched, versions, 0))) requested.current = true;
+        state.current = fetched;
         noted.current = [];
         // A gap found while the buffer is judged sets one follow-up load; its events wait for it.
         const gap = drain();
@@ -172,10 +176,16 @@ export function useSnapshotSync(options: SnapshotSyncOptions): UseSnapshotSyncRe
     [resync],
   );
 
-  const note = useCallback((versions: NotedVersions): void => {
-    if (state.current !== null) state.current = noteVersions(state.current, versions);
-    if (running.current !== null) noted.current.push(versions);
-  }, []);
+  const note = useCallback(
+    (versions: NotedVersions): void => {
+      if (running.current !== null) noted.current.push(versions);
+      else if (state.current === null) return;
+      // More than one above the known version is a gap (events.md 5): refetch instead of raising.
+      else if (notedBeyond(state.current, versions, 1)) void resync();
+      else state.current = noteVersions(state.current, versions);
+    },
+    [resync],
+  );
 
   return { syncing, resync, accept, noteVersions: note };
 }

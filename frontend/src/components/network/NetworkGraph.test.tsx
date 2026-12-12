@@ -264,6 +264,10 @@ describe('NetworkGraph', () => {
       onSelect.mockClear();
       fireEvent.click(svg, { clientX: 2, clientY: 270 });
       expect(onSelect).not.toHaveBeenCalled();
+      // N2: a tap on an input neuron (not selectable) selects nothing, though all its edges start there.
+      const input = container.querySelector('circle:not([data-target])');
+      fireEvent.click(svg, { clientX: Number(input?.getAttribute('cx')), clientY: Number(input?.getAttribute('cy')) });
+      expect(onSelect).not.toHaveBeenCalled();
 
       Reflect.deleteProperty(SVGSVGElement.prototype, 'getScreenCTM');
       vi.unstubAllGlobals();

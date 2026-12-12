@@ -322,7 +322,7 @@ export function useNetworkGraph(props: NetworkGraphProps): NetworkGraphView {
       };
     });
 
-    const pickNodes = nodes.filter((n) => n.selectable).map((n) => ({ key: n.target, x: n.x, y: n.y, r: n.r }));
+    const pickNodes = nodes.map((n) => ({ key: n.selectable ? n.target : null, x: n.x, y: n.y, r: n.r }));
     const pickEdges = edges.map((e) => ({
       key: e.target,
       segment: e,
