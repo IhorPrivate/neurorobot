@@ -13,11 +13,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import ua.nure.neurorobot.auth.config.SecurityConfig;
 import ua.nure.neurorobot.infra.error.ProblemResponseWriter;
 import ua.nure.neurorobot.participants.controller.ParticipantController;
-import ua.nure.neurorobot.participants.service.StubParticipantService;
+import ua.nure.neurorobot.participants.service.ParticipantService;
 
 /**
  * The two answers every feature leans on while its neighbours are still stubs: a stub operation answers 501 and an
@@ -25,8 +26,17 @@ import ua.nure.neurorobot.participants.service.StubParticipantService;
  * baseline of the slice: public routes are open, mutations need the CSRF token, protected routes answer 401.
  */
 @WebMvcTest(controllers = ParticipantController.class)
-@Import({SecurityConfig.class, ProblemResponseWriter.class, StubParticipantService.class})
+@Import({SecurityConfig.class, ProblemResponseWriter.class})
 class StubEndpointWebMvcTest {
+
+    @MockitoBean
+    private ParticipantService participantService;
+
+    @org.junit.jupiter.api.BeforeEach
+    void stubJoin() {
+        org.mockito.Mockito.when(participantService.joinSession(org.mockito.ArgumentMatchers.any()))
+                .thenThrow(new UnsupportedOperationException("stub"));
+    }
 
     private static final String VALID_JOIN = """
             {
