@@ -54,11 +54,15 @@ class SessionExpiryJobTest {
     @Test
     void U35_run_swallowsAFailureAndExpiresWhatIsDue() {
         when(clock.now()).thenReturn(NOW);
-        when(sessions.findExpiredIds(LIVE, NOW)).thenReturn(List.of(first)).thenThrow(new IllegalStateException("db down"));
+        when(sessions.findExpiredIds(LIVE, NOW)).thenReturn(List.of(first)).thenReturn(List.of())
+                .thenThrow(new IllegalStateException("db down"));
         when(pipeline.expire(first)).thenReturn(true);
 
         job.run();
         verify(pipeline).expire(first);
+
+        job.run();
+        verify(pipeline, times(1)).expire(any(UUID.class));
 
         job.run();
         verify(pipeline, times(1)).expire(any(UUID.class));
