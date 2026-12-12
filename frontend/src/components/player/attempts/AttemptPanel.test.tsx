@@ -11,7 +11,7 @@ import { getAttemptReplay, listAttempts, startAttempt } from '@/services/attempt
 import { getPlayerSnapshot } from '@/services/participantService';
 import { PLAYER_QUEUE } from '@/services/realtimeClient';
 import { fakeClients, lastFakeClient, resetFakeRealtime } from '@/test/fakes/fakeRealtime';
-import { aPermissions, aPlayerSnapshot, aStageProgress, anAttempt, renderWithPlayer } from '@/test/playerBuilders';
+import { aPermissions, aPlayerSnapshot, aPlayerWorld, aStageProgress, anAttempt, renderWithPlayer } from '@/test/playerBuilders';
 import { aModel } from '@/test/playerBuilders';
 import { aScene, aState, aStep, anEvent } from '@/test/uiKitBuilders';
 import type { AttemptReplay, PlayerSnapshot } from '@/types';
@@ -203,5 +203,23 @@ describe('AttemptPanel', () => {
     expect(card).toHaveTextContent(`90,0${T.RESULT.SCORE}`);
     expect(screen.queryByRole('region', { name: T.ATTEMPT.NUMBER(1) })).not.toBeInTheDocument();
     expect(screen.getByText(T.RULES.TITLE).closest('details')).not.toHaveAttribute('open');
+  });
+
+  // Red when a missing snapshot or level still draws rules or a map, or start works with no attempts left.
+  it('T120 AttemptPanel: without a snapshot or level there are no rules and no map (NO_LEVEL); with no attempts left start is off with NO_ATTEMPTS_LEFT', () => {
+    const none = renderWithPlayer(<AttemptPanel />, { snapshot: null });
+    expect(screen.getByText(T.ATTEMPT.NO_LEVEL)).toBeVisible();
+    expect(screen.queryByText(T.RULES.TITLE)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: START })).toBeDisabled();
+    none.unmount();
+
+    const levelless = renderWithPlayer(<AttemptPanel />, { snapshot: aPlayerSnapshot({ world: aPlayerWorld({ levels: [] }) }) });
+    expect(screen.queryByText(T.RULES.TITLE)).not.toBeInTheDocument();
+    levelless.unmount();
+
+    const spent = aPlayerSnapshot({ attemptsUsed: 3, stages: [aStageProgress(1, { attemptsUsed: 3 }), aStageProgress(2)] });
+    renderWithPlayer(<AttemptPanel />, { snapshot: spent });
+    expect(screen.getByRole('button', { name: START })).toBeDisabled();
+    expect(screen.getByRole('button', { name: START })).toHaveAccessibleDescription(T.ATTEMPT.NO_ATTEMPTS_LEFT);
   });
 });

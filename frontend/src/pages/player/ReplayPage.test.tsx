@@ -146,4 +146,30 @@ describe('ReplayPage', () => {
     expect(screen.getByRole('link', { name: T.REPLAY.BACK })).toHaveAttribute('href', '/player/history');
     expect(getAttemptReplay).toHaveBeenCalledWith('missing');
   });
+
+  // Red when any error is shown as "not found" or silently ignored, or the math shows nothing while loading or after a failure.
+  it('T118 ReplayPage: a network error and a non-404 problem show REPLAY.ERROR; a failed trace shows MATH_ERROR, a slow one MATH_LOADING', async () => {
+    const user = userEvent.setup();
+    vi.mocked(getAttemptReplay).mockRejectedValueOnce(new Error('offline'));
+    const first = renderReplay();
+    expect(await screen.findByRole('alert')).toHaveTextContent(T.REPLAY.ERROR);
+    first.unmount();
+
+    vi.mocked(getAttemptReplay).mockRejectedValueOnce(aProblem(500, 'INTERNAL_ERROR'));
+    const second = renderReplay();
+    expect(await screen.findByRole('alert')).toHaveTextContent(T.REPLAY.ERROR);
+    second.unmount();
+
+    let fail: (reason: unknown) => void = () => undefined;
+    vi.mocked(getDecisionTrace).mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+    await openLoaded();
+    await user.click(screen.getByRole('button', { name: NETWORK_TEXTS.SHOW_MATH }));
+    await user.click(screen.getByRole('button', { name: UI_TEXTS.REPLAY.NEXT }));
+    expect(await screen.findByText(T.REPLAY.MATH_LOADING)).toBeVisible();
+    await act(async () => {
+      fail(aProblem(404, 'ATTEMPT_NOT_FOUND'));
+      await Promise.resolve();
+    });
+    expect(await screen.findByText(T.REPLAY.MATH_ERROR)).toBeVisible();
+  });
 });

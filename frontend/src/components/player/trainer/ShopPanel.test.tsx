@@ -1,12 +1,18 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
+import { MemoryRouter } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ConnectionProvider, type ConnectionContextValue } from '@/context/ConnectionContext';
+import { PlayerContext, type PlayerContextValue } from '@/context/PlayerContext';
+import { WorldProvider } from '@/context/WorldContext';
 import { COMMAND_TEXTS, PROBLEM_TEXTS } from '@/constants/playerTexts';
 import { TRAINER_TEXTS } from '@/constants/trainerTexts';
 import { getShopCatalogue, purchaseUpgrade } from '@/services/walletService';
 import { aPlayerSnapshot, aShopItem, renderWithPlayer } from '@/test/playerBuilders';
-import type { PurchaseResponse } from '@/types';
+import { aModel } from '@/test/playerBuilders';
+import type { PlayerSnapshot, PurchaseResponse, ShopItemDto } from '@/types';
 
 import { ShopPanel } from './ShopPanel';
 
@@ -15,6 +21,21 @@ vi.mock('@/services/walletService');
 const BUY = TRAINER_TEXTS.SHOP.BUY;
 const LEFT = aShopItem({ key: 'sensor-left', title: 'Левый датчик', price: 20 });
 const RIGHT = aShopItem({ key: 'sensor-right', title: 'Правый датчик', price: 30 });
+
+/** All providers around the subject; a rerender with another snapshot changes the state version the hooks watch. */
+function Versioned({ snapshot, children }: { snapshot: PlayerSnapshot; children: ReactNode }): ReactElement {
+  const player: PlayerContextValue = { snapshot, liveAttempt: null, liveTraining: null, loading: false, error: null, dispatch: vi.fn(), refresh: () => Promise.resolve() };
+  const connection: ConnectionContextValue = { status: 'online', syncing: false, lastSyncAt: null, resync: () => Promise.resolve(), noteVersions: vi.fn() };
+  return (
+    <MemoryRouter>
+      <ConnectionProvider value={connection}>
+        <PlayerContext value={player}>
+          <WorldProvider world={snapshot.world}>{children}</WorldProvider>
+        </PlayerContext>
+      </ConnectionProvider>
+    </MemoryRouter>
+  );
+}
 
 function card(title: string): HTMLElement {
   const item = screen.getByText(title).closest('li');
@@ -109,5 +130,61 @@ describe('ShopPanel', () => {
     const ids = vi.mocked(purchaseUpgrade).mock.calls.map(([body]) => body.commandId);
     expect(new Set(ids).size).toBe(1);
     expect(vi.mocked(purchaseUpgrade).mock.calls.every(([body]) => body.upgradeKey === 'sensor-left' && body.expectedStateVersion === 7)).toBe(true);
+  });
+
+  // Red when a stale catalogue overwrites the newer one, a failure empties the shop, the loading text is missing,
+  // or a purchase that returns a model leaves `currentModel` out of the patch.
+  it('T112 ShopPanel: loading text, failed catalogue shows the empty text, stale answer ignored, a purchase returning a model patches currentModel', async () => {
+    const user = userEvent.setup();
+    let late: (value: { stage: number; walletBalance: number; items: ShopItemDto[] }) => void = () => undefined;
+    vi.mocked(getShopCatalogue)
+      .mockImplementationOnce(() => new Promise((resolve) => { late = resolve; }))
+      .mockResolvedValueOnce({ stage: 2, walletBalance: 100, items: [RIGHT] })
+      .mockRejectedValueOnce(new Error('offline'));
+    const at = (version: number): ReactElement => (
+      <Versioned snapshot={aPlayerSnapshot({ stage: 2, version })}>
+        <ShopPanel />
+      </Versioned>
+    );
+    const view = render(at(7));
+    expect(screen.getByText(TRAINER_TEXTS.SHOP.LOADING)).toBeVisible();
+    view.rerender(at(8));
+    expect(await screen.findByText('Правый датчик')).toBeVisible();
+    await act(async () => {
+      late({ stage: 2, walletBalance: 100, items: [LEFT] });
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('Левый датчик')).not.toBeInTheDocument();
+    view.rerender(at(9));
+    await vi.waitFor(() => {
+      expect(getShopCatalogue).toHaveBeenCalledTimes(3);
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByText('Правый датчик')).toBeVisible();
+    view.unmount();
+
+    vi.mocked(getShopCatalogue).mockRejectedValue(new Error('offline'));
+    const empty = renderWithPlayer(<ShopPanel />, { snapshot: aPlayerSnapshot({ stage: 2 }) });
+    expect(await screen.findByText(TRAINER_TEXTS.SHOP.EMPTY)).toBeVisible();
+    empty.unmount();
+
+    catalogue([LEFT]);
+    const model = aModel({ id: 'with-sensor', revision: 2, origin: 'UPGRADE' }, [5, 3]);
+    vi.mocked(purchaseUpgrade).mockResolvedValue({ ...bought(8), model });
+    const buying = renderWithPlayer(<ShopPanel />, { snapshot: aPlayerSnapshot({ stage: 2 }) });
+    await user.click(await screen.findByRole('button', { name: BUY }));
+    await vi.waitFor(() => {
+      expect(buying.dispatch).toHaveBeenCalledWith({ type: 'state/patched', stateVersion: 8, patch: { walletBalance: 80, currentModel: model } });
+    });
+  });
+
+  // Red when an item that is not available without a reason shows no text, so the pupil sees a dead button.
+  it('T113 ShopPanel: an item not available without a reason shows "Сейчас недоступно"', async () => {
+    catalogue([aShopItem({ key: 'x', title: 'Скрытый датчик', available: false, unavailableReason: null })]);
+    renderWithPlayer(<ShopPanel />, { snapshot: aPlayerSnapshot({ stage: 2 }) });
+
+    expect(await screen.findByRole('button', { name: BUY })).toHaveAccessibleDescription(TRAINER_TEXTS.SHOP.NOT_AVAILABLE);
   });
 });

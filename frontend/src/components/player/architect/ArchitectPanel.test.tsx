@@ -5,12 +5,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ARCHITECT_TEXTS as T } from '@/constants/architectTexts';
 import { NETWORK_TEXTS } from '@/constants/networkTexts';
-import { COMMAND_TEXTS, PROBLEM_TEXTS } from '@/constants/playerTexts';
+import { COMMAND_TEXTS, LOCK, PROBLEM_TEXTS } from '@/constants/playerTexts';
 import { PlayerProvider } from '@/context/PlayerContext';
 import { changeArchitecture } from '@/services/modelService';
 import { getPlayerSnapshot } from '@/services/participantService';
 import { fakeClients, lastFakeClient, resetFakeRealtime } from '@/test/fakes/fakeRealtime';
-import { aModel, aPermissions, aPlayerSnapshot, aProblem, renderWithPlayer } from '@/test/playerBuilders';
+import { aModel, aPermissions, aPlayerSnapshot, aPlayerWorld, aProblem, renderWithPlayer } from '@/test/playerBuilders';
 import type { PlayerSnapshot } from '@/types';
 
 import { ArchitectPanel } from './ArchitectPanel';
@@ -112,5 +112,20 @@ describe('ArchitectPanel', () => {
     expect(view.resync).toHaveBeenCalledTimes(1);
     expect(changeArchitecture).toHaveBeenCalledTimes(1);
     expect(view.dispatch).not.toHaveBeenCalled();
+  });
+
+  // Red when apply stays enabled without a snapshot or without any option, or the drawing is built from nothing.
+  it('T110 ArchitectPanel: without a snapshot or level options there is no drawing and no choice, and apply is off with the reason', () => {
+    const loading = renderWithPlayer(<ArchitectPanel />, { snapshot: null });
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: APPLY })).toBeDisabled();
+    expect(screen.getByRole('button', { name: APPLY })).toHaveAccessibleDescription(LOCK.LOADING);
+    loading.unmount();
+
+    renderWithPlayer(<ArchitectPanel />, { snapshot: aPlayerSnapshot({ world: aPlayerWorld({ levels: [] }) }) });
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: APPLY })).toBeDisabled();
+    expect(screen.getByRole('button', { name: APPLY })).toHaveAccessibleDescription(T.ARCHITECT.CHOOSE);
   });
 });
