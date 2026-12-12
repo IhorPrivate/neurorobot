@@ -130,6 +130,6 @@ class ModelVersionAppenderTest {
                 .isInstanceOf(IllegalArgumentException.class);
 
         verifyNoInteractions(store, participantState, events, realtime);
-        // red when validateFinite is skipped: NaN passes the range check (NaN > limit is false) and is stored
+        // red when both validateFinite and validateRanges are skipped (validateRanges alone also refuses NaN, so skipping validateFinite only is an equivalent mutant)
     }
 }
