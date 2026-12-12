@@ -1,0 +1,158 @@
+name: cd
+
+# Builds the backend and frontend images of the pushed commit, pushes them to ECR tagged with the sha,
+# rolls both ECS services to them and checks the public site. It deploys into a running environment only:
+# when the cluster is gone, nothing happens (infra-up builds and pushes the images itself).
+# Skipped with a notice while the repository variables are unset. Logic lives in infra/scripts.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Deploys and infra-up/infra-down share one queue, so they never touch the environment together.
+concurrency:
+  group: aws-env-demo
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      configured: ${{ steps.guard.outputs.configured }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the repository variables
+        id: guard
+        run: infra/scripts/guard.sh AWS_DEPLOY_ROLE_ARN AWS_REGION
+        env:
+          AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+
+  deploy:
+    needs: guard
+    if: needs.guard.outputs.configured == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: aws
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Assume the deploy role
+        id: credentials
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: cd-${{ github.run_id }}
+      - name: Resolve the environment names
+        id: names
+        run: infra/scripts/env-names.sh "$(aws sts get-caller-identity --query Account --output text)" "$AWS_REGION" >> "$GITHUB_OUTPUT"
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+      - name: Read the environment status
+        id: status
+        run: echo "status=$(infra/scripts/env-status.sh "$CLUSTER")" >> "$GITHUB_OUTPUT"
+        env:
+          CLUSTER: ${{ steps.names.outputs.cluster }}
+      - name: Nothing to deploy
+        if: steps.status.outputs.status == 'absent'
+        run: echo "::notice title=Environment down::environment is down, nothing deployed"
+      - name: Resolve the image references
+        id: refs
+        if: steps.status.outputs.status != 'absent'
+        run: |
+          infra/scripts/image-refs.sh "$REGISTRY" "$SHA" >> "$GITHUB_OUTPUT"
+          echo "created=$(git log -1 --format=%cI)" >> "$GITHUB_OUTPUT"
+        env:
+          REGISTRY: ${{ steps.names.outputs.registry }}
+          SHA: ${{ github.sha }}
+      - name: Log in to ECR
+        if: steps.status.outputs.status != 'absent'
+        run: aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+        env:
+          REGISTRY: ${{ steps.names.outputs.registry }}
+      # The images are built from the committed examples; real env files never enter the repository
+      - name: Env files from the examples
+        if: steps.status.outputs.status != 'absent'
+        run: |
+          for example in infra/compose/env/*.env.example; do
+            cp "$example" "${example%.example}"
+          done
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.status.outputs.status != 'absent'
+      - name: Build and push the images
+        id: bake
+        if: steps.status.outputs.status != 'absent'
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: ./infra/compose
+          files: docker-compose.yml
+          targets: backend,frontend
+          push: true
+          provenance: false
+          set: |
+            *.platform=linux/amd64
+            backend.tags=${{ steps.refs.outputs.backend_image }}
+            frontend.tags=${{ steps.refs.outputs.frontend_image }}
+            *.args.VERSION=${{ steps.refs.outputs.tag }}
+            *.args.REVISION=${{ steps.refs.outputs.tag }}
+            *.args.CREATED=${{ steps.refs.outputs.created }}
+            backend.cache-from=type=gha,scope=backend
+            frontend.cache-from=type=gha,scope=frontend
+            backend.cache-to=type=gha,scope=backend,mode=max,ignore-error=true
+            frontend.cache-to=type=gha,scope=frontend,mode=max,ignore-error=true
+      - name: Deploy the backend
+        id: deploy-backend
+        if: steps.status.outputs.status != 'absent'
+        run: infra/scripts/deploy-service.sh "$CLUSTER" "$SERVICE" "$FAMILY" "$CONTAINER" "$IMAGE" 1200
+        env:
+          CLUSTER: ${{ steps.names.outputs.cluster }}
+          SERVICE: ${{ steps.names.outputs.backend_service }}
+          FAMILY: ${{ steps.names.outputs.backend_family }}
+          CONTAINER: ${{ steps.names.outputs.backend_container }}
+          IMAGE: ${{ steps.refs.outputs.backend_image }}
+      - name: Deploy the frontend
+        id: deploy-frontend
+        if: steps.status.outputs.status != 'absent'
+        run: infra/scripts/deploy-service.sh "$CLUSTER" "$SERVICE" "$FAMILY" "$CONTAINER" "$IMAGE" 600
+        env:
+          CLUSTER: ${{ steps.names.outputs.cluster }}
+          SERVICE: ${{ steps.names.outputs.frontend_service }}
+          FAMILY: ${{ steps.names.outputs.frontend_family }}
+          CONTAINER: ${{ steps.names.outputs.frontend_container }}
+          IMAGE: ${{ steps.refs.outputs.frontend_image }}
+      - name: Resolve the public URL
+        id: url
+        if: steps.status.outputs.status != 'absent'
+        run: echo "url=$(infra/scripts/app-url.sh "$ALB_NAME")" >> "$GITHUB_OUTPUT"
+        env:
+          ALB_NAME: ${{ steps.names.outputs.alb_name }}
+          DOMAIN_NAME: ${{ vars.DOMAIN_NAME }}
+      - name: Check the public site
+        id: health
+        if: steps.status.outputs.status != 'absent'
+        run: infra/scripts/health-check.sh "$URL" 30 10
+        env:
+          URL: ${{ steps.url.outputs.url }}
+      - name: Summary
+        if: steps.status.outputs.status != 'absent'
+        run: |
+          {
+            echo "### Deployed"
+            echo "- commit: \`$SHA\`"
+            echo "- backend: \`$BACKEND_IMAGE\`"
+            echo "- frontend: \`$FRONTEND_IMAGE\`"
+            echo "- URL: $URL"
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          SHA: ${{ github.sha }}
+          BACKEND_IMAGE: ${{ steps.refs.outputs.backend_image }}
+          FRONTEND_IMAGE: ${{ steps.refs.outputs.frontend_image }}
+          URL: ${{ steps.url.outputs.url }}

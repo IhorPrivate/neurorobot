@@ -1,0 +1,16 @@
+{
+  "taskDefinitionArns": [
+    "arn:aws:ecs:eu-central-1:123456789012:task-definition/neurorobot-demo-backend:4",
+    "arn:aws:ecs:eu-central-1:123456789012:task-definition/neurorobot-demo-backend:5",
+    "arn:aws:ecs:eu-central-1:123456789012:task-definition/neurorobot-demo-backend:6",
+    "arn:aws:ecs:eu-central-1:123456789012:task-definition/neurorobot-demo-backend:7",
+    "arn:aws:ecs:eu-central-1:123456789012:task-definition/neurorobot-demo-backend:8",
+    "arn:aws:ecs:eu-central-1:123456789012:task-definition/neurorobot-demo-backend:9",
+    "arn:aws:ecs:eu-central-1:123456789012:task-definition/neurorobot-demo-backend:10",
+    "arn:aws:ecs:eu-central-1:123456789012:task-definition/neurorobot-demo-backend:11",
+    "arn:aws:ecs:eu-central-1:123456789012:task-definition/neurorobot-demo-backend:12",
+    "arn:aws:ecs:eu-central-1:123456789012:task-definition/neurorobot-demo-backend:13",
+    "arn:aws:ecs:eu-central-1:123456789012:task-definition/neurorobot-demo-backend:14",
+    "arn:aws:ecs:eu-central-1:123456789012:task-definition/neurorobot-demo-backend:15"
+  ]
+}

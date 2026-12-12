@@ -1,0 +1,1 @@
+{ "Reservations": [ { "ReservationId": "r-0123456789abcdef0", "Instances": [ { "InstanceId": "i-0123456789abcdef0", "State": { "Code": 48, "Name": "terminated" } } ] } ] }

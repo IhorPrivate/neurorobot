@@ -1,0 +1,10 @@
+{
+  "InstanceInformationList": [
+    {
+      "InstanceId": "i-0123456789abcdef0",
+      "PingStatus": "ConnectionLost",
+      "PlatformType": "Linux",
+      "ResourceType": "EC2Instance"
+    }
+  ]
+}

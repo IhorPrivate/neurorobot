@@ -1,0 +1,6 @@
+{
+  "services": [],
+  "failures": [
+    { "arn": "arn:aws:ecs:eu-central-1:123456789012:service/neurorobot-demo/neurorobot-demo-backend", "reason": "MISSING" }
+  ]
+}

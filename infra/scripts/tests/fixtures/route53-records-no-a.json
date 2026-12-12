@@ -1,0 +1,3 @@
+{ "ResourceRecordSets": [
+  { "Name": "example.org.", "Type": "NS", "TTL": 172800, "ResourceRecords": [ { "Value": "ns-1.awsdns-01.org." } ] }
+], "IsTruncated": false }
