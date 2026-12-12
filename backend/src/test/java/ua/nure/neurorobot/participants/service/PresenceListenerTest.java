@@ -1,7 +1,9 @@
 package ua.nure.neurorobot.participants.service;
 
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -66,5 +68,19 @@ class PresenceListenerTest {
 
         verify(participants).updateConnection(fx.participantId, false, HeadFixture.NOW);
         verifyNoInteractions(publisher);
+    }
+
+    @Test
+    @DisplayName("U42 a failure of publishPresence is swallowed: the presence update is already written and nothing propagates")
+    void u42_connect_publishFailureDoesNotBreakThePresenceWrite() {
+        // red when the try/catch around publishPresence is removed: the listener throws and the transaction rolls back
+        fx.participant.setConnected(false);
+        fx.participant.setLastSeenAt(null);
+        doThrow(new IllegalStateException("realtime is down")).when(publisher)
+                .publishPresence(fx.participantId, StatusChange.ONLINE, true, HeadFixture.NOW);
+
+        assertThatCode(() -> listener.onConnectionChanged(event(true))).doesNotThrowAnyException();
+
+        verify(participants).updateConnection(fx.participantId, true, HeadFixture.NOW);
     }
 }
