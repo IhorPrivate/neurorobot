@@ -1,5 +1,7 @@
 package ua.nure.neurorobot.sessions.repository;
 
+import java.util.Optional;
+import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import ua.nure.neurorobot.sessions.model.SessionControlEvent;
 
@@ -8,4 +10,7 @@ import ua.nure.neurorobot.sessions.model.SessionControlEvent;
  * custom queries use bound parameters only. Owner: {@code feature/06-sessions}.
  */
 public interface SessionControlEventRepository extends JpaRepository<SessionControlEvent, Long> {
+
+    /** Replay lookup of an admin command. */
+    Optional<SessionControlEvent> findBySessionIdAndCommandId(UUID sessionId, UUID commandId);
 }
