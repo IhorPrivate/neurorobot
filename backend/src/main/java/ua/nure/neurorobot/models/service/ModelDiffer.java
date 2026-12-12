@@ -1,5 +1,6 @@
 package ua.nure.neurorobot.models.service;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import ua.nure.neurorobot.ai.ModelArchitecture;
@@ -35,7 +36,7 @@ final class ModelDiffer {
                     for (int col = 0; col < after.cols(); col++) {
                         double x = before.values()[row * before.cols() + col];
                         double y = after.values()[row * after.cols() + col];
-                        double delta = y - x;
+                        double delta = delta(x, y);
                         if (delta != 0) {
                             changed++;
                         }
@@ -47,7 +48,7 @@ final class ModelDiffer {
                 double[] before = a.biases().get(layer);
                 double[] after = b.biases().get(layer);
                 for (int index = 0; index < after.length; index++) {
-                    double delta = after[index] - before[index];
+                    double delta = delta(before[index], after[index]);
                     if (delta != 0) {
                         changed++;
                     }
@@ -57,6 +58,15 @@ final class ModelDiffer {
         }
         return new ModelDiffResponse(from.id(), from.revision(), to.id(), to.revision(), comparable, changed,
                 List.copyOf(weights), List.copyOf(biases));
+    }
+
+    /**
+     * {@code after - before} computed on the shortest decimal form of each value, so grid weights give the step exactly
+     * (0.15 - 0.1 is 0.05, not 0.04999999999999999) and off-grid trained weights keep every digit. Zero exactly when the
+     * two values are equal.
+     */
+    static double delta(double before, double after) {
+        return BigDecimal.valueOf(after).subtract(BigDecimal.valueOf(before)).doubleValue();
     }
 
     private static boolean sameShape(ModelArchitecture a, ModelArchitecture b) {

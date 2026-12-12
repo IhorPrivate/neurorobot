@@ -2,7 +2,6 @@ package ua.nure.neurorobot.models.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -165,7 +164,7 @@ class DefaultModelCommandsTest {
             double[] qBefore = network.predictQ(before, new double[] {0, goalAhead, goalLeft, 0, bonus});
             double[] qAfter = network.predictQ(after, new double[] {0, goalAhead, goalLeft, 0, 1, bonus});
             for (int action = 0; action < 3; action++) {
-                assertThat(qAfter[action]).as("input %d action %d", i, action).isCloseTo(qBefore[action], within(1e-12));
+                assertThat(qAfter[action]).as("input %d action %d", i, action).isEqualTo(qBefore[action]);
             }
         }
         // red when the new key is appended at the end: hazard_ahead then follows bonus_side and the columns shift
@@ -193,5 +192,40 @@ class DefaultModelCommandsTest {
         assertThat(saved.meta().get("addedObservationKeys").get(0).asString()).isEqualTo("hazard_ahead");
         assertThat(saved.architecture().observationKeys()).hasSize(5);
         // red when a version is created although every key is owned already
+    }
+
+    @Test
+    @DisplayName("T59 buying bonus_side when the current version lacks the owned hazard_ahead gives both sensors in manifest order with zero columns")
+    void extendObservations_currentWithoutAnOwnedSensor_restoresItInManifestOrder() {
+        when(store.ownedSensorKeys(P)).thenReturn(List.of("hazard_ahead"));
+
+        ModelDto dto = commands.extendObservations(P, List.of("bonus_side"));
+
+        assertThat(dto.origin()).isEqualTo(ModelOrigin.UPGRADE);
+        assertThat(dto.architecture().observationKeys())
+                .containsExactly("wall_ahead", "goal_ahead", "goal_left", "goal_right", "hazard_ahead", "bonus_side");
+        ParameterTensor first = dto.parameters().weights().get(0);
+        ParameterTensor old = referenceDirect().weights().get(0);
+        assertThat(first.cols()).isEqualTo(6);
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 4; col++) {
+                assertThat(first.values()[row * 6 + col]).isEqualTo(old.values()[row * 4 + col]);
+            }
+            assertThat(first.values()[row * 6 + 4]).as("hazard_ahead, row %d", row).isEqualTo(0.0);
+            assertThat(first.values()[row * 6 + 5]).as("bonus_side, row %d", row).isEqualTo(0.0);
+        }
+        NewModelVersion saved = savedVersion();
+        assertThat(saved.meta().get("addedObservationKeys").size()).isEqualTo(2);
+
+        // a sensor already owned and present in the current version makes no version
+        when(store.require(P, CUR)).thenReturn(version(CUR, 4, ModelOrigin.UPGRADE, PAR,
+                FACTORY.architecture(List.of("wall_ahead", "goal_ahead", "goal_left", "goal_right", "hazard_ahead"), ACTIONS,
+                        List.of()),
+                FACTORY.extendInputs(directArchitecture(), referenceDirect(), FACTORY.architecture(
+                        List.of("wall_ahead", "goal_ahead", "goal_left", "goal_right", "hazard_ahead"), ACTIONS, List.of())),
+                null));
+        assertThat(commands.extendObservations(P, List.of("hazard_ahead")).id()).isEqualTo(CUR);
+        verify(store, times(1)).save(any(NewModelVersion.class), anyString(), any());
+        // red when the owned keys are left out of the union: the version then has the base keys and bonus_side only
     }
 }

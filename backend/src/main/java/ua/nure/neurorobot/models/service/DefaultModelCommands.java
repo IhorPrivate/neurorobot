@@ -1,5 +1,6 @@
 package ua.nure.neurorobot.models.service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -95,9 +96,9 @@ public class DefaultModelCommands implements ModelCommands {
         ModelVersion current = store.require(participantId, ctx.currentModelId());
         ModelArchitecture before = current.getArchitecture();
         List<String> ownedKeys = before.observationKeys();
-        List<String> newKeys = known.stream()
-                .filter(k -> ownedKeys.contains(k) || addedObservationKeys.contains(k))
-                .toList();
+        List<String> owned = new ArrayList<>(store.ownedSensorKeys(participantId));
+        owned.addAll(addedObservationKeys);
+        List<String> newKeys = OwnedInputs.keys(manifest.observations(), ownedKeys, owned);
         List<String> added = newKeys.stream().filter(k -> !ownedKeys.contains(k)).toList();
         if (added.isEmpty()) {
             return ModelMapper.toDto(current);

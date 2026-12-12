@@ -178,4 +178,28 @@ class ModelVersionStoreIT extends AbstractIT {
         assertThat(store.find(alice, owned.getId())).isPresent();
         // red when the lookup is by id only (findById): bob then finds alice's version
     }
+
+    @Test
+    @DisplayName("T62 ownedSensorKeys lists the addedObservationKeys of the participant's own UPGRADE versions once each")
+    void ownedSensorKeys_readsOnlyTheOwnUpgradeVersions() {
+        ModelVersion initial = save(alice, null, 1, ModelOrigin.INITIAL);
+        ModelVersion hazard = saveWithMeta(alice, initial.getId(), 2, ModelOrigin.UPGRADE,
+                ModelMapper.meta(null, null, List.of("hazard_ahead")));
+        ModelVersion back = saveWithMeta(alice, hazard.getId(), 3, ModelOrigin.ROLLBACK,
+                ModelMapper.meta(initial.getId(), null, List.of("goal_left")));
+        saveWithMeta(alice, back.getId(), 4, ModelOrigin.UPGRADE,
+                ModelMapper.meta(null, null, List.of("hazard_ahead", "bonus_side")));
+        ModelVersion bobInitial = save(bob, null, 1, ModelOrigin.INITIAL);
+
+        assertThat(store.ownedSensorKeys(alice)).containsExactlyInAnyOrder("hazard_ahead", "bonus_side");
+        assertThat(store.ownedSensorKeys(bob)).isEmpty();
+        saveWithMeta(bob, bobInitial.getId(), 2, ModelOrigin.UPGRADE, ModelMapper.meta(null, null, List.of("bonus_side")));
+        assertThat(store.ownedSensorKeys(bob)).containsExactly("bonus_side");
+        // red when the query ignores the origin (goal_left of the ROLLBACK row appears) or the participant
+    }
+
+    private ModelVersion saveWithMeta(UUID participantId, UUID parent, int revision, ModelOrigin origin, JsonNode meta) {
+        NewModelVersion v = next(participantId, parent, revision, origin, 2, meta);
+        return store.save(v, VALIDATOR.computeHash(v.parameters()), CREATED);
+    }
 }

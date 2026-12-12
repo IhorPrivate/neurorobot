@@ -95,4 +95,16 @@ class ModelMapperTest {
         assertThat(ModelMapper.hiddenLayerSizes(FACTORY.architecture(BASE_KEYS, ACTIONS, List.of()))).isEmpty();
         // red when sourceModelId is always null: the rollback version shows no source
     }
+
+    @Test
+    @DisplayName("T63 addedObservationKeys reads the UPGRADE meta in order; null meta, no field or a non-array field give an empty list")
+    void addedObservationKeys_readsTheMetaArrayOrNothing() {
+        assertThat(ModelMapper.addedObservationKeys(ModelMapper.meta(null, null, List.of("hazard_ahead", "bonus_side"))))
+                .containsExactly("hazard_ahead", "bonus_side");
+        assertThat(ModelMapper.addedObservationKeys(null)).isEmpty();
+        assertThat(ModelMapper.addedObservationKeys(ModelMapper.meta(SOURCE_ID, null, null))).isEmpty();
+        JsonNode text = JsonNodeFactory.instance.objectNode().put("addedObservationKeys", "hazard_ahead");
+        assertThat(ModelMapper.addedObservationKeys(text)).isEmpty();
+        // red when the field is read without the array check: a text field then gives a list of one key
+    }
 }

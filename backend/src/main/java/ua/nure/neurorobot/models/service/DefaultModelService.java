@@ -171,7 +171,8 @@ public class DefaultModelService implements ModelService {
                     ModelVersion current = store.require(participantId, ctx.currentModelId());
                     int stage = ctx.activity().stage();
                     WorldManifest manifest = rules.manifest(ctx.worldKey(), ctx.worldVersion());
-                    List<String> keys = current.getArchitecture().observationKeys();
+                    List<String> keys = OwnedInputs.keys(
+                            manifest.observations(), current.getArchitecture().observationKeys(), store.ownedSensorKeys(participantId));
                     rules.validateArchitecture(
                             ctx.worldKey(),
                             ctx.worldVersion(),
@@ -251,21 +252,23 @@ public class DefaultModelService implements ModelService {
                         throw new ApiException(ProblemCode.ROLLBACK_TARGET_INVALID, "The target is already the current model");
                     }
                     int stage = ctx.activity().stage();
+                    WorldManifest manifest = rules.manifest(ctx.worldKey(), ctx.worldVersion());
+                    // a sensor bought after the target was made is restored with zero weights (Q-values unchanged)
+                    ModelArchitecture from = target.getArchitecture();
+                    List<Integer> hidden = ModelMapper.hiddenLayerSizes(from);
+                    List<String> keys = OwnedInputs.keys(
+                            manifest.observations(), from.observationKeys(), store.ownedSensorKeys(participantId));
                     try {
                         rules.validateArchitecture(
-                                ctx.worldKey(),
-                                ctx.worldVersion(),
-                                new ArchitectureSpec(
-                                        target.getArchitecture().observationKeys(),
-                                        ModelMapper.hiddenLayerSizes(target.getArchitecture())),
-                                stage);
+                                ctx.worldKey(), ctx.worldVersion(), new ArchitectureSpec(keys, hidden), stage);
                     } catch (ApiException e) {
                         if (e.code() == ProblemCode.ARCHITECTURE_NOT_ALLOWED) {
                             throw new ApiException(ProblemCode.ROLLBACK_TARGET_INVALID, e.getMessage());
                         }
                         throw e;
                     }
-                    WorldManifest manifest = rules.manifest(ctx.worldKey(), ctx.worldVersion());
+                    ModelArchitecture architecture = factory.architecture(keys, from.actionKeys(), hidden);
+                    ModelParameters parameters = factory.extendInputs(from, target.getParameters(), architecture);
                     return append(
                             ctx,
                             manifest.trainingDefaults(),
@@ -276,8 +279,8 @@ public class DefaultModelService implements ModelService {
                                     store.nextRevision(participantId),
                                     stage,
                                     ModelOrigin.ROLLBACK,
-                                    target.getArchitecture(),
-                                    target.getParameters(),
+                                    architecture,
+                                    parameters,
                                     ModelMapper.meta(target.getId(), null, null)));
                 });
     }

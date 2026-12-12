@@ -7,6 +7,7 @@ import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import ua.nure.neurorobot.models.dto.ModelOrigin;
 import ua.nure.neurorobot.models.model.ModelVersion;
 
 /**
@@ -27,4 +28,7 @@ public interface ModelVersionRepository extends JpaRepository<ModelVersion, UUID
     /** Highest revision of the participant, 0 when there is none. */
     @Query("select coalesce(max(m.revision), 0) from ModelVersion m where m.participantId = :participantId")
     int maxRevision(@Param("participantId") UUID participantId);
+
+    /** Versions of the participant with the given origin (UPGRADE rows name the bought sensors). */
+    List<ModelVersion> findByParticipantIdAndOrigin(UUID participantId, ModelOrigin origin);
 }

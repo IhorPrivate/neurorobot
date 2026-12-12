@@ -47,6 +47,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import ua.nure.neurorobot.ai.DenseNetwork;
 import ua.nure.neurorobot.ai.ModelArchitecture;
 import ua.nure.neurorobot.ai.ModelFactory;
+import ua.nure.neurorobot.ai.ModelSnapshot;
+import ua.nure.neurorobot.ai.ParameterTensor;
 import ua.nure.neurorobot.infra.error.ApiException;
 import ua.nure.neurorobot.infra.error.ProblemCode;
 import ua.nure.neurorobot.models.dto.ArchitectureRequest;
@@ -70,6 +72,7 @@ import ua.nure.neurorobot.sessions.service.DenialReason;
 import ua.nure.neurorobot.sessions.service.GuardResult;
 import ua.nure.neurorobot.sessions.service.SessionQuery;
 import ua.nure.neurorobot.sessions.service.SessionStateMachine;
+import ua.nure.neurorobot.worlds.sdk.ArchitectureSpec;
 import ua.nure.neurorobot.worlds.sdk.WorldAdapter;
 import ua.nure.neurorobot.worlds.sdk.WorldRuleViolationException;
 import ua.nure.neurorobot.worlds.service.WorldConfigService;
@@ -528,5 +531,76 @@ class DefaultModelServiceTest {
         verify(sessionQuery, atLeastOnce()).requireOwnedBy(ADMIN, SESSION);
         verify(directory, atLeastOnce()).requireInSession(P, SESSION);
         // red when the step source is asked with the session id: the step is not found and the trace throws
+    }
+
+    // ---- bought sensors survive a rollback and an architecture change (R1-01) ----------------------------------
+
+    private static final List<String> WITH_HAZARD =
+            List.of("wall_ahead", "goal_ahead", "goal_left", "goal_right", "hazard_ahead");
+
+    @Test
+    @DisplayName("T58 after buying hazard_ahead a rollback to a version from before the purchase gives a current version with the sensor")
+    void rollbackModel_targetFromBeforeThePurchase_keepsTheBoughtSensor() {
+        when(store.ownedSensorKeys(P)).thenReturn(List.of("hazard_ahead"));
+
+        ModelDto model = service.rollbackModel(P, rollback(TGT)).body().model();
+
+        assertThat(model.origin()).isEqualTo(ModelOrigin.ROLLBACK);
+        assertThat(model.parentModelId()).isEqualTo(CUR);
+        assertThat(model.sourceModelId()).isEqualTo(TGT);
+        assertThat(model.architecture()).usingRecursiveComparison()
+                .isEqualTo(factory.architecture(WITH_HAZARD, ACTIONS, List.of(2)));
+        verify(adapter).validateArchitecture(new ArchitectureSpec(WITH_HAZARD, List.of(2)), 2);
+        ParameterTensor first = model.parameters().weights().get(0);
+        ParameterTensor old = target.getParameters().weights().get(0);
+        assertThat(first.rows()).isEqualTo(2);
+        assertThat(first.cols()).isEqualTo(5);
+        for (int row = 0; row < 2; row++) {
+            for (int col = 0; col < 4; col++) {
+                assertThat(first.values()[row * 5 + col]).isEqualTo(old.values()[row * 4 + col]);
+            }
+            assertThat(first.values()[row * 5 + 4]).as("restored hazard_ahead, row %d", row).isEqualTo(0.0);
+        }
+        assertThat(model.parameters().weights().get(1).values())
+                .containsExactly(target.getParameters().weights().get(1).values());
+        for (int layer = 0; layer < 2; layer++) {
+            assertThat(model.parameters().biases().get(layer)).containsExactly(target.getParameters().biases().get(layer));
+        }
+        // red when the rollback takes the target's keys only: the new current version then has 4 inputs
+    }
+
+    @Test
+    @DisplayName("T60 the restored input has zero weights: Q-values of the rollback target are bitwise equal for every observation with hazard_ahead = 0")
+    void rollbackModel_restoredInput_keepsTheTargetsQValues() {
+        when(store.ownedSensorKeys(P)).thenReturn(List.of("hazard_ahead"));
+
+        ModelDto model = service.rollbackModel(P, rollback(TGT)).body().model();
+
+        DenseNetwork network = new DenseNetwork();
+        ModelSnapshot before = ModelMapper.toSnapshot(target);
+        ModelSnapshot after = new ModelSnapshot(model.id(), model.revision(), CUR, model.architecture(), model.parameters(),
+                model.sha256());
+        for (int i = 0; i < 16; i++) {
+            double[] x = {i & 1, (i >> 1) & 1, (i >> 2) & 1, (i >> 3) & 1};
+            double[] qBefore = network.predictQ(before, x);
+            double[] qAfter = network.predictQ(after, new double[] {x[0], x[1], x[2], x[3], 0.0});
+            for (int action = 0; action < 3; action++) {
+                assertThat(qAfter[action]).as("input %d action %d", i, action).isEqualTo(qBefore[action]);
+            }
+        }
+        // red when the restored column gets fresh seeded weights instead of zeros
+    }
+
+    @Test
+    @DisplayName("T61 an architecture change of a current version without the bought sensor gives a version with it")
+    void changeArchitecture_currentWithoutTheBoughtSensor_addsIt() {
+        when(store.ownedSensorKeys(P)).thenReturn(List.of("hazard_ahead"));
+
+        ModelDto model = service.changeArchitecture(P, architecture(3)).body().model();
+
+        assertThat(model.architecture().observationKeys()).containsExactlyElementsOf(WITH_HAZARD);
+        assertThat(model.parameters().weights().get(0).cols()).isEqualTo(5);
+        verify(adapter).validateArchitecture(new ArchitectureSpec(WITH_HAZARD, List.of(3)), 2);
+        // red when the keys are the current model's only: the version then has 4 inputs
     }
 }

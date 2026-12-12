@@ -106,4 +106,20 @@ class ModelDifferTest {
         assertThat(ModelDiffer.diff(direct, renamed).comparable()).isFalse();
         // red when only layers.size() is compared: the 6-input model has as many layers as the direct one and would be comparable
     }
+
+    @Test
+    @DisplayName("T64 delta is after - before on the decimal values: 0.1 to 0.15 gives exactly 0.05, a trained 0.123456789 to 0.1 keeps every digit")
+    void diff_delta_hasNoBinaryNoise() {
+        ModelSnapshot from = snapshot(FROM_ID, 2, directArchitecture(), directWith(5, 0.1));
+        ModelSnapshot to = snapshot(TO_ID, 3, directArchitecture(), directWith(5, 0.15));
+
+        ModelDiffResponse diff = ModelDiffer.diff(from, to);
+
+        assertThat(0.15 - 0.1).isNotEqualTo(0.05);
+        assertThat(diff.weights().get(5).delta()).isEqualTo(0.05);
+        assertThat(diff.changedCount()).isEqualTo(1);
+        assertThat(ModelDiffer.delta(0.123456789, 0.1)).isEqualTo(-0.023456789);
+        assertThat(ModelDiffer.delta(-0.0, 0.0)).isZero();
+        // red when delta is the raw double subtraction: 0.04999999999999999
+    }
 }

@@ -91,4 +91,17 @@ final class ModelMapper {
         }
         return UUID.fromString(n.asString());
     }
+
+    /** {@code meta.addedObservationKeys}, or an empty list when absent. */
+    static List<String> addedObservationKeys(@Nullable JsonNode meta) {
+        JsonNode n = meta == null ? null : meta.get("addedObservationKeys");
+        if (n == null || !n.isArray()) {
+            return List.of();
+        }
+        List<String> keys = new ArrayList<>();
+        for (int i = 0; i < n.size(); i++) {
+            keys.add(n.get(i).asString());
+        }
+        return List.copyOf(keys);
+    }
 }

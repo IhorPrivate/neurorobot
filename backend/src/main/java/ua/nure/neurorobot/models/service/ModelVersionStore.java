@@ -8,6 +8,7 @@ import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
 import ua.nure.neurorobot.infra.error.ApiException;
 import ua.nure.neurorobot.infra.error.ProblemCode;
+import ua.nure.neurorobot.models.dto.ModelOrigin;
 import ua.nure.neurorobot.models.model.ModelVersion;
 import ua.nure.neurorobot.models.repository.ModelVersionRepository;
 
@@ -60,5 +61,13 @@ class ModelVersionStore {
     /** Highest revision plus one (1 for a participant without versions). */
     int nextRevision(UUID pid) {
         return repository.maxRevision(pid) + 1;
+    }
+
+    /** Sensor keys the participant bought: {@code meta.addedObservationKeys} of its own UPGRADE versions, without repeats. */
+    List<String> ownedSensorKeys(UUID pid) {
+        return repository.findByParticipantIdAndOrigin(pid, ModelOrigin.UPGRADE).stream()
+                .flatMap(v -> ModelMapper.addedObservationKeys(v.getMeta()).stream())
+                .distinct()
+                .toList();
     }
 }
