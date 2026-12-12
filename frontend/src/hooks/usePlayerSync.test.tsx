@@ -15,7 +15,7 @@ vi.mock('@/services/participantService');
 vi.mock('@/services/modelService');
 vi.mock('@/services/attemptService');
 
-const dispatch = vi.fn();
+const dispatch = vi.fn<PlayerContextValue['dispatch']>();
 
 /** The value of `usePlayerSnapshot` that the hook under test reads. */
 function player(snapshot: PlayerContextValue['snapshot'], liveAttempt: PlayerContextValue['liveAttempt'] = null): PlayerContextValue {
@@ -109,15 +109,13 @@ describe('usePlayerSync', () => {
     vi.mocked(getAttemptReplay).mockResolvedValue(replayOf('a7', 3));
     const { result } = renderHook(() => usePlayerSync(player(aPlayerSnapshot())));
     const stepNumbers = (): number[] =>
-      dispatch.mock.calls.flatMap(([action]: [{ type: string; data?: { step: { stepNo: number }; attemptId: string } }]) =>
-        action.type === 'attempt/step' && action.data !== undefined ? [action.data.step.stepNo] : [],
-      );
+      dispatch.mock.calls.flatMap(([action]) => (action.type === 'attempt/step' ? [action.data.step.stepNo] : []));
 
     await result.current.sync?.fetchSnapshot();
 
     expect(getAttemptReplay).toHaveBeenCalledWith('a7');
     expect(stepNumbers()).toEqual([1, 2, 3]);
-    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'attempt/step', data: expect.objectContaining({ attemptId: 'a7', stageNo: 1, attemptNo: 2 }) }));
+    expect(dispatch.mock.calls.map(([action]) => action).find((action) => action.type === 'attempt/step')).toMatchObject({ type: 'attempt/step', data: { attemptId: 'a7', stageNo: 1, attemptNo: 2 } });
 
     dispatch.mockClear();
     result.current.sync?.onStepGap?.('a7');

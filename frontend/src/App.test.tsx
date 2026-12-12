@@ -13,7 +13,7 @@ describe('App', () => {
 
     render(<App />);
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Join a session' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Вход в игру' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/player/join');
   });
 

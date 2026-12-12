@@ -1,4 +1,3 @@
-import { AxiosError, CanceledError } from 'axios';
 import { describe, expect, it, vi } from 'vitest';
 
 import { aProblem } from '@/test/playerBuilders';
@@ -17,9 +16,9 @@ describe('commandRetry', () => {
     expect(intentFor(null, 'x', fresh)).toMatchObject({ inputKey: 'x', commandId: 'c2' });
 
     expect(isRetryable(aProblem(409, 'STATE_VERSION_CONFLICT'))).toBe(false);
-    expect(isRetryable(new CanceledError())).toBe(false);
+    expect(isRetryable(Object.assign(new Error('canceled'), { name: 'CanceledError' }))).toBe(false);
     expect(isRetryable(Object.assign(new Error('aborted'), { name: 'AbortError' }))).toBe(false);
-    expect(isRetryable(new AxiosError('Network Error', AxiosError.ERR_NETWORK))).toBe(true);
+    expect(isRetryable(Object.assign(new Error('Network Error'), { name: 'AxiosError' }))).toBe(true);
     expect(isRetryable(new TypeError('Failed to fetch'))).toBe(true);
     expect(isRetryable('boom')).toBe(true);
     expect(RETRY_DELAYS_MS).toEqual([1000, 3000]);

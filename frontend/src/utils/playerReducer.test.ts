@@ -173,7 +173,8 @@ describe('playerReducer', () => {
     expect(eventToAction(anEvent('session.resumed', 8, { session }))).toEqual({ type: 'session/changed', session });
     expect(eventToAction(anEvent('session.finished', 8, { session }))?.type).toBe('session/changed');
     const progress = progressData();
-    expect(eventToAction(anEvent('training.progress', 8, progress))).toEqual({ type: 'training/progress', data: expect.objectContaining({ jobId: 'j1' }) });
+    const progressAction = eventToAction(anEvent('training.progress', 8, progress));
+    expect(progressAction).toMatchObject({ type: 'training/progress', data: { jobId: 'j1', completedEpisodes: 20 } });
     expect(eventToAction(anEvent('training.finished', 8, { job: aTrainingJob() }))?.type).toBe('training/finished');
     expect(eventToAction(anEvent('attempt.step', 8))?.type).toBe('attempt/step');
     expect(eventToAction(anEvent('attempt.finished', 8, finishedData()))?.type).toBe('attempt/finished');
