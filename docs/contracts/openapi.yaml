@@ -2065,7 +2065,7 @@ components:
       properties:
         session: {$ref: '#/components/schemas/SessionSnapshot'}
         joinUrl: {type: string, format: uri}
-        world: {$ref: '#/components/schemas/WorldSummaryDto'}
+        world: {$ref: '#/components/schemas/WorldViewDto'}
         timer: {$ref: '#/components/schemas/SessionTimerDto'}
         participants:
           type: array

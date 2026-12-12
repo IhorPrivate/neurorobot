@@ -1,6 +1,7 @@
 package ua.nure.neurorobot.sync.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -9,10 +10,12 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import ua.nure.neurorobot.auth.service.NrPrincipal;
 import ua.nure.neurorobot.infra.error.ProblemDetail;
 import ua.nure.neurorobot.infra.web.ApiPaths;
 import ua.nure.neurorobot.sync.dto.ScreenSessionResponse;
@@ -49,7 +52,8 @@ public class ScreenSessionController {
     @ApiResponse(responseCode = "429", description = "`RATE_LIMITED`.", headers = {@Header(name = "Retry-After", description = "Seconds to wait.", schema = @Schema(type = "integer"))}, content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
     @GetMapping("/screen/{sessionId}/session")
     public ResponseEntity<ScreenSessionResponse> getScreenSession(
+            @Parameter(hidden = true) @AuthenticationPrincipal NrPrincipal caller,
             @PathVariable("sessionId") UUID sessionId) {
-        return ResponseEntity.status(200).body(screenSessionService.getScreenSession(sessionId));
+        return ResponseEntity.status(200).body(screenSessionService.getScreenSession(caller, sessionId));
     }
 }

@@ -1,0 +1,31 @@
+@use '@/styles/mixins' as m;
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  color: var(--color-text);
+  border-bottom: 2px solid var(--color-warning);
+  background: var(--color-surface);
+
+  &[data-status='online'],
+  &[data-status='connecting'] {
+    border-bottom-color: var(--color-accent);
+  }
+}
+
+.retry {
+  @include m.touch-target;
+
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-m);
+  background: transparent;
+  cursor: pointer;
+
+  &:focus-visible {
+    @include m.focus-ring;
+  }
+}

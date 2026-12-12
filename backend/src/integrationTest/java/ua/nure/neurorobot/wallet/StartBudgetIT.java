@@ -17,6 +17,8 @@ class StartBudgetIT extends AbstractWalletIT {
     private ApplicationEventPublisher publisher;
 
     private void join() {
+        // the model module creates the INITIAL version on this event; the fixture's own versions would collide with it
+        jdbc.update("DELETE FROM model_versions WHERE participant_id = ?", participantId);
         new TransactionTemplate(transactionManager).executeWithoutResult(status ->
                 publisher.publishEvent(new ParticipantJoined(sessionId, participantId, 0, Instant.now())));
     }
