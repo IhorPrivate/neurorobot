@@ -38,7 +38,7 @@ describe('useAttemptRun', () => {
     });
 
     expect(attemptService.startAttempt).toHaveBeenCalledTimes(1);
-    expect(attemptService.startAttempt).toHaveBeenCalledWith({ commandId: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown, expectedStateVersion: 7 });
+    expect(attemptService.startAttempt).toHaveBeenCalledWith({ commandId: expect.stringMatching(/^[0-9a-f-]{36}$/) as string, expectedStateVersion: 7 });
     expect(view.dispatch).toHaveBeenCalledWith({
       type: 'state/patched',
       stateVersion: 8,
