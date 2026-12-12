@@ -1,0 +1,60 @@
+import { screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import { SHELL_TEXTS } from '@/constants/playerTexts';
+import { aPlayerSnapshot, aStageProgress, aTrainingJob, renderWithPlayer } from '@/test/playerBuilders';
+import { aSession } from '@/test/uiKitBuilders';
+
+import { FinalView } from './FinalView';
+
+const T = SHELL_TEXTS.FINAL;
+
+/** The row that holds a place label and its value. */
+function placeOf(label: string): HTMLElement {
+  const row = screen.getByText(label).closest('div');
+  if (row === null) throw new Error(`no row for ${label}`);
+  return row;
+}
+
+describe('FinalView', () => {
+  // Red when a null place is shown as `0 из N`: the pupil would read a place that does not exist.
+  it('T46 shows the stage scores, the overall, the places, "—" for a null place and the CTA link of the world; CANCELLED shows its own text', () => {
+    const finished = aPlayerSnapshot({
+      stage: 3,
+      session: { ...aSession(9), status: 'FINISHED', stage: 3 },
+      stages: [aStageProgress(1, { status: 'CLOSED', attemptsUsed: 2 }), aStageProgress(2, { status: 'CLOSED', attemptsUsed: 1 })],
+      lastTraining: aTrainingJob({ status: 'COMPLETED', summary: { meanReward: 0.5, successRate: 0.4, firstQuarterSuccessRate: 0.2, lastQuarterSuccessRate: 0.6, meanSteps: 10 } }),
+      scores: {
+        stages: [{ stageNo: 1, attemptId: 'a1', attemptNo: 2, quality: 80, speed: 60, combined: 70, simulatedTicks: 12 }],
+        overallScore: 35,
+        finalStanding: { participantCount: 12, overallPosition: 3, qualityPosition: null, speedPosition: 5 },
+      },
+    });
+    const view = renderWithPlayer(<FinalView />, { snapshot: finished });
+
+    expect(screen.getByRole('heading', { name: T.HEADING })).toBeVisible();
+    expect(screen.getByText(T.OVERALL).previousElementSibling).toHaveTextContent('35,0');
+    const first = screen.getByRole('heading', { name: T.STAGE_SCORE('Архитектор') }).closest('li');
+    const second = screen.getByRole('heading', { name: T.STAGE_SCORE('Тренер') }).closest('li');
+    if (first === null || second === null) throw new Error('stage rows missing');
+    expect(within(first).getByText('70,0')).toBeVisible();
+    expect(within(first).getByText('80,0')).toBeVisible();
+    expect(within(first).getByText('60,0')).toBeVisible();
+    expect(within(second).getAllByText('—')).toHaveLength(3);
+
+    expect(placeOf(T.PLACE_OVERALL)).toHaveTextContent('3 из 12');
+    expect(placeOf(T.PLACE_QUALITY)).toHaveTextContent('—');
+    expect(placeOf(T.PLACE_QUALITY)).not.toHaveTextContent('0 из');
+    expect(placeOf(T.PLACE_SPEED)).toHaveTextContent('5 из 12');
+    expect(screen.getByText(T.LEARNED_UP(20, 60))).toBeVisible();
+    const cta = screen.getByRole('link', { name: 'Ещё роботов' });
+    expect(cta).toHaveAttribute('href', 'https://example.org/robots');
+    expect(screen.getByRole('link', { name: T.HISTORY_LINK })).toHaveAttribute('href', '/player/history');
+    view.unmount();
+
+    renderWithPlayer(<FinalView />, { snapshot: { ...finished, session: { ...finished.session, status: 'CANCELLED' } } });
+    expect(screen.getByRole('heading', { name: T.CANCELLED })).toBeVisible();
+    expect(screen.getByText(T.CANCELLED_HINT)).toBeVisible();
+    expect(screen.queryByText(T.OVERALL)).not.toBeInTheDocument();
+  });
+});
