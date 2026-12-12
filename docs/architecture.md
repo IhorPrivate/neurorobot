@@ -2323,6 +2323,8 @@ export interface ConnectionContextValue {
   lastSyncAt: string | null;
   /** Fetches the snapshot again and resets the version counters. */
   resync: () => Promise<void>;
+  /** Versions of a REST command response, judged like an event: known + 1 raises, higher refetches. */
+  noteVersions: (versions: { sessionVersion?: number; stateVersion?: number }) => void;
 }
 
 // ---- WorldContext (feature/05-ui-kit) --------------------------------------------------------
@@ -2412,7 +2414,7 @@ only render them. Every command hook builds its request with `newCommandId()` an
 | Hook | Owner | Returns |
 |---|---|---|
 | `useRealtime(role, destinations, onEvent)` | 05 | `{ status: ConnectionStatus }`; connects, subscribes, cleans up |
-| `useSnapshotSync(options)` | 05 | `{ syncing: boolean, resync(): Promise<void>, accept(event: NeuroRobotEvent): 'apply' \| 'ignore' \| 'gap' }`; the gap rule of `events.md` section 5 with buffering during a fetch |
+| `useSnapshotSync(options)` | 05 | `{ syncing: boolean, resync(): Promise<void>, accept(event: NeuroRobotEvent): 'apply' \| 'ignore' \| 'gap', noteVersions(versions: { sessionVersion?: number; stateVersion?: number }): void }`; the gap rule of `events.md` section 5 with buffering during a fetch |
 | `useConnectionStatus()` | 05 | `ConnectionContextValue` |
 | `useWorld()` | 05 | `WorldContextValue` |
 | `useNetworkLayout(architecture, size)` | 05 | `{ nodes: Array<{ layer, index, x, y, label }>, edges: Array<{ layer, from, to, x1, y1, x2, y2 }> }` for `NetworkGraph` |

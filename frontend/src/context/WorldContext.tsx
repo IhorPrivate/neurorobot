@@ -1,4 +1,4 @@
-import { createContext, type ReactElement, type ReactNode, useContext } from 'react';
+import { createContext, type ReactElement, type ReactNode, useContext, useMemo } from 'react';
 
 import type { WorldLevelViewDto, WorldViewDto } from '@/types';
 
@@ -24,19 +24,33 @@ const INITIAL: WorldContextValue = {
 
 /** Props of `WorldProvider`. */
 export interface WorldProviderProps {
-  /** The complete value; the empty world when omitted. */
+  /** The world of the session; no world when omitted or null. */
+  world?: WorldViewDto | null;
+  /** A complete value to publish as it is (tests); wins over `world`. */
   value?: WorldContextValue;
   children: ReactNode;
 }
 
+/** Lookup value of a loaded world: levels by `stageNo`, titles by key falling back to the key. */
+function buildValue(world: WorldViewDto): WorldContextValue {
+  const titles = (items: ReadonlyArray<{ key: string; title: string }>) => (key: string) =>
+    items.find((item) => item.key === key)?.title ?? key;
+  return {
+    world,
+    level: (stageNo) => world.levels.find((level) => level.stageNo === stageNo) ?? null,
+    observationTitle: titles(world.observations),
+    actionTitle: titles(world.actions),
+  };
+}
+
 /**
- * Publishes the world to a route tree. Placeholder of the skeleton: it publishes the given value
- * or the empty world; building the value from a `WorldViewDto` belongs to feature/05-ui-kit.
+ * Publishes the world to a route tree: the given `value`, or the lookups of `world`, or the empty world.
  *
- * @param props - the value to publish and the subtree
+ * @param props - the world or a ready value, and the subtree
  */
-export function WorldProvider({ value = INITIAL, children }: WorldProviderProps): ReactElement {
-  return <WorldContext value={value}>{children}</WorldContext>;
+export function WorldProvider({ world = null, value, children }: WorldProviderProps): ReactElement {
+  const built = useMemo(() => (world === null ? INITIAL : buildValue(world)), [world]);
+  return <WorldContext value={value ?? built}>{children}</WorldContext>;
 }
 
 /**

@@ -1,7 +1,7 @@
-import { FEATURE } from '@/constants/features';
-import type { ConnectionStatus, RealtimeRole } from '@/services/realtimeClient';
+import { useEffect, useRef, useState } from 'react';
+
+import { type ConnectionStatus, createRealtimeClient, type RealtimeRole } from '@/services/realtimeClient';
 import type { NeuroRobotEvent } from '@/types';
-import { notImplemented } from '@/utils/notImplemented';
 
 /** Result of `useRealtime`. */
 export interface UseRealtimeResult {
@@ -16,12 +16,41 @@ export interface UseRealtimeResult {
  * @param destinations - destinations of events.md to subscribe to
  * @param onEvent - receives every parsed event of those destinations
  * @returns the connection status
- * @throws Error not implemented in the skeleton: feature/05-ui-kit
  */
 export function useRealtime(
   role: RealtimeRole,
   destinations: readonly string[],
   onEvent: (event: NeuroRobotEvent) => void,
 ): UseRealtimeResult {
-  return notImplemented(FEATURE.UI_KIT, role, destinations, onEvent);
+  const [status, setStatus] = useState<ConnectionStatus>('idle');
+  const handler = useRef(onEvent);
+  const destinationKey = destinations.join('\n');
+
+  useEffect(() => {
+    handler.current = onEvent;
+  });
+
+  useEffect(() => {
+    const client = createRealtimeClient(role);
+    const stopStatus = client.onStatus(setStatus);
+    const stops = destinationKey
+      .split('\n')
+      .filter((destination) => destination !== '')
+      .map((destination) =>
+        client.subscribe(destination, (event) => {
+          handler.current(event);
+        }),
+      );
+    client.connect();
+    return () => {
+      stops.forEach((stop) => {
+        stop();
+      });
+      stopStatus();
+      client.disconnect();
+      setStatus('idle');
+    };
+  }, [role, destinationKey]);
+
+  return { status };
 }
