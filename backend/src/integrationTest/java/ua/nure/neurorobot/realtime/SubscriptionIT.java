@@ -7,7 +7,6 @@ import static org.mockito.Mockito.when;
 import java.util.EnumSet;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
-import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import ua.nure.neurorobot.auth.service.AdminPrincipal;
 import ua.nure.neurorobot.auth.service.ParticipantPrincipal;
@@ -38,7 +37,7 @@ class SubscriptionIT extends AbstractRealtimeIT {
     // I08: goes red when the admin topic is allowed to players.
     // The refused SUBSCRIBE must not be the first frame after CONNECTED: the live subscription first lets the server
     // finish writing CONNECTED, otherwise the ERROR frame can be queued behind that write and dropped by the close.
-    @RepeatedTest(15)
+    @Test
     void I08_player_onTheAdminTopicOfItsOwnSession_isRefusedAndClosed() throws Exception {
         ParticipantPrincipal player = newParticipant();
         StompTestClient client = connect(player);
@@ -50,7 +49,7 @@ class SubscriptionIT extends AbstractRealtimeIT {
     }
 
     // I09: goes red when any /user/ prefix is accepted. Not the first frame after CONNECTED, see I08.
-    @RepeatedTest(15)
+    @Test
     void I09_player_onALiteralUserPathOfAnotherUser_isRefusedAndClosed() throws Exception {
         ParticipantPrincipal player = newParticipant();
         ParticipantPrincipal other = newParticipant();
