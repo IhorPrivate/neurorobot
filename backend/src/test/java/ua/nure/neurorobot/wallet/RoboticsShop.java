@@ -10,6 +10,7 @@ import ua.nure.neurorobot.sessions.dto.StageStatus;
 import ua.nure.neurorobot.sessions.dto.SessionStatus;
 import ua.nure.neurorobot.sessions.service.ParticipantActivity;
 import ua.nure.neurorobot.sessions.service.SessionState;
+import ua.nure.neurorobot.worlds.robotics.RoboticsWorld;
 import ua.nure.neurorobot.worlds.sdk.EconomyPolicy;
 import ua.nure.neurorobot.worlds.sdk.UpgradeDefinition;
 import ua.nure.neurorobot.worlds.sdk.UpgradeKind;
@@ -40,6 +41,11 @@ public final class RoboticsShop {
     /** The manifest's list, in manifest order. */
     public static final List<UpgradeDefinition> UPGRADES = List.of(DEMO, SMALL, MEDIUM, LARGE, HAZARD, BONUS);
 
+    /** The level of a stage (1 or 2) of the contract manifest. */
+    public static ua.nure.neurorobot.worlds.sdk.LevelDefinition level(int stage) {
+        return manifest(ECONOMY).levels().get(stage - 1);
+    }
+
     private RoboticsShop() {
     }
 
@@ -59,8 +65,12 @@ public final class RoboticsShop {
 
     /** A manifest with the given economy and the robotics upgrades; every other part is null. */
     public static WorldManifest manifest(EconomyPolicy economy) {
-        return new WorldManifest(WORLD_KEY, WORLD_VERSION, null, null, null, null, null, null, null, null, null, economy,
-                UPGRADES, null, null, 0.05, null, null, null);
+        // a valid manifest (the contract one of the robotics world), with the economy and the shop of this test
+        WorldManifest base = new RoboticsWorld().manifest();
+        return new WorldManifest(base.key(), base.version(), base.title(), base.description(), base.type(),
+                base.observations(), base.actions(), base.levels(), base.rewardPolicy(), base.scoringPolicy(),
+                base.strategies(), economy, UPGRADES, base.trainingDefaults(), base.trainingLimits(), base.weightStep(),
+                base.presenterNotes(), base.cta(), base.assets());
     }
 
     /** A world adapter whose manifest has the given economy. */
