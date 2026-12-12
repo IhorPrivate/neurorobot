@@ -36,6 +36,7 @@ import ua.nure.neurorobot.infra.error.ApiException;
 import ua.nure.neurorobot.infra.error.ProblemCode;
 import ua.nure.neurorobot.models.dto.ModelDto;
 import ua.nure.neurorobot.models.dto.ModelOrigin;
+import ua.nure.neurorobot.models.dto.ModelVersionSummaryDto;
 import ua.nure.neurorobot.models.service.ModelQuery;
 import ua.nure.neurorobot.participants.dto.AvatarDto;
 import ua.nure.neurorobot.participants.dto.ParticipantDto;
@@ -115,7 +116,7 @@ class DefaultAdminDashboardServiceTest {
             when(participants.context(id)).thenReturn(new PlayerContext(id, SESSION,
                     new SessionState(SessionStatus.ACTIVE, 1, false, 3L), activity, "robotics", "1.0.0", model.id(), wallet, 1L, 2L));
             when(participants.stages(id)).thenReturn(stages);
-            when(models.current(id)).thenReturn(model);
+            when(models.history(id)).thenReturn(List.of(summary(model)));
             when(scoreQuery.stageScores(id)).thenReturn(stageScores);
             return id;
         }
@@ -137,6 +138,13 @@ class DefaultAdminDashboardServiceTest {
     private static LeaderboardRowDto boardRow(UUID participantId, String overall) {
         return new LeaderboardRowDto(1, participantId, "alias", "Bolt", new AvatarDto("SKY", "ROUND", "NONE"), 1, 0,
                 new BigDecimal(overall), List.of());
+    }
+
+    private static ModelVersionSummaryDto summary(ModelDto model) {
+        List<Integer> hidden = model.architecture().layers().stream().filter(l -> l.kind() == LayerKind.DENSE)
+                .map(l -> l.units()).toList();
+        return new ModelVersionSummaryDto(model.id(), model.revision(), null, null, 1, ModelOrigin.INITIAL, hidden,
+                model.architecture().observationKeys(), true, NOW);
     }
 
     private static ModelDto model(int revision, int... hidden) {
@@ -304,7 +312,7 @@ class DefaultAdminDashboardServiceTest {
 
         Rig modelsAreStubbed = new Rig();
         modelsAreStubbed.participant(ParticipantStatus.JOINED, true, 1, List.of(), List.of(), model(1), 0);
-        when(modelsAreStubbed.models.current(modelsAreStubbed.listed.get(0).participantId()))
+        when(modelsAreStubbed.models.history(modelsAreStubbed.listed.get(0).participantId()))
                 .thenThrow(new UnsupportedOperationException("models are not implemented yet"));
         assertThatThrownBy(modelsAreStubbed::dashboard).isInstanceOf(UnsupportedOperationException.class);
     }
