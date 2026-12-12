@@ -1,6 +1,7 @@
 package ua.nure.neurorobot.sessions;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.net.http.HttpResponse;
 import java.security.SecureRandom;
@@ -10,18 +11,31 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import ua.nure.neurorobot.sessions.dto.SessionCommandRequest;
+import ua.nure.neurorobot.sessions.service.SessionService;
 import ua.nure.neurorobot.sessions.service.SessionCodeGenerator;
 
-/** Rows I07 to I10: the one-live-session rule, concurrent creates, create errors and the list of sessions. */
+/** Rows I07 to I10 and I25: the one-live-session rule, concurrent creates, create errors and the list of sessions. */
 class SessionCreateIT extends SessionItSupport {
 
     private static final SecureRandom RANDOM = new SecureRandom();
+
+    @Autowired
+    private SessionService sessionService;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     private HttpResponse<String> create(UUID commandId) throws Exception {
         return adminPost(SESSIONS, createBody(commandId, "robotics", "1.0.0"));
@@ -105,6 +119,56 @@ class SessionCreateIT extends SessionItSupport {
                     .isEqualTo(json(answers.get(0).body()).get("session").get("id").text());
             assertThat(sessionsOfAdmin()).as("one row for one command id").isEqualTo(before + 1);
             cancelLiveSession();
+        }
+    }
+
+    // red when: the create replay loads the session before it takes the lock (a stale copy is flushed over the START that
+    // commits meanwhile: the row goes back to LOBBY version 0), or the replay does not wait for the lock
+    @Test
+    void I25_createReplayRacingStart_waitsForTheCommandAndKeepsItsResult() throws Exception {
+        UUID commandId = UUID.randomUUID();
+        HttpResponse<String> created = adminPost(SESSIONS, createBody(commandId, "robotics", "1.0.0"));
+        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
+        UUID sessionId = UUID.fromString(json(created.body()).get("session").get("id").text());
+        ExecutorService pool = Executors.newFixedThreadPool(1);
+        CountDownLatch locked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        try {
+            Future<?> starting = pool.submit(() -> new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+                sessionService.startSession(admin.id(), sessionId, new SessionCommandRequest(UUID.randomUUID(), 0L));
+                locked.countDown();
+                try {
+                    assertThat(release.await(WAIT, TimeUnit.SECONDS)).as("released in time").isTrue();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(e);
+                }
+            }));
+            assertThat(locked.await(WAIT, TimeUnit.SECONDS)).isTrue();
+
+            CompletableFuture<HttpResponse<String>> replay = adminPostAsync(admin, SESSIONS,
+                    createBody(commandId, "robotics", "1.0.0"));
+
+            assertThatThrownBy(() -> replay.get(1, TimeUnit.SECONDS)).as("the replay waits for the lock")
+                    .isInstanceOf(TimeoutException.class);
+
+            release.countDown();
+            starting.get(WAIT, TimeUnit.SECONDS);
+            HttpResponse<String> answer = replay.get(WAIT, TimeUnit.SECONDS);
+            assertThat(answer.statusCode()).as(answer.body()).isEqualTo(201);
+            Json session = json(answer.body()).get("session");
+            assertThat(session.get("id").text()).isEqualTo(sessionId.toString());
+            assertThat(session.get("status").text()).isEqualTo("ACTIVE");
+            assertThat(session.get("version").number()).isEqualTo(1L);
+            assertThat(statusInDb(sessionId)).isEqualTo("ACTIVE");
+            assertThat(versionInDb(sessionId)).isEqualTo(1L);
+            assertThat(jdbc.queryForObject("SELECT started_at IS NOT NULL FROM game_sessions WHERE id = ?", Boolean.class,
+                    sessionId)).isTrue();
+            assertThat(controlTypes(sessionId)).containsExactly("CREATE", "START", "SCREEN_TOKEN");
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+            assertThat(pool.awaitTermination(WAIT, TimeUnit.SECONDS)).isTrue();
         }
     }
 

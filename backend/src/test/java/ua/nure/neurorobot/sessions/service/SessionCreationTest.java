@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -42,7 +43,7 @@ import ua.nure.neurorobot.sessions.repository.SessionControlEventRepository;
 import ua.nure.neurorobot.worlds.sdk.WorldManifest;
 import ua.nure.neurorobot.worlds.service.WorldRegistry;
 
-/** Rows U20 to U23 and U36: creation of a session, its replay and the rotation of the screen token. */
+/** Rows U20 to U23, U36 and U39: creation of a session, its replay and the rotation of the screen token. */
 class SessionCreationTest {
 
     private static final Instant NOW = Instant.parse("2026-12-10T10:30:00Z");
@@ -238,6 +239,36 @@ class SessionCreationTest {
         assertThat(thrown(() -> creation.create(ADMIN, new CreateSessionRequest(otherCommand, "robotics", "2.0.0"))).code())
                 .as("another world version").isEqualTo(ProblemCode.COMMAND_ID_REUSED);
         assertThat(other.getScreenTokenHash()).isEqualTo(HASH);
+    }
+
+    // red when: the second lookup after a true live-session check is dropped (the twin of the same command is answered with
+    // ACTIVE_SESSION_EXISTS), or an empty second lookup no longer ends in ACTIVE_SESSION_EXISTS
+    @Test
+    void U39_create_liveCheckTrueAndTheSecondLookupFindsTheTwin_replaysIt() {
+        UUID commandId = UUID.randomUUID();
+        GameSession twin = existing(SessionStatus.LOBBY, 0, 0L);
+        worldIsActive();
+        when(sessions.findIdByAdminIdAndCreateCommandId(ADMIN, commandId))
+                .thenReturn(Optional.empty(), Optional.of(twin.getId()));
+        when(sessions.existsByAdminIdAndStatusIn(eq(ADMIN), anyCollection())).thenReturn(true);
+        when(sessions.findForUpdate(SESSION)).thenReturn(Optional.of(twin));
+        tokenIs(NEW_RAW, NEW_HASH);
+
+        CreateSessionResponse response = creation.create(ADMIN, new CreateSessionRequest(commandId, "robotics", "1.0.0"));
+
+        assertThat(response.session().id()).isEqualTo(SESSION);
+        assertThat(response.screenToken()).isEqualTo(NEW_RAW);
+        assertThat(twin.getScreenTokenHash()).isEqualTo(NEW_HASH);
+        verify(sessions, times(2)).findIdByAdminIdAndCreateCommandId(ADMIN, commandId);
+        verify(sessions).saveAndFlush(twin);
+        verifyNoInteractions(codes, events);
+        ArgumentCaptor<SessionControlEvent> control = ArgumentCaptor.forClass(SessionControlEvent.class);
+        verify(controlEvents).save(control.capture());
+        assertThat(control.getValue().getEventType()).isEqualTo("SCREEN_TOKEN");
+
+        UUID otherCommand = UUID.randomUUID();
+        assertThat(thrown(() -> creation.create(ADMIN, new CreateSessionRequest(otherCommand, "robotics", "1.0.0"))).code())
+                .as("no twin: another live session").isEqualTo(ProblemCode.ACTIVE_SESSION_EXISTS);
     }
 
     // red when: FINISHED or CANCELLED sessions are rotated, the hash is not replaced, the version moves, an event is
