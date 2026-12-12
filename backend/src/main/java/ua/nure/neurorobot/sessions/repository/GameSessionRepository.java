@@ -31,8 +31,12 @@ public interface GameSessionRepository extends JpaRepository<GameSession, UUID> 
     @Query("select s from GameSession s where s.id = :id")
     Optional<GameSession> findForShare(@Param("id") UUID id);
 
-    /** Replay lookup of {@code createSession}. */
-    Optional<GameSession> findByAdminIdAndCreateCommandId(UUID adminId, UUID createCommandId);
+    /**
+     * Replay lookup of {@code createSession}: the id only, so that the entity is first loaded under the lock
+     * of {@link #findForUpdate} and not served stale from the persistence context.
+     */
+    @Query("select s.id from GameSession s where s.adminId = :adminId and s.createCommandId = :commandId")
+    Optional<UUID> findIdByAdminIdAndCreateCommandId(@Param("adminId") UUID adminId, @Param("commandId") UUID commandId);
 
     /** True when the admin has a session in one of the statuses. */
     boolean existsByAdminIdAndStatusIn(UUID adminId, Collection<SessionStatus> statuses);

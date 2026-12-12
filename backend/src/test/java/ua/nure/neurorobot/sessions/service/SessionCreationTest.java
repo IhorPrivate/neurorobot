@@ -209,7 +209,7 @@ class SessionCreationTest {
     void U22_create_replayOfTheSameCommand_answersTheSameSessionWithANewToken() {
         UUID commandId = UUID.randomUUID();
         GameSession stored = existing(SessionStatus.LOBBY, 0, 0L);
-        when(sessions.findByAdminIdAndCreateCommandId(ADMIN, commandId)).thenReturn(Optional.of(stored));
+        when(sessions.findIdByAdminIdAndCreateCommandId(ADMIN, commandId)).thenReturn(Optional.of(stored.getId()));
         when(sessions.findForUpdate(SESSION)).thenReturn(Optional.of(stored));
         tokenIs(NEW_RAW, NEW_HASH);
 
@@ -231,7 +231,7 @@ class SessionCreationTest {
 
         GameSession other = existing(SessionStatus.LOBBY, 0, 0L);
         UUID otherCommand = UUID.randomUUID();
-        when(sessions.findByAdminIdAndCreateCommandId(ADMIN, otherCommand)).thenReturn(Optional.of(other));
+        when(sessions.findIdByAdminIdAndCreateCommandId(ADMIN, otherCommand)).thenReturn(Optional.of(other.getId()));
         when(sessions.findForUpdate(SESSION)).thenReturn(Optional.of(other));
         assertThat(thrown(() -> creation.create(ADMIN, new CreateSessionRequest(otherCommand, "other-world", "1.0.0"))).code())
                 .as("another world key").isEqualTo(ProblemCode.COMMAND_ID_REUSED);
@@ -297,7 +297,7 @@ class SessionCreationTest {
         assertThat(foreign.getScreenTokenHash()).isEqualTo(HASH);
 
         UUID commandId = UUID.randomUUID();
-        when(sessions.findByAdminIdAndCreateCommandId(ADMIN, commandId)).thenReturn(Optional.of(foreign));
+        when(sessions.findIdByAdminIdAndCreateCommandId(ADMIN, commandId)).thenReturn(Optional.of(foreign.getId()));
         assertThat(thrown(() -> creation.create(ADMIN, new CreateSessionRequest(commandId, "robotics", "1.0.0"))).code())
                 .as("the replay checks the owner too").isEqualTo(ProblemCode.FORBIDDEN);
         verify(sessions, never()).saveAndFlush(any());

@@ -95,9 +95,10 @@ public class SessionCreation {
      */
     @Transactional
     public CreateSessionResponse create(UUID adminId, CreateSessionRequest request) {
-        Optional<GameSession> existing = sessions.findByAdminIdAndCreateCommandId(adminId, request.commandId());
+        // only the id is read here, so that the first load of the entity is the locked one of lockOwned (R1-02)
+        Optional<UUID> existing = sessions.findIdByAdminIdAndCreateCommandId(adminId, request.commandId());
         if (existing.isPresent()) {
-            return replay(adminId, existing.get().getId(), request);
+            return replay(adminId, existing.get(), request);
         }
         worlds.get(request.worldKey(), request.worldVersion());
         boolean active = worlds.listActive().stream()
@@ -106,6 +107,11 @@ public class SessionCreation {
             throw new ApiException(ProblemCode.WORLD_NOT_ACTIVE, "The world version is not active.");
         }
         if (sessions.existsByAdminIdAndStatusIn(adminId, LIVE)) {
+            // a twin create of the same command may have committed since the first lookup (R1-01): replay it
+            Optional<UUID> twin = sessions.findIdByAdminIdAndCreateCommandId(adminId, request.commandId());
+            if (twin.isPresent()) {
+                return replay(adminId, twin.get(), request);
+            }
             throw new ApiException(ProblemCode.ACTIVE_SESSION_EXISTS, "Finish or cancel the current session first.");
         }
         Instant now = clock.now();
