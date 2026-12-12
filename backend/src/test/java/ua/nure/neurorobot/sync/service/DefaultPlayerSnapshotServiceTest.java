@@ -131,6 +131,11 @@ class DefaultPlayerSnapshotServiceTest {
         assertThat(service.getPlayerSnapshot(participantId).attemptsUsed()).isEqualTo(0);
         contextAtStage(3);
         assertThat(service.getPlayerSnapshot(participantId).attemptsUsed()).isEqualTo(0);
+        when(directory.stages(participantId)).thenReturn(List.of(
+                new StageProgressDto(null, StageStatus.LOCKED, 9, 3, null, null), stages.get(1)));
+        contextAtStage(2);
+        assertThat(service.getPlayerSnapshot(participantId).attemptsUsed()).isEqualTo(1);
+        when(directory.stages(participantId)).thenReturn(stages);
 
         contextAtStage(2);
         when(scores.playerScores(participantId)).thenThrow(new UnsupportedOperationException("ScoreQuery is a stub"));

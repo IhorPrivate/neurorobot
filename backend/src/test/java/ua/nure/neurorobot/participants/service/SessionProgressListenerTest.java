@@ -139,6 +139,34 @@ class SessionProgressListenerTest {
     }
 
     @Test
+    @DisplayName("U30 stage numbers outside 1..2 and missing stage rows are ignored without failing; a stage that is not LOCKED is not reopened")
+    void u30_onStageUnlocked_ignoresOutOfRangeStagesAndMissingRows() {
+        // red when a stage number outside 1..2 is looked up or a missing row raises an error
+        Member member = member(StageStatus.OPEN, StageStatus.OPEN, 2);
+        sessionHas(member);
+
+        listener.onStageUnlocked(new StageUnlocked(sessionId, adminId, 5L, 0, 3, NOW));
+
+        assertThat(member.stage1().getStatus()).isEqualTo(StageStatus.OPEN);
+        assertThat(member.stage2().getStatus()).isEqualTo(StageStatus.OPEN);
+        assertThat(member.stage2().getUnlockedAt()).isNull();
+        verify(stageRows, never()).findById(any());
+        verify(head, never()).changeStatus(any(), any());
+
+        when(stageRows.findById(new StageProgressId(member.id(), 2))).thenReturn(Optional.empty());
+        listener.onStageUnlocked(new StageUnlocked(sessionId, adminId, 5L, 1, 2, NOW));
+
+        assertThat(member.stage1().getStatus()).isEqualTo(StageStatus.CLOSED);
+        assertThat(member.state().getCurrentStage()).isEqualTo(2);
+        verify(head).changeStatus(member.id(), ParticipantStatus.PLAYING);
+
+        Member reopened = member(StageStatus.CLOSED, StageStatus.OPEN, 2);
+        sessionHas(reopened);
+        listener.onStageUnlocked(new StageUnlocked(sessionId, adminId, 6L, 2, 2, NOW));
+        assertThat(reopened.stage2().getStatus()).isEqualTo(StageStatus.CLOSED);
+    }
+
+    @Test
     @DisplayName("U31 SessionFinished and SessionCancelled close OPEN and WAITING stages, keep LOCKED ones, finish the participant at stage 3")
     void u31_onFinishedAndCancelled_finishEveryone() throws NoSuchMethodException {
         // red when LOCKED stages are closed too
