@@ -27,7 +27,6 @@ import ua.nure.neurorobot.auth.service.AdminPrincipal;
 import ua.nure.neurorobot.auth.service.NrPrincipal;
 import ua.nure.neurorobot.auth.service.ParticipantPrincipal;
 import ua.nure.neurorobot.auth.service.ScreenPrincipal;
-import ua.nure.neurorobot.auth.service.SessionAccessResolver;
 import ua.nure.neurorobot.realtime.RealtimeItConfig.AfterCommitCollector;
 import ua.nure.neurorobot.realtime.RealtimeItConfig.FakeTokenAuthenticators;
 import ua.nure.neurorobot.realtime.RealtimeItConfig.SubscribeCollector;
@@ -36,7 +35,8 @@ import ua.nure.neurorobot.realtime.StompTestClient.Frame;
 import ua.nure.neurorobot.realtime.service.Audience;
 import ua.nure.neurorobot.realtime.service.RealtimeMessage;
 import ua.nure.neurorobot.realtime.service.RealtimePublisher;
-import ua.nure.neurorobot.realtime.service.SessionVersionSource;
+import ua.nure.neurorobot.sessions.service.DefaultSessionAccessResolver;
+import ua.nure.neurorobot.sessions.service.DefaultSessionQuery;
 import ua.nure.neurorobot.support.AbstractIT;
 import ua.nure.neurorobot.support.SessionFixture;
 
@@ -58,10 +58,10 @@ public abstract class AbstractRealtimeIT extends AbstractIT {
     protected static final long WAIT = 10;
 
     @MockitoBean
-    protected SessionVersionSource versions;
+    protected DefaultSessionQuery versions;
 
     @MockitoBean
-    protected SessionAccessResolver access;
+    protected DefaultSessionAccessResolver access;
 
     @Autowired
     protected JdbcTemplate jdbc;
