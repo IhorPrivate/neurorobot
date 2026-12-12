@@ -18,4 +18,14 @@ public interface ScreenSessionService {
      * @throws ua.nure.neurorobot.infra.error.ApiException SESSION_NOT_FOUND
      */
     ScreenSessionResponse getScreenSession(UUID sessionId);
+
+    /**
+     * Same view for a caller: the session viewer check runs first.
+     *
+     * @param caller    the authenticated screen or admin
+     * @param sessionId the session
+     * @return the projector view
+     * @throws ua.nure.neurorobot.infra.error.ApiException SESSION_NOT_FOUND, FORBIDDEN
+     */
+    ScreenSessionResponse getScreenSession(ua.nure.neurorobot.auth.service.NrPrincipal caller, UUID sessionId);
 }
