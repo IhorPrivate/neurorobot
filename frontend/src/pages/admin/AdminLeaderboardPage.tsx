@@ -1,9 +1,23 @@
 import type { ReactElement } from 'react';
+import { Link } from 'react-router';
 
-import { PagePlaceholder } from '@/components/PagePlaceholder/PagePlaceholder';
-import { FEATURE } from '@/constants/features';
+import { AdminBoard } from '@/components/admin/AdminBoard';
+import { useAdminLeaderboard } from '@/hooks/useAdminLeaderboard';
 
-/** `/admin/leaderboard`: the three tables, preliminary or final. Placeholder until feature/14-admin-app. */
+import styles from '@/components/admin/AdminBoard.module.scss';
+
+/** `/admin/leaderboard`: the three tables of the session, preliminary until it is finished. */
 export function AdminLeaderboardPage(): ReactElement {
-  return <PagePlaceholder title="Leaderboard" owner={FEATURE.ADMIN_APP} />;
+  const view = useAdminLeaderboard();
+  return (
+    <div className={styles.page}>
+      <h1 className={styles.title}>{view.title}</h1>
+      {view.kind === 'ready' ? <AdminBoard board={view.board} /> : <p role="status">{view.text}</p>}
+      {view.kind === 'none' ? (
+        <Link className={styles.link} to={view.homePath}>
+          {view.homeLabel}
+        </Link>
+      ) : null}
+    </div>
+  );
 }
