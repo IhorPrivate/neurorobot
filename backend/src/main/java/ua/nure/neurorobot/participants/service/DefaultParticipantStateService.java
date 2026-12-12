@@ -111,14 +111,13 @@ public class DefaultParticipantStateService implements ParticipantStateService {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void markStageWaiting(UUID participantId, int stageNo) {
-        Participant participant = participant(participantId);
         StageProgress row = row(participantId, stageNo);
         if (row.getStatus() != StageStatus.OPEN) {
             throw new ApiException(ProblemCode.STAGE_NOT_OPEN, "The stage is not open.");
         }
         row.setStatus(StageStatus.WAITING);
         row.setVersion(row.getVersion() + 1);
-        participant.setStatus(ParticipantStatus.WAITING);
+        head.changeStatus(participantId, ParticipantStatus.WAITING);
         statusPublisher.publish(participantId, ParticipantStatusPublisher.StatusChange.WAITING);
     }
 

@@ -209,7 +209,7 @@ public class DefaultParticipantService implements ParticipantService {
             }
             Participant participant = load(participantId);
             boolean ready = Boolean.TRUE.equals(request.ready());
-            participant.setStatus(ready ? ParticipantStatus.READY : ParticipantStatus.JOINED);
+            head.changeStatus(participantId, ready ? ParticipantStatus.READY : ParticipantStatus.JOINED);
             statusPublisher.publish(participantId, ready ? StatusChange.READY : StatusChange.NOT_READY);
             return response(context, participant);
         });

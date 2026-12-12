@@ -13,6 +13,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import ua.nure.neurorobot.infra.error.ApiException;
 import ua.nure.neurorobot.infra.error.ProblemCode;
+import ua.nure.neurorobot.participants.dto.ParticipantStatus;
 import ua.nure.neurorobot.participants.dto.StageProgressDto;
 import ua.nure.neurorobot.participants.model.Participant;
 import ua.nure.neurorobot.participants.model.ParticipantState;
@@ -116,6 +117,18 @@ class StateHead {
         SessionState session = sessions.state(participant.getSessionId());
         long version = isBumped(participantId) ? state.getStateVersion() - 1 : state.getStateVersion();
         return context(participant, state, session, version, version);
+    }
+
+    /**
+     * Changes the life-cycle status with a targeted update (never saves the entity, so presence writes committed in
+     * between survive) and reloads the entity so that later reads in this transaction see the new status.
+     *
+     * @param participantId the participant
+     * @param status        new status
+     */
+    void changeStatus(UUID participantId, ParticipantStatus status) {
+        participants.updateStatus(participantId, status);
+        participants.findById(participantId).ifPresent(entityManager::refresh);
     }
 
     /**

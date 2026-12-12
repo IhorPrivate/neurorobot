@@ -35,14 +35,16 @@ public class SessionProgressListener {
     private final ParticipantStateRepository states;
     private final StageProgressRepository stageRows;
     private final ParticipantStateService stateService;
+    private final StateHead head;
     private final Clock clock;
 
     SessionProgressListener(ParticipantRepository participants, ParticipantStateRepository states,
-                            StageProgressRepository stageRows, ParticipantStateService stateService, Clock clock) {
+                            StageProgressRepository stageRows, ParticipantStateService stateService, StateHead head, Clock clock) {
         this.participants = participants;
         this.states = states;
         this.stageRows = stageRows;
         this.stateService = stateService;
+        this.head = head;
         this.clock = clock;
     }
 
@@ -121,7 +123,7 @@ public class SessionProgressListener {
         }
         ParticipantState state = states.findById(participantId).orElseThrow();
         state.setCurrentStage(stageNo);
-        participants.findById(participantId).orElseThrow().setStatus(ParticipantStatus.PLAYING);
+        head.changeStatus(participantId, ParticipantStatus.PLAYING);
     }
 
     /** Closes a stage that was OPEN or WAITING. */
@@ -143,7 +145,7 @@ public class SessionProgressListener {
         close(participantId, 2, now);
         ParticipantState state = states.findById(participantId).orElseThrow();
         state.setCurrentStage(3);
-        participants.findById(participantId).orElseThrow().setStatus(ParticipantStatus.FINISHED);
+        head.changeStatus(participantId, ParticipantStatus.FINISHED);
     }
 
     private StageProgress row(UUID participantId, int stageNo) {

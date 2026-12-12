@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import ua.nure.neurorobot.participants.dto.ParticipantStatus;
 import ua.nure.neurorobot.participants.model.Participant;
 
 /**
@@ -32,6 +33,11 @@ public interface ParticipantRepository extends JpaRepository<Participant, UUID> 
     /** Transaction-level advisory lock that serialises the joins of one session. */
     @Query(value = "SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended(CAST(:sessionId AS text), 0))) AS l", nativeQuery = true)
     int lockJoins(@Param("sessionId") UUID sessionId);
+
+    /** Writes the life-cycle status only, so that it never collides with presence writes. */
+    @Modifying
+    @Query("update Participant p set p.status = :status where p.id = :id")
+    int updateStatus(@Param("id") UUID id, @Param("status") ParticipantStatus status);
 
     /** Records a heartbeat: writes {@code last_seen_at} only. */
     @Modifying
