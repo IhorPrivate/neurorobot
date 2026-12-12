@@ -199,3 +199,12 @@ export function buildOutcomeView(job: TrainingJobDto): OutcomeView {
 export function diffSummaryText(diff: ModelDiffResponse): string {
   return diff.changedCount === 0 ? TRAINER_TEXTS.TRAINING.NOTHING_CHANGED : TRAINER_TEXTS.TRAINING.CHANGED(diff.changedCount);
 }
+
+/**
+ * Whether a job status means the job still runs (the finished job stays in the live state until the next one).
+ *
+ * @param status - job status
+ */
+export function isUnfinishedStatus(status: TrainingJobDto['status']): boolean {
+  return status === 'QUEUED' || status === 'RUNNING' || status === 'PAUSED';
+}

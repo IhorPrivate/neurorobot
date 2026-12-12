@@ -13,6 +13,7 @@ import type {
   TrainResponse,
 } from '@/types';
 import { packItems } from '@/utils/shopView';
+import { isUnfinishedStatus } from '@/utils/trainingView';
 
 /** Result of `useTraining`. */
 export interface UseTrainingResult {
@@ -91,7 +92,7 @@ export function useTraining(): UseTrainingResult {
     start: async (packKey, strategy) => {
       await command.run({ packKey, strategy });
     },
-    live: liveTraining,
+    live: liveTraining !== null && isUnfinishedStatus(liveTraining.status) ? liveTraining : null,
     last: snapshot?.lastTraining ?? null,
     pending: command.pending,
     error: command.error,
