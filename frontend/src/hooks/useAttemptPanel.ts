@@ -8,7 +8,7 @@ import { useWorld } from '@/hooks/useWorld';
 import type { AvatarDto, EnvironmentStateDto } from '@/types';
 import type { RobotState } from '@/types/scene';
 import { type AttemptResultView, newestSettled, resultView, scoringRuleLines } from '@/utils/attemptView';
-import { disabledReason } from '@/utils/playerGuards';
+import { disabledReason, isPaused } from '@/utils/playerGuards';
 import { robotStateFor } from '@/utils/robotState';
 
 /** The map of the attempt panel. */
@@ -74,7 +74,7 @@ export function useAttemptPanel(): AttemptPanelView {
   }
 
   const settled = live?.result ?? newestSettled(history.attempts, stage);
-  const paused = snapshot !== null && snapshot.session.paused && snapshot.participant.status === 'ACTIVE';
+  const paused = isPaused(snapshot);
 
   return {
     rules:
