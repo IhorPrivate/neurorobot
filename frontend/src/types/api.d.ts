@@ -1364,7 +1364,7 @@ export interface components {
             session: components["schemas"]["SessionSnapshot"];
             /** Format: uri */
             joinUrl: string;
-            world: components["schemas"]["WorldSummaryDto"];
+            world: components["schemas"]["WorldViewDto"];
             timer: components["schemas"]["SessionTimerDto"];
             participants: components["schemas"]["DashboardParticipantDto"][];
             leaderboard: components["schemas"]["LeaderboardView"];
