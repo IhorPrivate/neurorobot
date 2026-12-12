@@ -1,11 +1,9 @@
-import { FEATURE } from '@/constants/features';
 import type { TrainRequest, TrainResponse, TrainingJobDto } from '@/types';
-import { notImplemented } from '@/utils/notImplemented';
+import { ensureCsrf, http } from '@/services/httpClient';
 
 /*
  * Module `training`: paid training jobs of the participant.
- * Stubs of the skeleton: signatures are frozen (docs/architecture.md f.1), bodies belong to
- * feature/13-player-app. Every function returns the response body; a non-2xx answer rejects with
+ * Signatures are frozen (docs/architecture.md f.1). Every function returns the response body; a non-2xx answer rejects with
  * `ApiProblem`. Mutations await `ensureCsrf()` first. Paths are relative to /api/v1.
  */
 
@@ -15,8 +13,9 @@ import { notImplemented } from '@/utils/notImplemented';
  *
  * @param body - complete command with `commandId` and `expectedStateVersion`
  */
-export function startTraining(body: TrainRequest): Promise<TrainResponse> {
-  return notImplemented(FEATURE.PLAYER_APP, body);
+export async function startTraining(body: TrainRequest): Promise<TrainResponse> {
+  await ensureCsrf();
+  return (await http.post<TrainResponse>('/player/train', body)).data;
 }
 
 /**
@@ -26,5 +25,5 @@ export function startTraining(body: TrainRequest): Promise<TrainResponse> {
  * @param jobId - id of the job
  */
 export function getTrainingJob(jobId: string): Promise<TrainingJobDto> {
-  return notImplemented(FEATURE.PLAYER_APP, jobId);
+  return http.get<TrainingJobDto>(`/player/train/${encodeURIComponent(jobId)}`).then((r) => r.data);
 }
