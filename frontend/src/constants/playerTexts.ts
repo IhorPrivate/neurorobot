@@ -1,4 +1,4 @@
-import type { ModelOrigin, ProblemCode } from '@/types';
+import type { AvatarDto, ModelOrigin, ProblemCode } from '@/types';
 
 /*
  * Russian texts of the player application (feature 13). Kind and without a punishing tone
@@ -198,3 +198,17 @@ export const SHELL_TEXTS = {
     FAILED: 'Не получилось проверить. Попробуй ещё раз.',
   },
 } as const;
+
+/** Names of the avatar choices of the customizer. */
+export const AVATAR_TEXTS = {
+  bodyColor: {
+    SKY: 'Небесный',
+    TEAL: 'Бирюзовый',
+    MINT: 'Мятный',
+    VIOLET: 'Фиолетовый',
+    AMBER: 'Янтарный',
+    CORAL: 'Коралловый',
+  },
+  eyeStyle: { ROUND: 'Круглые', OVAL: 'Овальные', VISOR: 'Визор', PIXEL: 'Пиксели' },
+  detail: { NONE: 'Без детали', ANTENNA: 'Антенна', STRIPES: 'Полосы', BOLTS: 'Болты' },
+} as const satisfies { [K in keyof AvatarDto]: Record<AvatarDto[K], string> };

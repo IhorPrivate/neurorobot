@@ -1,0 +1,50 @@
+.header {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.names {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.robot {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--font-size-m);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.alias,
+.stage {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-s);
+}
+
+.stats {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: var(--font-size-s);
+
+  dt {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: var(--font-weight-bold);
+    font-variant-numeric: tabular-nums;
+  }
+}

@@ -1,0 +1,18 @@
+.state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: center;
+  margin: var(--space-6) 0;
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-xl);
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-text-muted);
+}
