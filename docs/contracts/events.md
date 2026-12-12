@@ -78,7 +78,7 @@ One row per event of specification section 21.1.
 | `session.finished` | `/topic/session.{sessionId}` | `sessions` | session finished or cancelled |
 | `participant.status` | `/topic/admin.{sessionId}` | `participants` | joined, recovered, ready or not, waiting, online or offline |
 | `model.updated` | `/user/queue/player`, `/topic/admin.{sessionId}` | `models` | a new model version became current |
-| `training.progress` | `/user/queue/player`, `/topic/admin.{sessionId}` | `training` | job started, paused, resumed, and every 5 finished episodes |
+| `training.progress` | `/user/queue/player`, `/topic/admin.{sessionId}` | `training` | job started, paused, resumed, and after every 5 finished episodes, at most once per 250 ms per job (`window` then spans all episodes since the job's previous event) |
 | `training.finished` | `/user/queue/player`, `/topic/admin.{sessionId}` | `training` | job COMPLETED, FAILED or CANCELLED |
 | `attempt.step` | `/user/queue/player`, `/topic/admin.{sessionId}` | `attempts` | every recorded tick of a scored run |
 | `attempt.finished` | `/user/queue/player`, `/topic/admin.{sessionId}` | `attempts` | a scored run is settled (SUCCESS, FAILURE, ABORTED) |
