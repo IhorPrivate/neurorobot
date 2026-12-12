@@ -1,4 +1,4 @@
-import { FEATURE } from '@/constants/features';
+import { ensureCsrf, http } from '@/services/httpClient';
 import type {
   AdminDashboard,
   AdminSessionListResponse,
@@ -10,12 +10,10 @@ import type {
   SessionSnapshot,
   UnlockStageRequest,
 } from '@/types';
-import { notImplemented } from '@/utils/notImplemented';
 
 /*
  * Module `sessions`: session life cycle and teacher commands.
- * Stubs of the skeleton: signatures are frozen (docs/architecture.md f.1), bodies belong to
- * feature/14-admin-app. Every function returns the response body; a non-2xx answer rejects with
+ * Docs/architecture.md f.1. Every function returns the response body; a non-2xx answer rejects with
  * `ApiProblem`. Mutations await `ensureCsrf()` first. Paths are relative to /api/v1.
  */
 
@@ -25,16 +23,19 @@ import { notImplemented } from '@/utils/notImplemented';
  *
  * @param body - command with `commandId` only (no state exists yet), world key and version
  */
-export function createSession(body: CreateSessionRequest): Promise<CreateSessionResponse> {
-  return notImplemented(FEATURE.ADMIN_APP, body);
+export async function createSession(body: CreateSessionRequest): Promise<CreateSessionResponse> {
+  await ensureCsrf();
+  const response = await http.post<CreateSessionResponse>('/admin/sessions', body);
+  return response.data;
 }
 
 /**
  * `GET /admin/sessions` (operation `listAdminSessions`).
  * The teacher's sessions, newest first (at most 20); the live one, if any, is first.
  */
-export function listAdminSessions(): Promise<AdminSessionListResponse> {
-  return notImplemented(FEATURE.ADMIN_APP);
+export async function listAdminSessions(): Promise<AdminSessionListResponse> {
+  const response = await http.get<AdminSessionListResponse>('/admin/sessions');
+  return response.data;
 }
 
 /**
@@ -44,8 +45,10 @@ export function listAdminSessions(): Promise<AdminSessionListResponse> {
  * @param sessionId - id of the session
  * @param body - complete command; `expectedStateVersion` is the session version
  */
-export function startSession(sessionId: string, body: SessionCommandRequest): Promise<SessionSnapshot> {
-  return notImplemented(FEATURE.ADMIN_APP, sessionId, body);
+export async function startSession(sessionId: string, body: SessionCommandRequest): Promise<SessionSnapshot> {
+  await ensureCsrf();
+  const response = await http.post<SessionSnapshot>(`/admin/sessions/${encodeURIComponent(sessionId)}/start`, body);
+  return response.data;
 }
 
 /**
@@ -55,8 +58,10 @@ export function startSession(sessionId: string, body: SessionCommandRequest): Pr
  * @param sessionId - id of the session
  * @param body - complete command; `expectedStateVersion` is the session version
  */
-export function pauseSession(sessionId: string, body: PauseSessionRequest): Promise<SessionSnapshot> {
-  return notImplemented(FEATURE.ADMIN_APP, sessionId, body);
+export async function pauseSession(sessionId: string, body: PauseSessionRequest): Promise<SessionSnapshot> {
+  await ensureCsrf();
+  const response = await http.post<SessionSnapshot>(`/admin/sessions/${encodeURIComponent(sessionId)}/pause`, body);
+  return response.data;
 }
 
 /**
@@ -66,8 +71,10 @@ export function pauseSession(sessionId: string, body: PauseSessionRequest): Prom
  * @param sessionId - id of the session
  * @param body - complete command; `expectedStateVersion` is the session version
  */
-export function resumeSession(sessionId: string, body: SessionCommandRequest): Promise<SessionSnapshot> {
-  return notImplemented(FEATURE.ADMIN_APP, sessionId, body);
+export async function resumeSession(sessionId: string, body: SessionCommandRequest): Promise<SessionSnapshot> {
+  await ensureCsrf();
+  const response = await http.post<SessionSnapshot>(`/admin/sessions/${encodeURIComponent(sessionId)}/resume`, body);
+  return response.data;
 }
 
 /**
@@ -77,8 +84,10 @@ export function resumeSession(sessionId: string, body: SessionCommandRequest): P
  * @param sessionId - id of the session
  * @param body - complete command; `expectedStateVersion` is the session version
  */
-export function unlockStage(sessionId: string, body: UnlockStageRequest): Promise<SessionSnapshot> {
-  return notImplemented(FEATURE.ADMIN_APP, sessionId, body);
+export async function unlockStage(sessionId: string, body: UnlockStageRequest): Promise<SessionSnapshot> {
+  await ensureCsrf();
+  const response = await http.post<SessionSnapshot>(`/admin/sessions/${encodeURIComponent(sessionId)}/unlock`, body);
+  return response.data;
 }
 
 /**
@@ -88,8 +97,10 @@ export function unlockStage(sessionId: string, body: UnlockStageRequest): Promis
  * @param sessionId - id of the session
  * @param body - complete command; `expectedStateVersion` is the session version
  */
-export function finishSession(sessionId: string, body: SessionCommandRequest): Promise<SessionSnapshot> {
-  return notImplemented(FEATURE.ADMIN_APP, sessionId, body);
+export async function finishSession(sessionId: string, body: SessionCommandRequest): Promise<SessionSnapshot> {
+  await ensureCsrf();
+  const response = await http.post<SessionSnapshot>(`/admin/sessions/${encodeURIComponent(sessionId)}/finish`, body);
+  return response.data;
 }
 
 /**
@@ -99,8 +110,10 @@ export function finishSession(sessionId: string, body: SessionCommandRequest): P
  * @param sessionId - id of the session
  * @param body - complete command; `expectedStateVersion` is the session version
  */
-export function cancelSession(sessionId: string, body: SessionCommandRequest): Promise<SessionSnapshot> {
-  return notImplemented(FEATURE.ADMIN_APP, sessionId, body);
+export async function cancelSession(sessionId: string, body: SessionCommandRequest): Promise<SessionSnapshot> {
+  await ensureCsrf();
+  const response = await http.post<SessionSnapshot>(`/admin/sessions/${encodeURIComponent(sessionId)}/cancel`, body);
+  return response.data;
 }
 
 /**
@@ -109,8 +122,10 @@ export function cancelSession(sessionId: string, body: SessionCommandRequest): P
  *
  * @param sessionId - id of the session
  */
-export function rotateScreenToken(sessionId: string): Promise<ScreenTokenResponse> {
-  return notImplemented(FEATURE.ADMIN_APP, sessionId);
+export async function rotateScreenToken(sessionId: string): Promise<ScreenTokenResponse> {
+  await ensureCsrf();
+  const response = await http.post<ScreenTokenResponse>(`/admin/sessions/${encodeURIComponent(sessionId)}/screen-token`);
+  return response.data;
 }
 
 /**
@@ -119,6 +134,7 @@ export function rotateScreenToken(sessionId: string): Promise<ScreenTokenRespons
  *
  * @param sessionId - id of the session
  */
-export function getAdminDashboard(sessionId: string): Promise<AdminDashboard> {
-  return notImplemented(FEATURE.ADMIN_APP, sessionId);
+export async function getAdminDashboard(sessionId: string): Promise<AdminDashboard> {
+  const response = await http.get<AdminDashboard>(`/admin/sessions/${encodeURIComponent(sessionId)}/dashboard`);
+  return response.data;
 }

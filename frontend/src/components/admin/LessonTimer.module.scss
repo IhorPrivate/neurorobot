@@ -1,0 +1,35 @@
+.timer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  align-items: baseline;
+}
+
+.value {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  font-variant-numeric: tabular-nums;
+
+  &[data-state='warning'] {
+    color: var(--color-warning);
+  }
+
+  &[data-state='over'] {
+    color: var(--color-negative);
+  }
+}
+
+.label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-s);
+}
+
+.phase {
+  margin: 0;
+}
+
+.notice {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--color-warning);
+}
