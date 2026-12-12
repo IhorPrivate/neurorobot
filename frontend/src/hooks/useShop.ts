@@ -74,8 +74,8 @@ export function useShop(): UseShopResult {
   const items = useMemo(() => sensorItems(loaded?.items ?? NONE), [loaded]);
   const balance = snapshot?.walletBalance ?? 0;
   const gate = disabledReason(lock, permissions.canBuy);
-  const owned = snapshot?.ownedUpgradeKeys ?? [];
-  const cards = useMemo(() => buildShopCards(items, balance, gate, owned), [items, balance, gate, owned]);
+  const owned = snapshot?.ownedUpgradeKeys;
+  const cards = useMemo(() => buildShopCards(items, balance, gate, owned ?? []), [items, balance, gate, owned]);
 
   return {
     items,
