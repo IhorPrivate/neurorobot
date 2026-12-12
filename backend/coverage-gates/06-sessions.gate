@@ -1,0 +1,13 @@
+# feature/06-sessions
+ua.nure.neurorobot.sessions.service.Default*
+ua.nure.neurorobot.sessions.service.SessionCodeGenerator*
+ua.nure.neurorobot.sessions.service.SessionMapper*
+ua.nure.neurorobot.sessions.service.SessionCommandPipeline*
+ua.nure.neurorobot.sessions.service.SessionCreation*
+ua.nure.neurorobot.sessions.service.SessionExpiryJob*
+ua.nure.neurorobot.sessions.controller.SessionController*
+ua.nure.neurorobot.auth.service.DefaultScreenAccessService*
+ua.nure.neurorobot.auth.service.ScreenTokenAuthenticator*
+ua.nure.neurorobot.sync.service.DefaultAdminDashboardService*
+ua.nure.neurorobot.sync.service.DefaultScreenSessionService*
+ua.nure.neurorobot.sync.controller.ScreenSessionController*
