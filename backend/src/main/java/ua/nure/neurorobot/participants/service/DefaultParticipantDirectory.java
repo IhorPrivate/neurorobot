@@ -2,6 +2,7 @@ package ua.nure.neurorobot.participants.service;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -39,7 +40,7 @@ public class DefaultParticipantDirectory implements ParticipantDirectory {
 
     @Override
     public List<ParticipantDto> listBySession(UUID sessionId) {
-        var now = clock.instant();
+        Instant now = clock.instant();
         return participants.findBySessionIdOrderByJoinedAtAscIdAsc(sessionId).stream()
                 .map(p -> ParticipantMapper.toDto(p, now, presenceTimeout))
                 .toList();

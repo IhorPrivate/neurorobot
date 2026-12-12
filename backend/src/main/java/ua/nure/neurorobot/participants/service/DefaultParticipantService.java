@@ -1,11 +1,13 @@
 package ua.nure.neurorobot.participants.service;
 
+import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -55,6 +57,8 @@ public class DefaultParticipantService implements ParticipantService {
 
     private static final String SET_READY = "SET_READY";
     private static final String COMPLETE_STAGE = "COMPLETE_STAGE";
+    private static final String ALIAS_CONSTRAINT = "uq_participant_alias";
+    private static final String ACTIVE_CREDENTIAL_CONSTRAINT = "uq_one_active_credential";
 
     private final SessionQuery sessions;
     private final SessionStateMachine stateMachine;
@@ -70,6 +74,7 @@ public class DefaultParticipantService implements ParticipantService {
     private final AliasPolicy aliasPolicy;
     private final ParticipantStatusPublisher statusPublisher;
     private final ApplicationEventPublisher events;
+    private final EntityManager entityManager;
     private final Clock clock;
     private final int maxParticipants;
     private final Duration presenceTimeout;
@@ -80,7 +85,8 @@ public class DefaultParticipantService implements ParticipantService {
                               ParticipantStateService stateService, ParticipantRepository participants,
                               ParticipantStateRepository states, StageProgressRepository stageRows, StateHead head,
                               AliasPolicy aliasPolicy, ParticipantStatusPublisher statusPublisher,
-                              ApplicationEventPublisher events, Clock clock, NeurorobotProperties properties) {
+                              ApplicationEventPublisher events, EntityManager entityManager, Clock clock,
+                              NeurorobotProperties properties) {
         this.sessions = sessions;
         this.stateMachine = stateMachine;
         this.worlds = worlds;
@@ -95,6 +101,7 @@ public class DefaultParticipantService implements ParticipantService {
         this.aliasPolicy = aliasPolicy;
         this.statusPublisher = statusPublisher;
         this.events = events;
+        this.entityManager = entityManager;
         this.clock = clock;
         this.maxParticipants = properties.limits().maxParticipants();
         this.presenceTimeout = properties.limits().presenceTimeout();
@@ -122,13 +129,16 @@ public class DefaultParticipantService implements ParticipantService {
         SessionSnapshot snapshot = sessions.findByCode(request.sessionCode())
                 .orElseThrow(DefaultParticipantService::sessionNotFound);
         UUID sessionId = snapshot.id();
+        // The code lookup loaded the session row; the lock below would hand back that unrefreshed entity. Nothing is
+        // written yet, so the persistence context is cleared and the lock is the first read of the session's state.
+        entityManager.clear();
         SessionState session = sessions.lockForPlayerCommand(sessionId);
         participants.lockJoins(sessionId);
         Instant now = clock.instant();
 
         Optional<Participant> existing = participants.findBySessionIdAndJoinCommandId(sessionId, request.commandId());
         if (existing.isPresent()) {
-            return replayJoin(existing.get(), snapshot, alias, robotName, request, now);
+            return replayJoin(existing.get(), snapshot, session, alias, robotName, request, now);
         }
         if (expired(snapshot, now)) {
             throw new ApiException(ProblemCode.SESSION_NOT_JOINABLE, "The session cannot be joined.");
@@ -155,7 +165,10 @@ public class DefaultParticipantService implements ParticipantService {
         try {
             participant = participants.saveAndFlush(participant);
         } catch (DataIntegrityViolationException e) {
-            throw aliasTaken();
+            if (violates(e, ALIAS_CONSTRAINT)) {
+                throw aliasTaken();
+            }
+            throw e;
         }
         UUID participantId = participant.getId();
 
@@ -188,9 +201,18 @@ public class DefaultParticipantService implements ParticipantService {
         if (expired(snapshot, now)) {
             throw recoveryFailed();
         }
-        IssuedParticipantCredential credential = authService
-                .recoverWithCode(snapshot.id(), request.recoveryCode(), expiryOf(snapshot, now))
-                .orElseThrow(DefaultParticipantService::recoveryFailed);
+        IssuedParticipantCredential credential;
+        try {
+            credential = authService.recoverWithCode(snapshot.id(), request.recoveryCode(), expiryOf(snapshot, now))
+                    .orElseThrow(DefaultParticipantService::recoveryFailed);
+            // the new credential row is written now, so a concurrent recovery of the same code fails here, not at commit
+            participants.flush();
+        } catch (DataIntegrityViolationException e) {
+            if (violates(e, ACTIVE_CREDENTIAL_CONSTRAINT)) {
+                throw recoveryFailed();
+            }
+            throw e;
+        }
         UUID participantId = credential.participantId();
         long version = states.findById(participantId).map(ParticipantState::getStateVersion).orElse(0L);
         events.publishEvent(new ParticipantRecovered(snapshot.id(), participantId, now));
@@ -248,13 +270,16 @@ public class DefaultParticipantService implements ParticipantService {
         });
     }
 
-    private JoinResult replayJoin(Participant existing, SessionSnapshot snapshot, String alias, String robotName,
-                                  JoinRequest request, Instant now) {
+    private JoinResult replayJoin(Participant existing, SessionSnapshot snapshot, SessionState session, String alias,
+                                  String robotName, JoinRequest request, Instant now) {
         boolean same = existing.getAlias().equalsIgnoreCase(alias)
                 && existing.getRobotName().equals(robotName)
                 && existing.getAvatar().equals(request.avatar());
         if (!same) {
             throw new ApiException(ProblemCode.COMMAND_ID_REUSED, "The command id was used for another request.");
+        }
+        if (session.status() == SessionStatus.CANCELLED || expired(snapshot, now)) {
+            throw new ApiException(ProblemCode.SESSION_NOT_JOINABLE, "The session cannot be joined.");
         }
         UUID participantId = existing.getId();
         IssuedParticipantCredential credential =
@@ -300,6 +325,20 @@ public class DefaultParticipantService implements ParticipantService {
 
     private static boolean expired(SessionSnapshot snapshot, Instant now) {
         return snapshot.expiresAt() != null && !snapshot.expiresAt().isAfter(now);
+    }
+
+    /** True when the violated constraint (by name, read from the Hibernate cause or the driver message) is {@code name}. */
+    private static boolean violates(DataIntegrityViolationException error, String name) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause() == cause ? null : cause.getCause()) {
+            if (cause instanceof ConstraintViolationException violation && name.equals(violation.getConstraintName())) {
+                return true;
+            }
+            String message = cause.getMessage();
+            if (message != null && message.contains(name)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static ApiException sessionNotFound() {

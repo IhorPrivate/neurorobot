@@ -4,8 +4,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,12 +15,11 @@ import ua.nure.neurorobot.participants.service.ParticipantStatusPublisher.Status
 
 /**
  * Stores the socket presence of a participant with a targeted update (never touching READY, PLAYING or WAITING and never
- * the state version). A disconnect publishes nothing: the presence timeout is the grace period.
+ * the state version). A disconnect publishes nothing: the presence timeout is the grace period. A failure of the
+ * status publication propagates, so the presence update commits with it or not at all (architecture b.4).
  */
 @Component
 public class PresenceListener {
-
-    private static final Logger LOG = LoggerFactory.getLogger(PresenceListener.class);
 
     private final ParticipantRepository participants;
     private final ParticipantStatusPublisher statusPublisher;
@@ -53,11 +50,7 @@ public class PresenceListener {
         boolean wasOnline = ParticipantMapper.online(found.get(), now, presenceTimeout);
         participants.updateConnection(event.participantId(), event.connected(), now);
         if (event.connected() && !wasOnline) {
-            try {
-                statusPublisher.publishPresence(event.participantId(), StatusChange.ONLINE, true, now);
-            } catch (RuntimeException e) {
-                LOG.warn("Presence status of session {} was not published: {}", event.sessionId(), e.getClass().getSimpleName());
-            }
+            statusPublisher.publishPresence(event.participantId(), StatusChange.ONLINE, true, now);
         }
     }
 }

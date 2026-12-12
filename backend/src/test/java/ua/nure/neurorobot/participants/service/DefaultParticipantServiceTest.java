@@ -17,6 +17,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -114,7 +115,7 @@ class DefaultParticipantServiceTest {
         statusPublisher = mock(ParticipantStatusPublisher.class);
         events = mock(ApplicationEventPublisher.class);
         service = new DefaultParticipantService(sessions, stateMachine, worlds, authService, tokens, executor, stateService,
-                participants, states, stageRows, head, new AliasPolicy(), statusPublisher, events, CLOCK,
+                participants, states, stageRows, head, new AliasPolicy(), statusPublisher, events, mock(EntityManager.class), CLOCK,
                 HeadFixture.properties());
         when(tokens.cookieHeader(Role.PARTICIPANT, "raw-token", EXPIRES)).thenReturn(COOKIE);
         when(authService.issueParticipantToken(participantId, sessionId, EXPIRES)).thenReturn(

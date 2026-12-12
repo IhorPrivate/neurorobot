@@ -205,9 +205,22 @@ class StateHead {
         Object bound = TransactionSynchronizationManager.getResource(BUMPED_KEY);
         Set<UUID> ids;
         if (bound == null) {
-            ids = new HashSet<>();
-            TransactionSynchronizationManager.bindResource(BUMPED_KEY, ids);
+            Set<UUID> created = new HashSet<>();
+            ids = created;
+            TransactionSynchronizationManager.bindResource(BUMPED_KEY, created);
+            // Spring does not suspend foreign resources: a nested REQUIRES_NEW transaction must not see this set
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void suspend() {
+                    TransactionSynchronizationManager.unbindResourceIfPossible(BUMPED_KEY);
+                }
+
+                @Override
+                public void resume() {
+                    TransactionSynchronizationManager.unbindResourceIfPossible(BUMPED_KEY);
+                    TransactionSynchronizationManager.bindResource(BUMPED_KEY, created);
+                }
+
                 @Override
                 public void afterCompletion(int status) {
                     TransactionSynchronizationManager.unbindResourceIfPossible(BUMPED_KEY);
