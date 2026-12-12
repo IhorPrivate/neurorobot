@@ -1,0 +1,4 @@
+ua.nure.neurorobot.wallet.service.*
+!ua.nure.neurorobot.wallet.service.PackPurchase
+!ua.nure.neurorobot.wallet.service.AttemptRewardInput
+!ua.nure.neurorobot.wallet.service.LedgerWrite
