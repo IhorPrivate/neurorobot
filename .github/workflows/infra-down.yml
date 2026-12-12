@@ -1,0 +1,152 @@
+name: infra-down
+
+# Destroys the env stack after a database dump: on dispatch with confirm = demo, and once a day
+# when the ttl tag of the cluster has passed. Skips with a notice while the repository variables are
+# unset. Runbook: infra/README.md.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type demo to destroy the environment'
+        type: string
+        required: true
+      force:
+        description: 'Destroy even if the database dump fails'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '17 3 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: Guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      configured: ${{ steps.guard.outputs.configured }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the repository variables
+        id: guard
+        env:
+          AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: infra/scripts/guard.sh AWS_DEPLOY_ROLE_ARN AWS_REGION TF_STATE_BUCKET
+
+  check:
+    name: Check
+    needs: guard
+    if: needs.guard.outputs.configured == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: aws
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      proceed: ${{ steps.decision.outputs.proceed }}
+      status: ${{ steps.decision.outputs.status }}
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Assume the deploy role
+        id: credentials
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: infra-down-${{ github.run_id }}
+      - name: Environment names
+        id: names
+        run: |
+          account=$(aws sts get-caller-identity --query Account --output text)
+          infra/scripts/env-names.sh "$account" "$AWS_REGION" >> "$GITHUB_OUTPUT"
+      - name: Status of the environment
+        id: status
+        env:
+          CLUSTER: ${{ steps.names.outputs.cluster }}
+        run: |
+          status=$(infra/scripts/env-status.sh "$CLUSTER")
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          echo "environment status: $status"
+      - name: Decide
+        id: decision
+        env:
+          STATUS: ${{ steps.status.outputs.status }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: infra/scripts/down-decision.sh "$GITHUB_EVENT_NAME" "$STATUS" "$CONFIRM"
+
+  destroy:
+    name: Destroy
+    needs: [guard, check]
+    if: needs.check.outputs.proceed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    environment: aws
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: aws-env-demo
+      cancel-in-progress: false
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+      DOMAIN_NAME: ${{ vars.DOMAIN_NAME }}
+      FORCE: ${{ inputs.force && 'true' || 'false' }}
+      TF_IN_AUTOMATION: '1'
+      TF_INPUT: '0'
+      TF_VAR_aws_region: ${{ vars.AWS_REGION }}
+      TF_VAR_domain_name: ${{ vars.DOMAIN_NAME }}
+      TF_VAR_ttl: none
+      TF_VAR_image_tag: destroy
+    steps:
+      - uses: actions/checkout@v7
+      - name: Assume the deploy role
+        id: credentials
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: infra-down-${{ github.run_id }}
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: '~1.14.0'
+          terraform_wrapper: false
+      - name: Terraform init
+        id: init
+        run: >-
+          terraform -chdir=infra/terraform/env init -input=false
+          -backend-config="bucket=$TF_STATE_BUCKET" -backend-config="region=$AWS_REGION"
+      - name: Read the Terraform outputs
+        id: outputs
+        run: terraform -chdir=infra/terraform/env output -json > "$RUNNER_TEMP/outputs.json"
+      - name: Dump the database
+        id: dump
+        run: infra/scripts/db-dump.sh "$RUNNER_TEMP/outputs.json"
+      - name: Terraform destroy
+        id: destroy
+        run: terraform -chdir=infra/terraform/env destroy -auto-approve
+      - name: Remove the task definitions
+        id: cleanup
+        run: infra/scripts/cleanup-task-defs.sh neurorobot-demo-backend neurorobot-demo-frontend
+      - name: Check that nothing is left
+        id: leftovers
+        run: infra/scripts/leftovers.sh "$DOMAIN_NAME"
+      - name: Summary
+        if: ${{ !cancelled() }}
+        env:
+          DUMP: ${{ steps.dump.outputs.dump }}
+          DUMP_URI: ${{ steps.dump.outputs.dump_uri }}
+          LEFTOVERS: ${{ steps.leftovers.outcome }}
+        run: |
+          {
+            echo "### infra-down"
+            echo "- dump: ${DUMP:-not run} ${DUMP_URI:-}"
+            echo "- leftovers check: $LEFTOVERS"
+          } >> "$GITHUB_STEP_SUMMARY"

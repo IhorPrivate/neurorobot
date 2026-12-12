@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Test stub of the AWS CLI: see stub-lib.bash. Key: <service>.<operation>
+set -uo pipefail
+here="$(dirname "${BASH_SOURCE[0]}")"
+source "$here/stub-lib.bash"
+
+stub_log "aws $*"
+stub_capture_files "$@"
+service="${1:-}"
+operation="${2:-}"
+key="$service.$operation"
+
+# `aws s3 cp - s3://...` reads the dump from stdin: keep it, so the writer never gets SIGPIPE
+if [[ "$service" == "s3" && "$operation" == "cp" && "${3:-}" == "-" ]]; then
+  cat > "$STUB_DIR/stdin-s3.cp"
+fi
+stub_answer "$key"

@@ -1,0 +1,7 @@
+{
+  "taskDefinitionArns": [
+    "arn:aws:ecs:eu-central-1:123456789012:task-definition/neurorobot-demo-backend:1",
+    "arn:aws:ecs:eu-central-1:123456789012:task-definition/neurorobot-demo-backend:2",
+    "arn:aws:ecs:eu-central-1:123456789012:task-definition/neurorobot-demo-backend:3"
+  ]
+}

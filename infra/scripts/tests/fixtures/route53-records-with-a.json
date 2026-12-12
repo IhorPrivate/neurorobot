@@ -1,0 +1,4 @@
+{ "ResourceRecordSets": [
+  { "Name": "example.org.", "Type": "NS", "TTL": 172800, "ResourceRecords": [ { "Value": "ns-1.awsdns-01.org." } ] },
+  { "Name": "example.org.", "Type": "A", "AliasTarget": { "HostedZoneId": "Z215JYRZR1TBD5", "DNSName": "neurorobot-demo-1234567890.eu-central-1.elb.amazonaws.com.", "EvaluateTargetHealth": true } }
+], "IsTruncated": false }
