@@ -187,4 +187,12 @@ describe('ShopPanel', () => {
 
     expect(await screen.findByRole('button', { name: BUY })).toHaveAccessibleDescription(TRAINER_TEXTS.SHOP.NOT_AVAILABLE);
   });
+
+  // Red when the catalogue is requested before a snapshot exists.
+  it('T122 ShopPanel: without a snapshot nothing is requested and the empty text shows', () => {
+    renderWithPlayer(<ShopPanel />, { snapshot: null });
+
+    expect(getShopCatalogue).not.toHaveBeenCalled();
+    expect(screen.getByText(TRAINER_TEXTS.SHOP.EMPTY)).toBeVisible();
+  });
 });

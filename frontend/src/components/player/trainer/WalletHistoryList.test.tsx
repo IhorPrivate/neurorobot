@@ -109,4 +109,12 @@ describe('WalletHistoryList', () => {
     expect(await screen.findByText(TRAINER_TEXTS.WALLET.EMPTY)).toBeVisible();
     expect(screen.queryByText(TRAINER_TEXTS.WALLET.LOADING)).not.toBeInTheDocument();
   });
+
+  // Red when the history is requested before a snapshot exists.
+  it('T123 WalletHistoryList: without a snapshot nothing is requested and the empty text shows', () => {
+    renderWithPlayer(<WalletHistoryList />, { snapshot: null });
+
+    expect(getWalletHistory).not.toHaveBeenCalled();
+    expect(screen.getByText(TRAINER_TEXTS.WALLET.EMPTY)).toBeVisible();
+  });
 });

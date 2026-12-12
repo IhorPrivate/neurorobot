@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ARCHITECT_TEXTS as T } from '@/constants/architectTexts';
@@ -171,5 +171,44 @@ describe('ReplayPage', () => {
       await Promise.resolve();
     });
     expect(await screen.findByText(T.REPLAY.MATH_ERROR)).toBeVisible();
+  });
+
+  // Red when a page without an id requests something or shows a blank, or an older answer overwrites the attempt moved to.
+  it('T125 ReplayPage: without an attempt id in the route it shows not found and requests nothing; moving to another attempt ignores the older answer', async () => {
+    const bare = renderWithPlayer(<ReplayPage />);
+    expect(screen.getByRole('alert')).toHaveTextContent(T.REPLAY.NOT_FOUND);
+    expect(getAttemptReplay).not.toHaveBeenCalled();
+    bare.unmount();
+
+    let late: (replay: AttemptReplay) => void = () => undefined;
+    vi.mocked(getAttemptReplay)
+      .mockImplementationOnce(() => new Promise((resolve) => { late = resolve; }))
+      .mockResolvedValueOnce({ ...REPLAY, attempt: anAttempt({ id: 'a2', attemptNo: 5 }) });
+    let go: (to: string) => void = () => undefined;
+    function Navigator(): null {
+      const navigate = useNavigate();
+      go = (to) => {
+        void navigate(to);
+      };
+      return null;
+    }
+    renderWithPlayer(
+      <>
+        <Routes>
+          <Route path="/player/history/:attemptId" element={<ReplayPage />} />
+        </Routes>
+        <Navigator />
+      </>,
+      { path: '/player/history/a1' },
+    );
+    act(() => {
+      go('/player/history/a2');
+    });
+    expect(await screen.findByRole('heading', { name: T.ATTEMPT.NUMBER(5), level: 1 })).toBeVisible();
+    await act(async () => {
+      late(REPLAY);
+      await Promise.resolve();
+    });
+    expect(screen.getByRole('heading', { name: T.ATTEMPT.NUMBER(5), level: 1 })).toBeVisible();
   });
 });

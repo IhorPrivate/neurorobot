@@ -179,4 +179,12 @@ describe('ModelVersionList', () => {
     renderWithPlayer(<ModelVersionList />);
     expect(await screen.findByText(TRAINER_TEXTS.VERSIONS.EMPTY)).toBeVisible();
   });
+
+  // Red when the versions are requested before a snapshot exists.
+  it('T124 ModelVersionList: without a snapshot nothing is requested and the empty text shows', () => {
+    renderWithPlayer(<ModelVersionList />, { snapshot: null });
+
+    expect(listModelVersions).not.toHaveBeenCalled();
+    expect(screen.getByText(TRAINER_TEXTS.VERSIONS.EMPTY)).toBeVisible();
+  });
 });
