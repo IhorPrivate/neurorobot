@@ -15,9 +15,10 @@
   font-size: var(--font-size-xl);
 }
 
+// One row of bounded height: the cards share the column, long names end in an ellipsis.
 .list {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--space-4);
   margin: 0;
   padding: 0;
@@ -27,8 +28,9 @@
 .winner {
   display: flex;
   flex-direction: column;
+  flex: 1 1 0;
   align-items: center;
-  min-width: 10rem;
+  min-width: 0;
   padding: var(--space-3) var(--space-4);
   text-align: center;
   background: var(--color-surface);
@@ -42,15 +44,21 @@
   font-weight: var(--font-weight-bold);
 }
 
+.alias,
+.robot {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .alias {
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-bold);
-  overflow-wrap: anywhere;
 }
 
 .robot {
   color: var(--color-text-muted);
-  overflow-wrap: anywhere;
 }
 
 .score {
@@ -59,8 +67,7 @@
 }
 
 @include m.mq(projector) {
-  .pending,
-  .podium {
+  .pending {
     grid-column: 1 / -1;
   }
 
@@ -70,10 +77,6 @@
 
   .title {
     font-size: var(--font-size-2xl);
-  }
-
-  .list {
-    justify-content: center;
   }
 
   .place,

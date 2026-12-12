@@ -15,9 +15,10 @@ export interface BoardPage {
  * The page is clamped when the rows shrink.
  *
  * @param rowCount - rows of the whole overall table
+ * @param pageSize - rows on one page (`SCREEN_FINAL_PAGE_SIZE` in the final view)
  */
-export function useBoardPager(rowCount: number): BoardPage {
-  const count = pageCount(rowCount, SCREEN_PAGE_SIZE);
+export function useBoardPager(rowCount: number, pageSize: number = SCREEN_PAGE_SIZE): BoardPage {
+  const count = pageCount(rowCount, pageSize);
   const [index, setIndex] = useState(0);
 
   useEffect(() => {

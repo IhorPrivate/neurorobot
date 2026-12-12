@@ -22,6 +22,8 @@ export const SCREEN_TEXTS = {
 
 /** Rows of the overall table on one projector page. */
 export const SCREEN_PAGE_SIZE = 10;
+/** Rows of the overall table on one page of the final view (the podium sits above it in the same column). */
+export const SCREEN_FINAL_PAGE_SIZE = 5;
 /** Rows of each nomination table. */
 export const SCREEN_NOMINATION_LIMIT = 5;
 /** How long one page of the overall table stays on the screen. */

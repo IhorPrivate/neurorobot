@@ -1,4 +1,15 @@
+@use '@/styles/mixins' as m;
+
 .page {
   height: 100dvh;
   overflow: hidden;
+}
+
+// The one global selector of the screen tree. A projected picture has a fixed physical size, so
+// 1rem follows the viewport (about 14 px at 1920x1080) and every view fits from 1280x720 to
+// 2560x1440 with no scrolling; 76 lines of 1rem leave room for the pause banner.
+:global(html):has(.page) {
+  @include m.mq(projector) {
+    font-size: min(calc(100dvh / 76), calc(100vw / 120));
+  }
 }

@@ -22,12 +22,12 @@
   margin-left: auto;
   color: var(--color-text-muted);
   font-size: var(--font-size-m);
+}
 
-  strong {
-    color: var(--color-text);
-    font-family: var(--font-family-mono);
-    letter-spacing: 0.1em;
-  }
+.code-value {
+  color: var(--color-text);
+  font-family: var(--font-family-mono);
+  letter-spacing: 0.1em;
 }
 
 @include m.mq(projector) {

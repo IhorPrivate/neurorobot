@@ -15,12 +15,11 @@ import styles from './ScreenPage.module.scss';
 /** `/screen/:sessionId` (`#token=`): projector lobby, live board, pause and final table. Read-only, no buttons. */
 export function ScreenPage(): ReactElement {
   const vm = useScreenView();
-  const lobby = vm.phase === 'lobby';
   return (
     <div className={styles.page}>
       <AppShell
         variant="projector"
-        header={<ScreenHeader worldTitle={vm.worldTitle} stageLabel={vm.stageLabel} joinCode={lobby ? null : vm.joinCode} />}
+        header={<ScreenHeader worldTitle={vm.worldTitle} stageLabel={vm.stageLabel} joinCode={vm.headerJoinCode} />}
         banner={
           <>
             <ConnectionBanner status={vm.connection.status} syncing={vm.connection.syncing} />

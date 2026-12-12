@@ -17,22 +17,16 @@ export interface ScreenFinalProps {
   pending: boolean;
 }
 
-/** Final: the podium across the screen, then the tables. */
+/** Final: the podium as one row above the overall table (left column), the nominations on the right. */
 export function ScreenFinal({ winners, board, pageLabel, pending }: ScreenFinalProps): ReactElement {
-  return (
-    <>
-      {pending ? (
-        <p className={styles.pending} role="status">
-          {SCREEN_TEXTS.FINAL_PENDING}
-        </p>
-      ) : null}
-      {winners.length === 0 ? null : (
+  const podium =
+    winners.length === 0 ? null : (
         <section className={styles.podium}>
           <h2 className={styles.title}>{SCREEN_TEXTS.WINNERS}</h2>
           <ol className={styles.list}>
             {winners.map((row) => (
               <li key={row.participantId} className={styles.winner}>
-                <RobotAvatar avatar={row.avatar} size={96} title={row.robotName} />
+                <RobotAvatar avatar={row.avatar} state="SUCCESS" size={96} title={row.robotName} />
                 <span className={styles.place}>{SCREEN_TEXTS.PLACE(row.position)}</span>
                 <span className={styles.alias}>{row.alias}</span>
                 <span className={styles.robot}>{row.robotName}</span>
@@ -41,8 +35,15 @@ export function ScreenFinal({ winners, board, pageLabel, pending }: ScreenFinalP
             ))}
           </ol>
         </section>
-      )}
-      <ScreenBoard board={board} pageLabel={pageLabel} />
+      );
+  return (
+    <>
+      {pending ? (
+        <p className={styles.pending} role="status">
+          {SCREEN_TEXTS.FINAL_PENDING}
+        </p>
+      ) : null}
+      <ScreenBoard board={board} pageLabel={pageLabel} lead={podium} />
     </>
   );
 }

@@ -20,7 +20,7 @@ export function ScreenHeader({ worldTitle, stageLabel, joinCode }: ScreenHeaderP
       {stageLabel === null ? null : <span className={styles.meta}>{stageLabel}</span>}
       {joinCode === null ? null : (
         <span className={styles.code}>
-          {SCREEN_TEXTS.JOIN_CODE}: <strong>{joinCode}</strong>
+          {SCREEN_TEXTS.JOIN_CODE}: <strong className={styles.codeValue}>{joinCode}</strong>
         </span>
       )}
     </div>

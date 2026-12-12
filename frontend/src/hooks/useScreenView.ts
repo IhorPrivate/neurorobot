@@ -1,4 +1,4 @@
-import { SCREEN_TEXTS, SCREEN_PAGE_SIZE, SCREEN_WINNERS_MAX } from '@/constants/screenTexts';
+import { SCREEN_FINAL_PAGE_SIZE, SCREEN_PAGE_SIZE, SCREEN_TEXTS, SCREEN_WINNERS_MAX } from '@/constants/screenTexts';
 import { useScreenContext } from '@/context/ScreenContext';
 import { useBoardPager } from '@/hooks/useBoardPager';
 import { useConnectionStatus } from '@/hooks/useConnectionStatus';
@@ -24,6 +24,8 @@ export interface ScreenViewModel {
   stageLabel: string | null;
   /** In the lobby and while active (late join). */
   joinCode: string | null;
+  /** The join code in the header: while active only (the lobby shows it large). */
+  headerJoinCode: string | null;
   /** In the lobby only. */
   joinUrl: string | null;
   headCount: number;
@@ -50,10 +52,10 @@ export function useScreenView(): ScreenViewModel {
   const { screen, leaderboard, authorised, error } = useScreenContext();
   const connection = useConnectionStatus();
   useScreenKeepAlive();
-  const pager = useBoardPager(leaderboard?.overall.length ?? 0);
-
   const session = screen?.session ?? null;
   const phase = screenPhase({ authorised, errorCode: error?.code ?? null, status: session?.status ?? null });
+  const pageSize = phase === 'finished' ? SCREEN_FINAL_PAGE_SIZE : SCREEN_PAGE_SIZE;
+  const pager = useBoardPager(leaderboard?.overall.length ?? 0, pageSize);
   const shown = phase !== 'connecting' && phase !== 'denied' ? screen : null;
   const showsBoard = phase === 'live' || phase === 'finished' || phase === 'cancelled';
   const paused = phase === 'live' && session?.paused === true;
@@ -69,11 +71,12 @@ export function useScreenView(): ScreenViewModel {
     worldTitle: shown === null ? null : shown.worldTitle,
     stageLabel: shown === null ? null : stageLabel(shown.session.stage),
     joinCode: shown !== null && (phase === 'lobby' || phase === 'live') ? shown.session.code : null,
+    headerJoinCode: shown !== null && phase === 'live' ? shown.session.code : null,
     joinUrl: shown !== null && phase === 'lobby' ? shown.joinUrl : null,
     headCount: screen === null ? 0 : headCount(screen, leaderboard),
     paused,
     pauseMessage: paused ? session.pauseMessage : null,
-    board: showsBoard && leaderboard !== null ? pageBoard(leaderboard, pager.page, SCREEN_PAGE_SIZE) : null,
+    board: showsBoard && leaderboard !== null ? pageBoard(leaderboard, pager.page, pageSize) : null,
     pageLabel: pager.pageCount > 1 ? SCREEN_TEXTS.PAGE(pager.page + 1, pager.pageCount) : null,
     winners:
       phase === 'finished' && leaderboard?.final === true ? winners(leaderboard, SCREEN_WINNERS_MAX) : [],
