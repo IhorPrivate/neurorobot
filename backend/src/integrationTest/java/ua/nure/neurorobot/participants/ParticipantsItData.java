@@ -30,9 +30,12 @@ public final class ParticipantsItData {
     private ParticipantsItData() {
     }
 
-    /** A level with the given attempt limit and one editable weight selector. */
+    /** The base inputs of robotics level 1 (RoboticsManifest), which the INITIAL model of a join is built from. */
+    private static final List<String> BASE_KEYS = List.of("wall_ahead", "goal_ahead", "goal_left", "goal_right");
+
+    /** A level with the given attempt limit, the real base inputs, one hidden layer and one editable weight selector. */
     public static LevelDefinition level(int maxAttempts) {
-        return new LevelDefinition(1, "Level", maxAttempts, 100, 100, List.of(), List.of(), List.of(), List.of("w1"), List.of(),
+        return new LevelDefinition(1, "Level", maxAttempts, 100, 100, BASE_KEYS, List.of(), List.of(4), List.of("w1"), List.of(),
                 List.of(), 0L);
     }
 

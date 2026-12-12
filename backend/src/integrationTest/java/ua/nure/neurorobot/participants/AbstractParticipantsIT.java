@@ -32,14 +32,13 @@ import ua.nure.neurorobot.auth.service.ParticipantAuthService;
 import ua.nure.neurorobot.models.service.ModelQuery;
 import ua.nure.neurorobot.participants.service.ParticipantStateService;
 import ua.nure.neurorobot.realtime.service.PresencePublisher;
-import ua.nure.neurorobot.realtime.service.SessionVersionSource;
 import ua.nure.neurorobot.scores.service.ScoreQuery;
 import ua.nure.neurorobot.sessions.dto.SessionSnapshot;
 import ua.nure.neurorobot.sessions.dto.SessionStatus;
 import ua.nure.neurorobot.sessions.service.GuardResult;
-import ua.nure.neurorobot.sessions.service.SessionQuery;
+import ua.nure.neurorobot.sessions.service.DefaultSessionQuery;
+import ua.nure.neurorobot.sessions.service.DefaultSessionStateMachine;
 import ua.nure.neurorobot.sessions.service.SessionState;
-import ua.nure.neurorobot.sessions.service.SessionStateMachine;
 import ua.nure.neurorobot.sessions.service.SessionWorld;
 import ua.nure.neurorobot.support.AbstractIT;
 import ua.nure.neurorobot.support.SessionFixture;
@@ -65,14 +64,12 @@ public abstract class AbstractParticipantsIT extends AbstractIT {
     private static final AtomicInteger ADDRESSES = new AtomicInteger();
     private static final Pattern PLAYER_COOKIE = Pattern.compile("nr_player=([^;]+)");
 
+    /** 06's bean; it implements SessionQuery and SessionVersionSource, so this one mock serves both ports. */
     @MockitoBean
-    protected SessionQuery sessionQuery;
+    protected DefaultSessionQuery sessionQuery;
 
     @MockitoBean
-    protected SessionStateMachine stateMachine;
-
-    @MockitoBean
-    protected SessionVersionSource sessionVersions;
+    protected DefaultSessionStateMachine stateMachine;
 
     @MockitoBean
     protected WorldConfigService worldConfig;
@@ -113,7 +110,7 @@ public abstract class AbstractParticipantsIT extends AbstractIT {
 
     @BeforeEach
     void wireSessionPorts() {
-        when(sessionVersions.currentVersion(any())).thenReturn(1L);
+        when(sessionQuery.currentVersion(any())).thenReturn(1L);
         when(worldConfig.getStageDefinition(anyString(), anyString(), anyInt())).thenReturn(ParticipantsItData.level(3));
         when(worldConfig.worldSummary(anyString(), anyString())).thenReturn(ParticipantsItData.worldSummary());
         when(worldConfig.worldView(anyString(), anyString())).thenReturn(ParticipantsItData.worldView());

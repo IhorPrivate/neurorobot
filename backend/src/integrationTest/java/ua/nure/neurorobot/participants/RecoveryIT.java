@@ -64,4 +64,54 @@ class RecoveryIT extends AbstractParticipantsIT {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM participant_credentials WHERE session_id = ? AND revoked_at IS NULL",
                 Integer.class, session.sessionId())).isEqualTo(0);
     }
+
+    @Test
+    @DisplayName("I20 two recoveries of one code at the same time answer 200 or 401 RECOVERY_FAILED, never 500; one active credential remains and exactly one cookie works")
+    void i20_concurrentRecovery_neverAnswers500() throws Exception {
+        // red when participants.flush() is dropped in recoverParticipant: the loser fails at commit with 500
+        SessionFixture session = newSession();
+        Joined joined = join(session, "Robo");
+        csrf();
+        String body = recoverBody(session.sessionCode(), joined.recoveryCode());
+        String first = address.replaceFirst("^10\\.7\\.", "10.8.");
+        String second = address.replaceFirst("^10\\.7\\.", "10.9.");
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Callable<HttpResponse<String>> a = () -> {
+                go.await();
+                return sendFrom(first, "POST", "/api/v1/recover", body, null, true);
+            };
+            java.util.concurrent.Callable<HttpResponse<String>> b = () -> {
+                go.await();
+                return sendFrom(second, "POST", "/api/v1/recover", body, null, true);
+            };
+            java.util.concurrent.Future<HttpResponse<String>> one = pool.submit(a);
+            java.util.concurrent.Future<HttpResponse<String>> two = pool.submit(b);
+            go.countDown();
+            java.util.List<HttpResponse<String>> answers = java.util.List.of(
+                    one.get(30, java.util.concurrent.TimeUnit.SECONDS), two.get(30, java.util.concurrent.TimeUnit.SECONDS));
+
+            int working = 0;
+            int succeeded = 0;
+            for (HttpResponse<String> answer : answers) {
+                assertThat(answer.statusCode()).as(answer.body()).isIn(200, 401);
+                if (answer.statusCode() == 401) {
+                    assertThat(problemCode(answer)).isEqualTo("RECOVERY_FAILED");
+                } else {
+                    succeeded++;
+                    if (heartbeat(playerToken(answer)).statusCode() == 200) {
+                        working++;
+                    }
+                }
+            }
+            assertThat(succeeded).isGreaterThanOrEqualTo(1);
+            assertThat(working).isEqualTo(1);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM participant_credentials WHERE participant_id = ? AND revoked_at IS NULL",
+                Integer.class, joined.participantId())).isEqualTo(1);
+        assertThat(heartbeat(joined.token()).statusCode()).isEqualTo(401);
+    }
 }

@@ -53,4 +53,21 @@ class AliasPolicyTest {
             assertThat(policy.sanitise(clean, "alias")).isEqualTo(clean);
         }
     }
+
+    @Test
+    @DisplayName("U47 harmless words that contain a listed fragment (allowed stems) pass; the text around a stem is still moderated")
+    void u47_sanitise_allowedStems() {
+        // red when the allowed-stem replacement is skipped: the harmless names are refused as obscene
+        for (String clean : new String[] {"\u0411\u0430\u0440\u0441\u0443\u043a\u0438", "\u0411\u0430\u0440\u0441\u0443\u043a\u0430",
+                "\u0414\u0435\u0431\u0430\u0442\u044b", "\u041a\u043e\u043b\u0435\u0431\u0430\u043b", "Scunthorpe",
+                "\u0421\u0442\u0440\u0430\u0445\u0443\u0439", "\u0421\u043f\u0438\u0434\u0440\u0430\u043d",
+                "\u041f\u0456\u0434\u0440\u0438\u0432\u043d\u0438\u043a", "\u041f\u0456\u0434\u0440\u0430\u0445\u0443\u043d\u043e\u043a",
+                "\u041d\u0435\u0431\u0430\u043d\u0430\u043b\u044c\u043d\u044b\u0439"}) {
+            assertThat(policy.sanitise(clean, "alias")).isEqualTo(clean);
+        }
+
+        assertRejected("\u0411\u0430\u0440\u0441\u0443\u043a\u0438 \u0441\u0443\u043a\u0430", "alias");
+        assertRejected("\u0414\u0435\u0431\u0430\u0442\u044b\u0435\u0431\u0430\u0442\u044c", "robotName");
+        assertRejected("xShitx", "alias");
+    }
 }

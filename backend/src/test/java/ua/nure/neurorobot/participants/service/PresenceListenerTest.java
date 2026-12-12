@@ -1,6 +1,6 @@
 package ua.nure.neurorobot.participants.service;
 
-import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doThrow;
@@ -71,15 +71,15 @@ class PresenceListenerTest {
     }
 
     @Test
-    @DisplayName("U42 a failure of publishPresence is swallowed: the presence update is already written and nothing propagates")
-    void u42_connect_publishFailureDoesNotBreakThePresenceWrite() {
-        // red when the try/catch around publishPresence is removed: the listener throws and the transaction rolls back
+    @DisplayName("U42 a RuntimeException of publishPresence propagates out of onConnectionChanged (the same instance) after the presence update was called")
+    void u42_connect_publishFailurePropagates() {
+        // red when a try/catch around publishPresence swallows the failure: the listener's transaction would commit anyway
         fx.participant.setConnected(false);
         fx.participant.setLastSeenAt(null);
-        doThrow(new IllegalStateException("realtime is down")).when(publisher)
-                .publishPresence(fx.participantId, StatusChange.ONLINE, true, HeadFixture.NOW);
+        IllegalStateException failure = new IllegalStateException("realtime is down");
+        doThrow(failure).when(publisher).publishPresence(fx.participantId, StatusChange.ONLINE, true, HeadFixture.NOW);
 
-        assertThatCode(() -> listener.onConnectionChanged(event(true))).doesNotThrowAnyException();
+        assertThatThrownBy(() -> listener.onConnectionChanged(event(true))).isSameAs(failure);
 
         verify(participants).updateConnection(fx.participantId, true, HeadFixture.NOW);
     }

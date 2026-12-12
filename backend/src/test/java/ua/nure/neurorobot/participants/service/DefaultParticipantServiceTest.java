@@ -97,6 +97,7 @@ class DefaultParticipantServiceTest {
     private StateHead head;
     private ParticipantStatusPublisher statusPublisher;
     private ApplicationEventPublisher events;
+    private EntityManager entityManager;
     private DefaultParticipantService service;
 
     @BeforeEach
@@ -114,8 +115,9 @@ class DefaultParticipantServiceTest {
         head = mock(StateHead.class);
         statusPublisher = mock(ParticipantStatusPublisher.class);
         events = mock(ApplicationEventPublisher.class);
+        entityManager = mock(EntityManager.class);
         service = new DefaultParticipantService(sessions, stateMachine, worlds, authService, tokens, executor, stateService,
-                participants, states, stageRows, head, new AliasPolicy(), statusPublisher, events, mock(EntityManager.class), CLOCK,
+                participants, states, stageRows, head, new AliasPolicy(), statusPublisher, events, entityManager, CLOCK,
                 HeadFixture.properties());
         when(tokens.cookieHeader(Role.PARTICIPANT, "raw-token", EXPIRES)).thenReturn(COOKIE);
         when(authService.issueParticipantToken(participantId, sessionId, EXPIRES)).thenReturn(
@@ -335,18 +337,95 @@ class DefaultParticipantServiceTest {
     }
 
     @Test
-    @DisplayName("U20 join locks the session, then the join lock, then looks up the replay and counts")
+    @DisplayName("U20 join looks the code up, clears the persistence context, locks the session, then the join lock, then looks up the replay and counts")
     void u20_join_locksInOrder() {
-        // red when lockJoins is removed or moved behind the replay lookup
+        // red when lockJoins is removed or moved behind the replay lookup, or entityManager.clear() is removed before the session lock
         joinable(SessionStatus.LOBBY, 0, false);
 
         service.joinSession(join("Robo", "Bolt", AVATAR));
 
-        InOrder order = inOrder(sessions, participants);
+        InOrder order = inOrder(sessions, participants, entityManager);
+        order.verify(sessions).findByCode(CODE);
+        order.verify(entityManager).clear();
         order.verify(sessions).lockForPlayerCommand(sessionId);
         order.verify(participants).lockJoins(sessionId);
         order.verify(participants).findBySessionIdAndJoinCommandId(sessionId, commandId);
         order.verify(participants).countBySessionId(sessionId);
+    }
+
+    @Test
+    @DisplayName("U43 only a violation of uq_participant_alias answers ALIAS_TAKEN (by the Hibernate constraint name or the message); another violation is rethrown unchanged")
+    void u43_join_otherViolationsAreRethrown() {
+        // red when every DataIntegrityViolationException of the insert answers ALIAS_TAKEN
+        joinable(SessionStatus.LOBBY, 0, false);
+        DataIntegrityViolationException other = new DataIntegrityViolationException("duplicate key value violates pk_participants");
+        doThrow(other).when(participants).saveAndFlush(any(Participant.class));
+
+        assertThatThrownBy(() -> service.joinSession(join("Robo", "Bolt", AVATAR))).isSameAs(other);
+        verifyNoInteractions(events);
+
+        org.hibernate.exception.ConstraintViolationException hibernate = mock(org.hibernate.exception.ConstraintViolationException.class);
+        when(hibernate.getConstraintName()).thenReturn("uq_participant_alias");
+        doThrow(new DataIntegrityViolationException("could not execute statement", hibernate))
+                .when(participants).saveAndFlush(any(Participant.class));
+
+        assertThatThrownBy(() -> service.joinSession(join("Robo", "Bolt", AVATAR)))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo(ProblemCode.ALIAS_TAKEN));
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    @DisplayName("U44 recover writes the new credential at once (recoverWithCode, then flush); a uq_one_active_credential violation answers RECOVERY_FAILED, another is rethrown")
+    void u44_recover_concurrentRecoveryAnswersRecoveryFailed() {
+        // red when participants.flush() is dropped (the mock never throws) or the violation is not mapped
+        when(sessions.findByCode(CODE)).thenReturn(Optional.of(snapshot(SessionStatus.LOBBY, 0, EXPIRES)));
+        when(sessions.findByCode("ZZZZZZ")).thenReturn(Optional.empty());
+        when(authService.recoverWithCode(sessionId, "ABCD-EFGH", EXPIRES)).thenReturn(Optional.of(
+                new IssuedParticipantCredential(participantId, sessionId, "raw-token", null, EXPIRES)));
+        String detail = catchThrowable(() -> service.recoverParticipant(new RecoverRequest("ZZZZZZ", "ABCD-EFGH"))).getMessage();
+
+        service.recoverParticipant(new RecoverRequest(CODE, "ABCD-EFGH"));
+        InOrder order = inOrder(authService, participants);
+        order.verify(authService).recoverWithCode(sessionId, "ABCD-EFGH", EXPIRES);
+        order.verify(participants).flush();
+
+        org.mockito.Mockito.clearInvocations(events, statusPublisher);
+        doThrow(new DataIntegrityViolationException("duplicate key value violates unique constraint \"uq_one_active_credential\""))
+                .when(participants).flush();
+        Throwable lost = catchThrowable(() -> service.recoverParticipant(new RecoverRequest(CODE, "ABCD-EFGH")));
+
+        assertThat(codeOf(lost)).isEqualTo(ProblemCode.RECOVERY_FAILED);
+        assertThat(lost.getMessage()).isEqualTo(detail);
+        verifyNoInteractions(events, statusPublisher);
+
+        DataIntegrityViolationException other = new DataIntegrityViolationException("duplicate key value violates pk_credentials");
+        doThrow(other).when(participants).flush();
+        assertThatThrownBy(() -> service.recoverParticipant(new RecoverRequest(CODE, "ABCD-EFGH"))).isSameAs(other);
+        verifyNoInteractions(events, statusPublisher);
+    }
+
+    @Test
+    @DisplayName("U45 a join replay of a CANCELLED or expired session answers SESSION_NOT_JOINABLE without a credential; a FINISHED replay still succeeds")
+    void u45_joinReplay_ofACancelledOrExpiredSession() {
+        // red when the status and expiry check of the replay branch is removed
+        joinable(SessionStatus.CANCELLED, 0, false);
+        when(participants.findBySessionIdAndJoinCommandId(sessionId, commandId))
+                .thenReturn(Optional.of(existing("Robo", "Bolt", AVATAR)));
+
+        assertThatThrownBy(() -> service.joinSession(join("Robo", "Bolt", AVATAR)))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo(ProblemCode.SESSION_NOT_JOINABLE));
+
+        when(sessions.findByCode(CODE)).thenReturn(Optional.of(snapshot(SessionStatus.LOBBY, 0, NOW)));
+        when(sessions.lockForPlayerCommand(sessionId)).thenReturn(new SessionState(SessionStatus.LOBBY, 0, false, 9L));
+        assertThatThrownBy(() -> service.joinSession(join("Robo", "Bolt", AVATAR)))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo(ProblemCode.SESSION_NOT_JOINABLE));
+
+        verify(authService, never()).issueParticipantToken(any(), any(), any());
+        verifyNoInteractions(events, statusPublisher);
+
+        joinable(SessionStatus.FINISHED, 2, false);
+        assertThat(service.joinSession(join("Robo", "Bolt", AVATAR)).replayed()).isTrue();
+        verify(authService).issueParticipantToken(participantId, sessionId, EXPIRES);
     }
 
     @Test
