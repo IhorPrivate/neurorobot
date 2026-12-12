@@ -11,11 +11,12 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ua.nure.neurorobot.ai.LayerKind;
 import ua.nure.neurorobot.attempts.service.AttemptQuery;
 import ua.nure.neurorobot.attempts.service.AttemptTotals;
 import ua.nure.neurorobot.infra.config.NeurorobotProperties;
-import ua.nure.neurorobot.models.dto.ModelDto;
+import ua.nure.neurorobot.infra.error.ApiException;
+import ua.nure.neurorobot.infra.error.ProblemCode;
+import ua.nure.neurorobot.models.dto.ModelVersionSummaryDto;
 import ua.nure.neurorobot.models.service.ModelQuery;
 import ua.nure.neurorobot.participants.dto.ParticipantDto;
 import ua.nure.neurorobot.participants.dto.ParticipantStatus;
@@ -110,7 +111,7 @@ public class DefaultAdminDashboardService implements AdminDashboardService {
             UUID pid = p.participantId();
             PlayerContext context = participants.context(pid);
             List<StageProgressDto> stages = participants.stages(pid);
-            ModelDto model = models.current(pid);
+            ModelVersionSummaryDto model = currentVersion(pid, context.currentModelId());
             List<StageScoreDto> stageScores = scoreQuery.stageScores(pid);
             DashboardParticipantDto row = new DashboardParticipantDto(p, context.activity().stage(), stages,
                     context.walletBalance(), context.currentModelId(), model.revision(), hiddenSizes(model),
@@ -157,11 +158,15 @@ public class DefaultAdminDashboardService implements AdminDashboardService {
         return new SessionTimerDto(planned, elapsed, clock.effectiveElapsedMs(timing), pauseTotal, remaining);
     }
 
-    private static List<Integer> hiddenSizes(ModelDto model) {
-        return model.architecture().layers().stream()
-                .filter(l -> l.kind() == LayerKind.DENSE)
-                .map(l -> l.units())
-                .toList();
+    private ModelVersionSummaryDto currentVersion(UUID participantId, UUID currentModelId) {
+        List<ModelVersionSummaryDto> history = models.history(participantId);
+        return history.stream().filter(v -> v.id().equals(currentModelId)).findFirst()
+                .orElseGet(() -> history.stream().filter(v -> Boolean.TRUE.equals(v.current())).findFirst()
+                        .orElseThrow(() -> new ApiException(ProblemCode.NO_MODEL, "The participant has no model.")));
+    }
+
+    private static List<Integer> hiddenSizes(ModelVersionSummaryDto model) {
+        return model.hiddenLayerSizes();
     }
 
     private static BigDecimal overallScore(LeaderboardView leaderboard, UUID participantId) {
