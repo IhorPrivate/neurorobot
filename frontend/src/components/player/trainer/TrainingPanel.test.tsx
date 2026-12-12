@@ -119,6 +119,9 @@ describe('TrainingPanel', () => {
     names.forEach((name) => {
       expect(radio(new RegExp(`^${name}`))).toBeEnabled();
     });
+    await user.click(radio(new RegExp(`^${STRATEGY_NAMES.CAUTIOUS}`)));
+    await user.click(screen.getByRole('button', { name: START }));
+    expect(startTraining).toHaveBeenLastCalledWith(expect.objectContaining({ packKey: 'pack-50', strategy: 'CAUTIOUS' }));
   });
 
   // Red when progress is read from anything but the events, the chart gets no point per window, PAUSED is not told,
