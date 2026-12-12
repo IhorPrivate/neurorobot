@@ -1,0 +1,51 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+
+import { PROBLEM_TEXTS, SHELL_TEXTS } from '@/constants/playerTexts';
+import { recoverParticipant } from '@/services/participantService';
+import { aProblem } from '@/test/playerBuilders';
+
+import { RecoverPage } from './RecoverPage';
+
+vi.mock('@/services/participantService');
+
+const T = SHELL_TEXTS.RECOVER;
+
+/** The recovery page with a stand-in for the play page. */
+function renderRecover() {
+  return render(
+    <MemoryRouter initialEntries={['/player/recover']}>
+      <Routes>
+        <Route path="/player/recover" element={<RecoverPage />} />
+        <Route path="/player/play" element={<p>Игровая страница</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe('RecoverPage', () => {
+  // Red when the page navigates on a failure too: a wrong code would open a play page with no cookie.
+  it('T36 RECOVERY_FAILED shows its text; success goes to /player/play', async () => {
+    const user = userEvent.setup();
+    vi.mocked(recoverParticipant).mockRejectedValueOnce(aProblem(401, 'RECOVERY_FAILED')).mockResolvedValueOnce({ participantId: 'p1', sessionId: 's1', stateVersion: 3 });
+    renderRecover();
+
+    await user.type(screen.getByLabelText(T.CODE), 'abcd23');
+    await user.type(screen.getByLabelText(T.RECOVERY_CODE), 'kmnp2345');
+    expect(screen.getByLabelText(T.RECOVERY_CODE)).toHaveValue('KMNP-2345');
+    await user.click(screen.getByRole('button', { name: T.SUBMIT }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(PROBLEM_TEXTS.RECOVERY_FAILED);
+    expect(screen.getByRole('heading', { level: 1, name: T.HEADING })).toBeVisible();
+    expect(recoverParticipant).toHaveBeenCalledWith({ sessionCode: 'ABCD23', recoveryCode: 'KMNP-2345' });
+
+    await user.click(screen.getByRole('button', { name: T.SUBMIT }));
+
+    expect(await screen.findByText('Игровая страница')).toBeVisible();
+    await waitFor(() => {
+      expect(recoverParticipant).toHaveBeenCalledTimes(2);
+    });
+  });
+});

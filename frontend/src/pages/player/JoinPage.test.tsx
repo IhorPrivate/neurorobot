@@ -1,0 +1,164 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { PROBLEM_TEXTS, SHELL_TEXTS } from '@/constants/playerTexts';
+import { joinSession, lookupSessionByCode } from '@/services/participantService';
+import { aProblem } from '@/test/playerBuilders';
+import type { SessionLookupResponse } from '@/types';
+
+import { JoinPage } from './JoinPage';
+
+vi.mock('@/services/participantService');
+
+const T = SHELL_TEXTS.JOIN;
+const LOOKUP: SessionLookupResponse = {
+  code: 'ABCD23',
+  status: 'LOBBY',
+  joinable: true,
+  worldTitle: 'Робот-исследователь',
+  participantCount: 4,
+  maxParticipants: 30,
+  avatarOptions: {
+    bodyColors: ['SKY', 'TEAL', 'MINT', 'VIOLET', 'AMBER', 'CORAL'],
+    eyeStyles: ['ROUND', 'OVAL', 'VISOR', 'PIXEL'],
+    details: ['NONE', 'ANTENNA', 'STRIPES', 'BOLTS'],
+  },
+};
+const JOINED = { participantId: 'p1', sessionId: 's1', recoveryCode: 'KMNP-2345', stateVersion: 1 };
+
+/** The join page at `url`, with a stand-in for the play page it leads to. */
+function renderJoin(url = '/player/join?code=ABCD23') {
+  return render(
+    <MemoryRouter initialEntries={[url]}>
+      <Routes>
+        <Route path="/player/join" element={<JoinPage />} />
+        <Route path="/player/play" element={<p>Игровая страница</p>} />
+        <Route path="/player/recover" element={<p>Возвращение</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+/** Types into the three text fields and presses the join button. */
+async function fillAndJoin(user: ReturnType<typeof userEvent.setup>, alias = 'Мышонок', robot = 'Робик'): Promise<void> {
+  await user.type(screen.getByLabelText(T.ALIAS), alias);
+  await user.type(screen.getByLabelText(T.ROBOT_NAME), robot);
+  await user.click(screen.getByRole('button', { name: T.SUBMIT }));
+}
+
+beforeEach(() => {
+  vi.mocked(lookupSessionByCode).mockResolvedValue(LOOKUP);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('JoinPage', () => {
+  // Red when the lookup is sent before the code is complete: a typo would hit the API on every keystroke.
+  it('T32 prefills ?code=ABCD23, shows the world title and head count of the lookup and the real-name warning; an invalid alias shows its field error and sends no request', async () => {
+    const user = userEvent.setup();
+    const view = renderJoin();
+
+    expect(screen.getByRole('heading', { level: 1, name: T.HEADING })).toBeInTheDocument();
+    expect(screen.getByLabelText(T.CODE)).toHaveValue('ABCD23');
+    expect(screen.getByText(T.REAL_NAME_WARNING)).toBeVisible();
+    expect(await screen.findByText('Робот-исследователь: 4 из 30 игроков')).toBeVisible();
+    expect(lookupSessionByCode).toHaveBeenCalledExactlyOnceWith('ABCD23');
+
+    await user.type(screen.getByLabelText(T.ALIAS), 'a');
+    await user.type(screen.getByLabelText(T.ROBOT_NAME), 'Робик');
+    await user.click(screen.getByRole('button', { name: T.SUBMIT }));
+    expect(screen.getByLabelText(T.ALIAS)).toHaveAccessibleDescription(T.ALIAS_INVALID);
+    expect(joinSession).not.toHaveBeenCalled();
+
+    // the lookup waits for a complete code
+    view.unmount();
+    vi.mocked(lookupSessionByCode).mockClear();
+    renderJoin('/player/join');
+    await user.type(screen.getByLabelText(T.CODE), 'abcd2');
+    expect(lookupSessionByCode).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText(T.CODE), '3');
+    await waitFor(() => {
+      expect(lookupSessionByCode).toHaveBeenCalledExactlyOnceWith('ABCD23');
+    });
+  });
+
+  // Red when the default avatar is sent instead of the customizer's choice.
+  it("T33 the customizer's choice changes the preview and goes into the join body", async () => {
+    vi.mocked(joinSession).mockResolvedValue(JOINED);
+    const user = userEvent.setup();
+    renderJoin();
+    await screen.findByText(/4 из 30/);
+    const preview = within(screen.getByRole('group', { name: T.ROBOT_PREVIEW }));
+
+    expect(preview.getByRole('img')).toHaveAttribute('data-body', 'SKY');
+    await user.click(screen.getByRole('radio', { name: 'Коралловый' }));
+    await user.click(screen.getByRole('radio', { name: 'Визор' }));
+    await user.click(screen.getByRole('radio', { name: 'Болты' }));
+    await user.type(screen.getByLabelText(T.ROBOT_NAME), 'Робик');
+    expect(preview.getByRole('img', { name: /Робик/ })).toHaveAttribute('data-body', 'CORAL');
+    await user.type(screen.getByLabelText(T.ALIAS), 'Мышонок');
+    await user.click(screen.getByRole('button', { name: T.SUBMIT }));
+
+    await waitFor(() => {
+      expect(joinSession).toHaveBeenCalledTimes(1);
+    });
+    expect(vi.mocked(joinSession).mock.calls[0]?.[0]).toMatchObject({
+      sessionCode: 'ABCD23',
+      alias: 'Мышонок',
+      robotName: 'Робик',
+      avatar: { bodyColor: 'CORAL', eyeStyle: 'VISOR', detail: 'BOLTS' },
+    });
+  });
+
+  // Red when every refusal is shown at the alias field: a closed session would blame the nickname.
+  it('T34 ALIAS_TAKEN shows its text at the alias field; SESSION_NOT_JOINABLE shows the page text, not at the alias', async () => {
+    const user = userEvent.setup();
+    vi.mocked(joinSession).mockRejectedValueOnce(aProblem(409, 'ALIAS_TAKEN'));
+    const first = renderJoin();
+    await screen.findByText(/4 из 30/);
+
+    await fillAndJoin(user);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(T.ALIAS)).toHaveAccessibleDescription(PROBLEM_TEXTS.ALIAS_TAKEN);
+    });
+    expect(screen.getByLabelText(T.CODE)).not.toHaveAccessibleDescription(PROBLEM_TEXTS.ALIAS_TAKEN);
+    first.unmount();
+
+    vi.mocked(joinSession).mockRejectedValueOnce(aProblem(409, 'SESSION_NOT_JOINABLE'));
+    renderJoin();
+    await screen.findByText(/4 из 30/);
+    await fillAndJoin(user);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(T.CODE)).toHaveAccessibleDescription(PROBLEM_TEXTS.SESSION_NOT_JOINABLE);
+    });
+    expect(screen.getByLabelText(T.ALIAS)).toHaveAccessibleDescription('');
+  });
+
+  // Red when a retry makes a new commandId: the server would count the join twice.
+  it('T35 a network error then success: both requests carry the same commandId; the recovery code is shown; "Начать" goes to /player/play', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(joinSession).mockRejectedValueOnce(new Error('Network Error')).mockResolvedValueOnce(JOINED);
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderJoin();
+    await screen.findByText(/4 из 30/);
+
+    await fillAndJoin(user);
+    await vi.advanceTimersByTimeAsync(1100);
+
+    expect(await screen.findByText('KMNP-2345')).toBeVisible();
+    expect(screen.getByRole('heading', { name: SHELL_TEXTS.RECOVERY.HEADING })).toBeVisible();
+    expect(joinSession).toHaveBeenCalledTimes(2);
+    const ids = vi.mocked(joinSession).mock.calls.map(([body]) => body.commandId);
+    expect(ids[0]).toBe(ids[1]);
+    expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
+
+    await user.click(screen.getByRole('button', { name: SHELL_TEXTS.RECOVERY.START }));
+    expect(await screen.findByText('Игровая страница')).toBeVisible();
+  });
+});
