@@ -1,0 +1,52 @@
+# Moderation fragments for aliases and robot names (spec 16.1, 22.2).
+# One lower-case fragment per line. The checked text is lower-cased, "ё" is read as "е",
+# and spaces, "_" and "-" are removed before the fragments are searched.
+# Russian
+хуй
+хуя
+хуе
+хуи
+пизд
+ебан
+ебат
+ебал
+ебуч
+бляд
+блят
+сука
+суки
+мудак
+мудил
+залуп
+пидор
+пидар
+пидр
+гандон
+шлюх
+долбоеб
+говн
+дроч
+шалав
+# Ukrainian
+пізд
+їбан
+їбат
+їбал
+курв
+підар
+підор
+підр
+хуйл
+срак
+# English
+fuck
+shit
+bitch
+cunt
+whore
+slut
+nigger
+nigga
+faggot
+asshole
+porn
