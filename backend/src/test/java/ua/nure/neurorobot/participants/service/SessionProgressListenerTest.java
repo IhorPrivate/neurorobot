@@ -83,10 +83,10 @@ class SessionProgressListenerTest {
             all.add(participant);
         }
         when(participants.findBySessionIdOrderByJoinedAtAscIdAsc(sessionId)).thenReturn(all);
-        when(stateService.mutate(any(), any())).thenAnswer(invocation -> {
+        org.mockito.Mockito.doAnswer(invocation -> {
             Function<PlayerContext, Object> change = invocation.getArgument(1);
             return change.apply(null);
-        });
+        }).when(stateService).mutate(any(), any());
     }
 
     private static int orderOf(String method, Class<?> event) throws NoSuchMethodException {

@@ -78,8 +78,8 @@ class DefaultPlayerSnapshotServiceTest {
         when(directory.get(participantId)).thenReturn(participant);
         when(directory.stages(participantId)).thenReturn(stages);
         when(sessions.snapshot(sessionId)).thenReturn(sessionSnapshot);
-        when(models.current(participantId)).thenReturn(model);
-        when(scores.playerScores(participantId)).thenReturn(playerScores);
+        org.mockito.Mockito.doReturn(model).when(models).current(participantId);
+        org.mockito.Mockito.doReturn(playerScores).when(scores).playerScores(participantId);
         when(worlds.worldView("robotics", "1.0.0")).thenReturn(worldView);
         when(wallet.ownedUpgradeKeys(participantId)).thenReturn(List.of("sensor-a"));
         when(attempts.active(participantId)).thenReturn(Optional.empty());
@@ -135,10 +135,10 @@ class DefaultPlayerSnapshotServiceTest {
         contextAtStage(2);
         when(scores.playerScores(participantId)).thenThrow(new UnsupportedOperationException("ScoreQuery is a stub"));
         assertThatThrownBy(() -> service.getPlayerSnapshot(participantId)).isInstanceOf(UnsupportedOperationException.class);
-        when(scores.playerScores(participantId)).thenReturn(playerScores);
+        org.mockito.Mockito.doReturn(playerScores).when(scores).playerScores(participantId);
         when(models.current(participantId)).thenThrow(new UnsupportedOperationException("ModelQuery is a stub"));
         assertThatThrownBy(() -> service.getPlayerSnapshot(participantId)).isInstanceOf(UnsupportedOperationException.class);
-        when(models.current(participantId)).thenReturn(model);
+        org.mockito.Mockito.doReturn(model).when(models).current(participantId);
         when(sessions.snapshot(sessionId)).thenThrow(new UnsupportedOperationException("SessionQuery is a stub"));
         assertThatThrownBy(() -> service.getPlayerSnapshot(participantId)).isInstanceOf(UnsupportedOperationException.class);
     }
