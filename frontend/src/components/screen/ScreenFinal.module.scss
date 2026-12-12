@@ -1,0 +1,88 @@
+@use '@/styles/mixins' as m;
+
+.pending {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  text-align: center;
+}
+
+.podium {
+  min-width: 0;
+}
+
+.title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-xl);
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.winner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 10rem;
+  padding: var(--space-3) var(--space-4);
+  text-align: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-l);
+}
+
+.place {
+  color: var(--color-warning);
+  font-size: var(--font-size-l);
+  font-weight: var(--font-weight-bold);
+}
+
+.alias {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.robot {
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.score {
+  font-size: var(--font-size-l);
+  font-variant-numeric: tabular-nums;
+}
+
+@include m.mq(projector) {
+  .pending,
+  .podium {
+    grid-column: 1 / -1;
+  }
+
+  .pending {
+    font-size: var(--font-size-3xl);
+  }
+
+  .title {
+    font-size: var(--font-size-2xl);
+  }
+
+  .list {
+    justify-content: center;
+  }
+
+  .place,
+  .robot,
+  .score {
+    font-size: var(--font-size-xl);
+  }
+
+  .alias {
+    font-size: var(--font-size-2xl);
+  }
+}
