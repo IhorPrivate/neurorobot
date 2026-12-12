@@ -1,0 +1,37 @@
+{
+  "clusters": [
+    {
+      "clusterArn": "arn:aws:ecs:eu-central-1:123456789012:cluster/neurorobot-demo",
+      "clusterName": "neurorobot-demo",
+      "status": "INACTIVE",
+      "registeredContainerInstancesCount": 1,
+      "runningTasksCount": 2,
+      "pendingTasksCount": 0,
+      "activeServicesCount": 2,
+      "statistics": [],
+      "tags": [
+        {
+          "key": "ttl",
+          "value": "2026-12-12T10:00:00Z"
+        }
+      ],
+      "settings": [
+        {
+          "name": "containerInsights",
+          "value": "disabled"
+        }
+      ],
+      "capacityProviders": [
+        "neurorobot-demo-asg"
+      ],
+      "defaultCapacityProviderStrategy": [
+        {
+          "capacityProvider": "neurorobot-demo-asg",
+          "weight": 1,
+          "base": 0
+        }
+      ]
+    }
+  ],
+  "failures": []
+}

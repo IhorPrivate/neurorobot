@@ -1,0 +1,84 @@
+{
+  "taskDefinition": {
+    "taskDefinitionArn": "arn:aws:ecs:eu-central-1:123456789012:task-definition/neurorobot-demo-backend:3",
+    "containerDefinitions": [
+      {
+        "name": "backend",
+        "image": "123456789012.dkr.ecr.eu-central-1.amazonaws.com/neurorobot-demo-backend:0000000000000000000000000000000000000000",
+        "cpu": 0,
+        "memory": 1024,
+        "portMappings": [
+          { "containerPort": 8080, "hostPort": 0, "protocol": "tcp" }
+        ],
+        "essential": true,
+        "environment": [
+          { "name": "NEUROROBOT_AUTH_ADMIN_USERNAME", "value": "admin" },
+          { "name": "NEUROROBOT_COOKIE_SECURE", "value": "false" },
+          { "name": "NEUROROBOT_FILES_BUCKET", "value": "neurorobot-demo-files-123456789012" },
+          { "name": "NEUROROBOT_PUBLIC_BASE_URL", "value": "http://neurorobot-demo-1234567890.eu-central-1.elb.amazonaws.com" },
+          { "name": "SPRING_DATASOURCE_URL", "value": "jdbc:postgresql://neurorobot-demo.cabcdefghijk.eu-central-1.rds.amazonaws.com:5432/neurorobot" },
+          { "name": "SPRING_DATASOURCE_USERNAME", "value": "neurorobot" },
+          { "name": "SPRING_PROFILES_ACTIVE", "value": "aws" }
+        ],
+        "mountPoints": [],
+        "volumesFrom": [],
+        "secrets": [
+          { "name": "NEUROROBOT_AUTH_ADMIN_PASSWORD", "valueFrom": "arn:aws:secretsmanager:eu-central-1:123456789012:secret:neurorobot-demo-app-AbCdEf:adminPassword::" },
+          { "name": "NEUROROBOT_AUTH_RECOVERYPEPPER", "valueFrom": "arn:aws:secretsmanager:eu-central-1:123456789012:secret:neurorobot-demo-app-AbCdEf:recoveryPepper::" },
+          { "name": "SPRING_DATASOURCE_PASSWORD", "valueFrom": "arn:aws:secretsmanager:eu-central-1:123456789012:secret:rds!db-0a1b2c3d-1111-2222-3333-444455556666-GhIjKl:password::" }
+        ],
+        "healthCheck": {
+          "command": ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"],
+          "interval": 15,
+          "timeout": 5,
+          "retries": 4,
+          "startPeriod": 60
+        },
+        "logConfiguration": {
+          "logDriver": "awslogs",
+          "options": {
+            "awslogs-group": "/neurorobot-demo/backend",
+            "awslogs-region": "eu-central-1",
+            "awslogs-stream-prefix": "ecs"
+          }
+        },
+        "systemControls": []
+      },
+      {
+        "name": "sidecar",
+        "image": "public.ecr.aws/docker/library/busybox:1.37",
+        "cpu": 0,
+        "memory": 64,
+        "portMappings": [],
+        "essential": false,
+        "environment": [],
+        "mountPoints": [],
+        "volumesFrom": []
+      }
+    ],
+    "family": "neurorobot-demo-backend",
+    "taskRoleArn": "arn:aws:iam::123456789012:role/neurorobot-demo-backend-task",
+    "executionRoleArn": "arn:aws:iam::123456789012:role/neurorobot-demo-task-execution",
+    "networkMode": "bridge",
+    "revision": 3,
+    "volumes": [],
+    "status": "ACTIVE",
+    "requiresAttributes": [
+      { "name": "com.amazonaws.ecs.capability.logging-driver.awslogs" },
+      { "name": "ecs.capability.execution-role-awslogs" },
+      { "name": "com.amazonaws.ecs.capability.ecr-auth" },
+      { "name": "com.amazonaws.ecs.capability.docker-remote-api.1.19" },
+      { "name": "ecs.capability.secrets.asm.environment-variables" },
+      { "name": "ecs.capability.container-health-check" }
+    ],
+    "placementConstraints": [],
+    "compatibilities": ["EC2"],
+    "requiresCompatibilities": ["EC2"],
+    "registeredAt": "2026-12-09T08:15:42.123000+00:00",
+    "registeredBy": "arn:aws:sts::123456789012:assumed-role/neurorobot-github-deploy/cd-123456"
+  },
+  "tags": [
+    { "key": "app", "value": "neurorobot" },
+    { "key": "env", "value": "demo" }
+  ]
+}

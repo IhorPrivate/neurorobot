@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Test stub of psql: see stub-lib.bash. Every call answers from psql.<k>.
+set -uo pipefail
+here="$(dirname "${BASH_SOURCE[0]}")"
+source "$here/stub-lib.bash"
+
+stub_log "psql $*"
+stub_answer "psql"

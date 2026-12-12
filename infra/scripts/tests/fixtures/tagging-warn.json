@@ -1,0 +1,31 @@
+{
+  "PaginationToken": "",
+  "ResourceTagMappingList": [
+    {
+      "ResourceARN": "arn:aws:rds:eu-central-1:123456789012:snapshot:manual-before-demo",
+      "Tags": [
+        {
+          "Key": "app",
+          "Value": "neurorobot"
+        },
+        {
+          "Key": "env",
+          "Value": "demo"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:secretsmanager:eu-central-1:123456789012:secret:rds!db-0a1b2c3d-1111-2222-3333-444455556666-GhIjKl",
+      "Tags": [
+        {
+          "Key": "app",
+          "Value": "neurorobot"
+        },
+        {
+          "Key": "env",
+          "Value": "demo"
+        }
+      ]
+    }
+  ]
+}
