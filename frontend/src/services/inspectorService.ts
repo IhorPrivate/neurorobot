@@ -1,4 +1,4 @@
-import { FEATURE } from '@/constants/features';
+import { http } from './httpClient';
 import type {
   AttemptListResponse,
   AttemptReplay,
@@ -7,16 +7,18 @@ import type {
   ModelDto,
   ModelHistoryResponse,
 } from '@/types';
-import { notImplemented } from '@/utils/notImplemented';
 
 import type { TraceQuery } from './modelService';
 
 /*
  * Read-only teacher routes for the model and attempts of one participant.
- * Stubs of the skeleton: signatures are frozen (docs/architecture.md f.1), bodies belong to
- * feature/14-admin-app. Every function returns the response body; a non-2xx answer rejects with
+ * Signatures are frozen (docs/architecture.md f.1). Every function returns the response body; a non-2xx answer rejects with
  * `ApiProblem`. Mutations await `ensureCsrf()` first. Paths are relative to /api/v1.
  */
+
+/** Path prefix of one participant's inspector routes; ids are encoded. */
+const base = (sessionId: string, participantId: string): string =>
+  `/admin/sessions/${encodeURIComponent(sessionId)}/participants/${encodeURIComponent(participantId)}`;
 
 /**
  * `GET /admin/sessions/{sessionId}/participants/{participantId}/model` (operation `inspectModel`).
@@ -27,7 +29,9 @@ import type { TraceQuery } from './modelService';
  * @param modelId - one version; the current model when omitted
  */
 export function inspectModel(sessionId: string, participantId: string, modelId?: string): Promise<ModelDto> {
-  return notImplemented(FEATURE.ADMIN_APP, sessionId, participantId, modelId);
+  return http
+    .get<ModelDto>(`${base(sessionId, participantId)}/model`, { params: modelId === undefined ? undefined : { modelId } })
+    .then((response) => response.data);
 }
 
 /**
@@ -38,7 +42,7 @@ export function inspectModel(sessionId: string, participantId: string, modelId?:
  * @param participantId - id of the participant
  */
 export function inspectModelVersions(sessionId: string, participantId: string): Promise<ModelHistoryResponse> {
-  return notImplemented(FEATURE.ADMIN_APP, sessionId, participantId);
+  return http.get<ModelHistoryResponse>(`${base(sessionId, participantId)}/model/versions`).then((response) => response.data);
 }
 
 /**
@@ -54,7 +58,9 @@ export function inspectModelDiff(
   participantId: string,
   params?: { from?: string; to?: string },
 ): Promise<ModelDiffResponse> {
-  return notImplemented(FEATURE.ADMIN_APP, sessionId, participantId, params);
+  return http
+    .get<ModelDiffResponse>(`${base(sessionId, participantId)}/model/diff`, { params })
+    .then((response) => response.data);
 }
 
 /**
@@ -70,7 +76,10 @@ export function inspectDecisionTrace(
   participantId: string,
   query: TraceQuery,
 ): Promise<DecisionTraceResponse> {
-  return notImplemented(FEATURE.ADMIN_APP, sessionId, participantId, query);
+  const params = 'attemptId' in query ? { attemptId: query.attemptId, stepNo: query.stepNo } : { observation: query.observation.join(','), modelId: query.modelId };
+  return http
+    .get<DecisionTraceResponse>(`${base(sessionId, participantId)}/model/trace`, { params })
+    .then((response) => response.data);
 }
 
 /**
@@ -82,7 +91,9 @@ export function inspectDecisionTrace(
  * @param stage - one stage; both stages when omitted
  */
 export function inspectAttempts(sessionId: string, participantId: string, stage?: 1 | 2): Promise<AttemptListResponse> {
-  return notImplemented(FEATURE.ADMIN_APP, sessionId, participantId, stage);
+  return http
+    .get<AttemptListResponse>(`${base(sessionId, participantId)}/attempts`, { params: stage === undefined ? undefined : { stage } })
+    .then((response) => response.data);
 }
 
 /**
@@ -94,5 +105,7 @@ export function inspectAttempts(sessionId: string, participantId: string, stage?
  * @param attemptId - id of the attempt
  */
 export function inspectAttemptReplay(sessionId: string, participantId: string, attemptId: string): Promise<AttemptReplay> {
-  return notImplemented(FEATURE.ADMIN_APP, sessionId, participantId, attemptId);
+  return http
+    .get<AttemptReplay>(`${base(sessionId, participantId)}/attempts/${encodeURIComponent(attemptId)}/replay`)
+    .then((response) => response.data);
 }
