@@ -1,0 +1,227 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { PROBLEM_TEXTS } from '@/constants/playerTexts';
+import { STRATEGY_NAMES, TRAINER_TEXTS, TRAINING_STATUS_TEXTS } from '@/constants/trainerTexts';
+import { UI_TEXTS } from '@/constants/uiTexts';
+import { PlayerProvider } from '@/context/PlayerContext';
+import { getModelDiff } from '@/services/modelService';
+import { getPlayerSnapshot } from '@/services/participantService';
+import { PLAYER_QUEUE } from '@/services/realtimeClient';
+import { startTraining } from '@/services/trainingService';
+import { getShopCatalogue } from '@/services/walletService';
+import { fakeClients, lastFakeClient, resetFakeRealtime } from '@/test/fakes/fakeRealtime';
+import {
+  aPlayerSnapshot,
+  aProblem,
+  aShopItem,
+  aStageProgress,
+  aTrainingJob,
+  renderWithPlayer,
+} from '@/test/playerBuilders';
+import { aDiff, anEvent } from '@/test/uiKitBuilders';
+import type { PlayerSnapshot, TrainingSummaryDto } from '@/types';
+
+import { TrainingPanel } from './TrainingPanel';
+
+vi.mock('@/services/walletService');
+vi.mock('@/services/trainingService');
+vi.mock('@/services/modelService');
+vi.mock('@/services/participantService');
+vi.mock('@/services/realtimeClient', async (importOriginal) => {
+  const original = await importOriginal<Record<string, unknown>>();
+  const fakes = await import('@/test/fakes/fakeRealtime');
+  return { ...original, createRealtimeClient: fakes.createFakeRealtimeClient };
+});
+
+const START = TRAINER_TEXTS.TRAINING.START;
+const SMALL = aShopItem({ key: 'pack-50', kind: 'TRAINING_PACK', title: 'Малый пакет', description: '50 попыток', price: 10, episodes: 50, stages: [1, 2], observationKey: null });
+const BIG = aShopItem({ key: 'pack-500', kind: 'TRAINING_PACK', title: 'Большой пакет', description: '500 попыток', price: 90, episodes: 500, stages: [1, 2], observationKey: null });
+const SENSOR = aShopItem({ key: 'sensor-left', stages: [2] });
+const NO_SUMMARY: TrainingSummaryDto = { meanReward: null, successRate: null, firstQuarterSuccessRate: null, lastQuarterSuccessRate: null, meanSteps: null };
+
+/** The reply to `startTraining`: a fresh job and the charged balance. */
+function started(balance: number): Awaited<ReturnType<typeof startTraining>> {
+  return { stateVersion: 8, job: aTrainingJob({ status: 'QUEUED', completedEpisodes: 0 }), walletBalance: balance, transaction: null };
+}
+
+/** The radio with the given name part, the label text included (title, description and reason). */
+function radio(name: string | RegExp): HTMLInputElement {
+  return screen.getByRole('radio', { name });
+}
+
+/** The real provider (reducer, sync, fake socket) around the panel; the server answers with `server.snapshot`. */
+async function renderLive(server: { snapshot: PlayerSnapshot }): Promise<void> {
+  vi.mocked(getPlayerSnapshot).mockImplementation(() => Promise.resolve(server.snapshot));
+  render(
+    <MemoryRouter initialEntries={['/player/play']}>
+      <PlayerProvider>
+        <TrainingPanel />
+      </PlayerProvider>
+    </MemoryRouter>,
+  );
+  await screen.findByRole('button', { name: START });
+  await waitFor(() => {
+    expect(fakeClients).not.toHaveLength(0);
+  });
+  act(() => {
+    lastFakeClient().setStatus('online');
+  });
+  await waitFor(() => {
+    expect(getPlayerSnapshot).toHaveBeenCalledTimes(2);
+  });
+}
+
+beforeEach(() => {
+  resetFakeRealtime();
+  vi.mocked(getShopCatalogue).mockResolvedValue({ stage: 1, walletBalance: 100, items: [SMALL, BIG, SENSOR] });
+});
+
+describe('TrainingPanel', () => {
+  // Red when a strategy carries another name than the specification's, every strategy is enabled at stage 1,
+  // or the start sends other keys than the chosen pack and strategy.
+  it('T69 TrainingPanel: the three strategies by the specification\'s names; at stage 1 only "Исследователь" enabled; start sends packKey and strategy', async () => {
+    const user = userEvent.setup();
+    vi.mocked(startTraining).mockResolvedValue(started(90));
+    const stage1 = renderWithPlayer(<TrainingPanel />);
+
+    await screen.findByText(/Малый пакет/);
+    const names = [STRATEGY_NAMES.EXPLORER, STRATEGY_NAMES.CAUTIOUS, STRATEGY_NAMES.REWARD_SEEKER];
+    expect(names).toEqual(['Исследователь', 'Осторожный', 'Ориентированный на награду']);
+    const [explorer, cautious, seeker] = names.map((name) => radio(new RegExp(`^${name}`)));
+    expect(explorer).toBeEnabled();
+    expect(explorer).toBeChecked();
+    expect(cautious).toBeDisabled();
+    expect(seeker).toBeDisabled();
+    expect(screen.getAllByText(TRAINER_TEXTS.TRAINING.STRATEGY_LOCKED)).toHaveLength(2);
+    expect(screen.queryByText(/Левый датчик/)).not.toBeInTheDocument();
+
+    await user.click(radio(/Большой пакет/));
+    await user.click(screen.getByRole('button', { name: START }));
+
+    expect(startTraining).toHaveBeenCalledTimes(1);
+    expect(startTraining).toHaveBeenCalledWith({
+      commandId: expect.stringMatching(/^[0-9a-f-]{36}$/) as string,
+      expectedStateVersion: 7,
+      packKey: 'pack-500',
+      strategy: 'EXPLORER',
+    });
+    await waitFor(() => {
+      expect(stage1.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'state/patched', patch: expect.objectContaining({ walletBalance: 90 }) as unknown }));
+    });
+    stage1.unmount();
+
+    // Stage 2 opens all three.
+    renderWithPlayer(<TrainingPanel />, { snapshot: aPlayerSnapshot({ stage: 2, stages: [aStageProgress(1, { status: 'CLOSED' }), aStageProgress(2, { status: 'OPEN' })] }) });
+    await screen.findByText(/Малый пакет/);
+    names.forEach((name) => {
+      expect(radio(new RegExp(`^${name}`))).toBeEnabled();
+    });
+  });
+
+  // Red when progress is read from anything but the events, the chart gets no point per window, PAUSED is not told,
+  // or the diff of a finished job is asked against the current model instead of the job's input and output.
+  it('T70 TrainingPanel: training.progress events show episodes and percent and add chart points; PAUSED shows the pause text; training.finished COMPLETED shows the honest summary and requests the diff of input and output model', async () => {
+    const server = { snapshot: aPlayerSnapshot() };
+    vi.mocked(getModelDiff).mockResolvedValue(aDiff({ fromModelId: 'in-model', toModelId: server.snapshot.currentModel.id, changedCount: 5 }));
+    await renderLive(server);
+    const participantId = server.snapshot.participantId;
+    const progress = (completed: number, window: { from: number; to: number; reward: number; success: number } | null, status: 'RUNNING' | 'PAUSED' = 'RUNNING') =>
+      anEvent('training.progress', 5, {
+        participantId,
+        jobId: 'job-1',
+        status,
+        requestedEpisodes: 100,
+        completedEpisodes: completed,
+        epsilon: 0.4,
+        window: window === null ? null : { fromEpisode: window.from, toEpisode: window.to, meanReward: window.reward, successRate: window.success, meanSteps: 9 },
+        summary: NO_SUMMARY,
+      });
+    const chartLine = (): number => (document.querySelector('polyline')?.getAttribute('points') ?? '').split(' ').filter((p) => p !== '').length;
+
+    act(() => {
+      lastFakeClient().emit(PLAYER_QUEUE, progress(20, { from: 1, to: 20, reward: 1.5, success: 0.25 }));
+    });
+    expect(await screen.findByText(TRAINER_TEXTS.TRAINING.EPISODES(20, 100))).toBeVisible();
+    expect(screen.getByText(TRAINER_TEXTS.TRAINING.PERCENT(20))).toBeVisible();
+    expect(screen.getByText(TRAINING_STATUS_TEXTS.RUNNING)).toBeVisible();
+    expect(screen.getByRole('progressbar', { name: TRAINER_TEXTS.TRAINING.EPISODES(20, 100) })).toHaveAttribute('value', '20');
+    expect(screen.getByRole('button', { name: START })).toBeDisabled();
+    expect(screen.getByRole('button', { name: START })).toHaveAccessibleDescription(TRAINER_TEXTS.TRAINING.BUSY);
+    expect(chartLine()).toBe(1);
+
+    act(() => {
+      lastFakeClient().emit(PLAYER_QUEUE, progress(40, { from: 21, to: 40, reward: 2, success: 0.5 }));
+    });
+    expect(await screen.findByText(TRAINER_TEXTS.TRAINING.EPISODES(40, 100))).toBeVisible();
+    expect(screen.getByText(TRAINER_TEXTS.TRAINING.PERCENT(40))).toBeVisible();
+    expect(chartLine()).toBe(2);
+    expect(screen.getByText(`${UI_TEXTS.CHART.EPISODE} 40`)).toBeVisible();
+
+    act(() => {
+      lastFakeClient().emit(PLAYER_QUEUE, progress(40, null, 'PAUSED'));
+    });
+    expect(await screen.findByText(TRAINER_TEXTS.TRAINING.PAUSED)).toBeVisible();
+    expect(chartLine()).toBe(2);
+
+    const output = server.snapshot.currentModel.id;
+    const done = aTrainingJob({
+      id: 'job-1',
+      status: 'COMPLETED',
+      completedEpisodes: 100,
+      inputModelId: 'in-model',
+      outputModelId: output,
+      finishedAt: '2026-12-10T09:30:00Z',
+      summary: { meanReward: 2, successRate: 0.5, firstQuarterSuccessRate: 0.2, lastQuarterSuccessRate: 0.6, meanSteps: 9 },
+    });
+    server.snapshot = aPlayerSnapshot({ version: 8, lastTraining: done, walletBalance: 100 });
+    act(() => {
+      lastFakeClient().emit(PLAYER_QUEUE, anEvent('training.finished', 5, { participantId, stateVersion: 8, job: done, refundedAmount: 0, walletBalance: 100 }));
+    });
+
+    const summary = await screen.findByRole('region', { name: TRAINER_TEXTS.SUMMARY.HEADING });
+    expect(summary).toHaveTextContent(TRAINING_STATUS_TEXTS.COMPLETED);
+    expect(summary).toHaveTextContent(`${TRAINER_TEXTS.SUMMARY.FIRST_QUARTER}20 %`);
+    expect(summary).toHaveTextContent(`${TRAINER_TEXTS.SUMMARY.LAST_QUARTER}60 %`);
+    expect(summary).toHaveTextContent(TRAINER_TEXTS.TRAINING.NO_GUARANTEE);
+    expect(await within(summary).findByText(TRAINER_TEXTS.TRAINING.CHANGED(5))).toBeVisible();
+    expect(getModelDiff).toHaveBeenCalledWith({ from: 'in-model', to: output });
+  });
+
+  // Red when the refund is hidden: the failed job must say that the points came back.
+  it('T71 TrainingPanel: FAILED with a refund shows the refund text and the balance', async () => {
+    const failed = aTrainingJob({ status: 'FAILED', cost: 90, errorCode: 'INTERNAL', completedEpisodes: 10 });
+    renderWithPlayer(<TrainingPanel />, { snapshot: aPlayerSnapshot({ lastTraining: failed, walletBalance: 100 }) });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(TRAINER_TEXTS.TRAINING.FAILED(90));
+    // The panel does not print the balance; the refunded balance shows in what can be bought again.
+    expect(radio(/Большой пакет/)).toBeEnabled();
+    expect(screen.getByRole('button', { name: START })).toBeEnabled();
+  });
+
+  // Red when the affordability test is inverted (`<` for `>`), or a server 422 shows nothing.
+  it('T72 TrainingPanel: a pack dearer than the balance is disabled with "не хватает очков"; a server 422 shows its text', async () => {
+    const user = userEvent.setup();
+    vi.mocked(startTraining).mockRejectedValue(aProblem(422, 'INSUFFICIENT_BALANCE'));
+    const poor = renderWithPlayer(<TrainingPanel />, { snapshot: aPlayerSnapshot({ walletBalance: 50 }) });
+    await screen.findByText(/Малый пакет/);
+
+    expect(radio(/Большой пакет/)).toBeDisabled();
+    expect(radio(/Большой пакет/).closest('label')).toHaveTextContent(TRAINER_TEXTS.TRAINING.NOT_ENOUGH);
+    expect(radio(/Малый пакет/)).toBeEnabled();
+    expect(radio(/Малый пакет/)).toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: START }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(PROBLEM_TEXTS.INSUFFICIENT_BALANCE);
+    poor.unmount();
+
+    renderWithPlayer(<TrainingPanel />, { snapshot: aPlayerSnapshot({ walletBalance: 5 }) });
+    await screen.findByText(/Малый пакет/);
+    expect(radio(/Малый пакет/)).toBeDisabled();
+    expect(screen.getByRole('button', { name: START })).toBeDisabled();
+    expect(screen.getByRole('button', { name: START })).toHaveAccessibleDescription(TRAINER_TEXTS.SHOP.NOT_ENOUGH);
+  });
+});

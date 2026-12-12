@@ -33,7 +33,7 @@ describe('WalletHistoryList', () => {
     vi.mocked(getWalletHistory).mockResolvedValue({
       balance: 110,
       transactions: [
-        aTransaction({ id: 't-2', amount: -30, balanceAfter: 110, reason: 'TRAINING_PURCHASE', sourceType: 'TRAINING' }),
+        aTransaction({ id: 't-2', amount: -30, balanceAfter: 110, reason: 'TRAINING_PURCHASE', sourceType: 'TRAINING_JOB' }),
         aTransaction({ id: 't-1', amount: 40, balanceAfter: 140, reason: 'FIRST_SUCCESS' }),
       ],
     });
