@@ -4,6 +4,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +21,8 @@ import ua.nure.neurorobot.participants.service.ParticipantStatusPublisher.Status
  */
 @Component
 public class PresenceListener {
+
+    private static final Logger LOG = LoggerFactory.getLogger(PresenceListener.class);
 
     private final ParticipantRepository participants;
     private final ParticipantStatusPublisher statusPublisher;
@@ -49,7 +53,11 @@ public class PresenceListener {
         boolean wasOnline = ParticipantMapper.online(found.get(), now, presenceTimeout);
         participants.updateConnection(event.participantId(), event.connected(), now);
         if (event.connected() && !wasOnline) {
-            statusPublisher.publishPresence(event.participantId(), StatusChange.ONLINE, true, now);
+            try {
+                statusPublisher.publishPresence(event.participantId(), StatusChange.ONLINE, true, now);
+            } catch (RuntimeException e) {
+                LOG.warn("Presence status of session {} was not published: {}", event.sessionId(), e.getClass().getSimpleName());
+            }
         }
     }
 }
