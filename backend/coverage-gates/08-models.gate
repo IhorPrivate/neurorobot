@@ -3,3 +3,5 @@ ua.nure.neurorobot.models.service.*
 ua.nure.neurorobot.models.config.*
 !ua.nure.neurorobot.models.service.NewModelVersion
 !ua.nure.neurorobot.models.service.RecordedStep
+# ModelSeeds: the catch of NoSuchAlgorithmException (SHA-256 is mandatory in every JVM) cannot be reached by a test
+ua.nure.neurorobot.models.service.ModelSeeds lines=60
