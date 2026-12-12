@@ -160,6 +160,10 @@ class SessionProgressListenerTest {
         assertThat(member.state().getCurrentStage()).isEqualTo(2);
         verify(head).changeStatus(member.id(), ParticipantStatus.PLAYING);
 
+        listener.onStageUnlocked(new StageUnlocked(sessionId, adminId, 5L, 3, 0, NOW));
+        when(stageRows.findById(new StageProgressId(member.id(), 1))).thenReturn(Optional.empty());
+        listener.onStageUnlocked(new StageUnlocked(sessionId, adminId, 5L, 1, 3, NOW));
+
         Member reopened = member(StageStatus.CLOSED, StageStatus.OPEN, 2);
         sessionHas(reopened);
         listener.onStageUnlocked(new StageUnlocked(sessionId, adminId, 6L, 2, 2, NOW));
