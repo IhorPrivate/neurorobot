@@ -1,0 +1,6 @@
+{
+  "clusters": [],
+  "failures": [
+    { "arn": "arn:aws:ecs:eu-central-1:123456789012:cluster/neurorobot-demo", "reason": "MISSING" }
+  ]
+}

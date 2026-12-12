@@ -1,0 +1,10 @@
+{
+  "CommandId": "5a1b2c3d-1111-2222-3333-444455556666",
+  "InstanceId": "i-0123456789abcdef0",
+  "DocumentName": "AWS-RunShellScript",
+  "Status": "Failed",
+  "StatusDetails": "Failed",
+  "ResponseCode": 3,
+  "StandardOutputContent": "pg_dump major 17, server major 18\n",
+  "StandardErrorContent": "pg_dump 17 is older than server 18: refusing to dump\n"
+}

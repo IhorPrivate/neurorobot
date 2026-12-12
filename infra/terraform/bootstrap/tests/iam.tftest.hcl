@@ -247,3 +247,12 @@ run "b18_deploy_kms_describe" {
     error_message = "B18: the deploy role needs kms:DescribeKey for RDS ManageMasterUserPassword"
   }
 }
+
+run "b19_deploy_tag_get_resources" {
+  command = plan
+
+  assert {
+    condition     = contains(flatten([one([for s in jsondecode(aws_iam_policy.github_deploy.policy).Statement : s if s.Sid == "EnvServices"]).Action]), "tag:GetResources")
+    error_message = "B19: the deploy role needs tag:GetResources for the leftover check"
+  }
+}

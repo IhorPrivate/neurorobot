@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Test stub of curl: see stub-lib.bash. Key: curl.<last path segment of the URL>, e.g. curl.healthz, curl.csrf
+set -uo pipefail
+here="$(dirname "${BASH_SOURCE[0]}")"
+source "$here/stub-lib.bash"
+
+stub_log "curl $*"
+url=""
+out=""
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do
+  case "${args[$i]}" in
+    http://* | https://*) url="${args[$i]}" ;;
+    -o) out="${args[$((i + 1))]}" ;;
+  esac
+done
+if ! stub_next "curl.${url##*/}"; then
+  exit 99
+fi
+if [[ -e "$STUB_FILE" ]]; then
+  if [[ -n "$out" ]]; then
+    cat "$STUB_FILE" > "$out"
+  else
+    cat "$STUB_FILE"
+  fi
+fi
+exit "$STUB_CODE"
