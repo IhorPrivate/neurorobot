@@ -1,9 +1,24 @@
 import type { ReactElement } from 'react';
+import { Link } from 'react-router';
 
-import { PagePlaceholder } from '@/components/PagePlaceholder/PagePlaceholder';
-import { FEATURE } from '@/constants/features';
+import { AppShell } from '@/components/layout/AppShell';
+import { AttemptHistoryList } from '@/components/player/attempts/AttemptHistoryList';
+import { ARCHITECT_TEXTS as T } from '@/constants/architectTexts';
+import { ROUTES } from '@/constants/routes';
 
-/** `/player/history`: own attempts of both stages. Placeholder until feature/13-player-app. */
+import styles from './HistoryPage.module.scss';
+
+/** `/player/history`: own attempts of both stages. */
 export function HistoryPage(): ReactElement {
-  return <PagePlaceholder title="My attempts" owner={FEATURE.PLAYER_APP} />;
+  return (
+    <AppShell
+      header={
+        <Link className={styles.back} to={ROUTES.PLAYER_PLAY}>
+          {T.HISTORY.BACK_TO_GAME}
+        </Link>
+      }
+    >
+      <AttemptHistoryList />
+    </AppShell>
+  );
 }
