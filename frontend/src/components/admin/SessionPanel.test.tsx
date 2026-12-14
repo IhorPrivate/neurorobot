@@ -221,10 +221,14 @@ describe('SessionPanel live', () => {
     expect(screen.getByText('Тише', { selector: 'p' })).toBeInTheDocument();
     expect(screen.getByText(new RegExp(ADMIN_TEXTS.PANEL.STATUS_PAUSED))).toBeInTheDocument();
 
+    // The refetch a session event starts is held back, so only the event itself can bring the button back.
     server = aSessionOf(7, { paused: false });
+    const held = deferred<ReturnType<typeof aDashboard>>();
+    vi.mocked(getAdminDashboard).mockReturnValueOnce(held.promise);
     act(() => { lastFakeClient().emit('/topic/session.s1', anEvent('session.resumed', 7, { session: server })); });
     expect(await screen.findByRole('button', { name: ADMIN_TEXTS.CONTROLS.PAUSE })).toBeEnabled();
     expect(screen.queryByRole('button', { name: ADMIN_TEXTS.CONTROLS.RESUME })).not.toBeInTheDocument();
+    await act(async () => { held.resolve(aDashboard({ session: server })); await Promise.resolve(); });
   });
 
   // Red when the stale version is reused after a conflict.

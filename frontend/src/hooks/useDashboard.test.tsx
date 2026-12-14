@@ -136,6 +136,8 @@ describe('useDashboard events', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
 
     expect(getAdminDashboard).toHaveBeenCalledTimes(1);
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(getAdminDashboard).toHaveBeenCalledTimes(1);
     expect(hook.result.current.dashboard?.analytics.attemptsTotal).toBe(3);
     expect(hook.result.current.dashboard?.session.version).toBe(5);
     expect(hook.result.current.dashboard?.participants).toHaveLength(1);

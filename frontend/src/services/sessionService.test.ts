@@ -33,7 +33,7 @@ describe('sessionService commands', () => {
     ['unlock', { ...COMMAND, stage: 2 }],
     ['finish', COMMAND],
     ['cancel', COMMAND],
-  ] as const)('T03 %s POSTs /admin/sessions/{id}/%s with the given body after /csrf', async (verb, body) => {
+  ] as const)('T03 %s POSTs /admin/sessions/{id}/<verb> with the given body after /csrf', async (verb, body) => {
     const snapshot = aSessionOf(6);
     const service = await load(() => ({ status: 200, data: snapshot }));
     const call = {
