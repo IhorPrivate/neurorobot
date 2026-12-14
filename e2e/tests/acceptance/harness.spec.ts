@@ -13,7 +13,7 @@ import { WAIT } from '../../support/poll';
 
 test.describe('harness canary', () => {
   test.describe('H01 fixtures work on the real stack', () => {
-    test.use({ pupilNames: [{ alias: 'Анна', robotName: 'Робот Анны' }, { alias: 'Борис', robotName: 'Робот Бориса' }] });
+    test.use({ pupilNames: { list: [{ alias: 'Анна', robotName: 'Робот Анны' }, { alias: 'Борис', robotName: 'Робот Бориса' }] } });
 
     test('H01 a lobby session with two pupils is visible to the teacher, the pupils and the projector', { tag: ['@stack', '@acceptance', '@handover'] }, async ({
       teacher,
@@ -65,7 +65,7 @@ test.describe('harness canary', () => {
     test.use({
       pupilCount: 5,
       sessionStage: 2,
-      pupilNames: ['Direct', 'Hazard', 'Both', 'Turning', 'Slow'].map((alias) => ({ alias })),
+      pupilNames: { list: ['Direct', 'Hazard', 'Both', 'Turning', 'Slow'].map((alias) => ({ alias })) },
     });
 
     test('H02 every field of ExpectedRun for REF_DIRECT, REF_HAZARD, REF_BOTH, TURNING and SLOW_CLEAN', { tag: ['@stack', '@acceptance', '@handover'] }, async ({ pupilApis }) => {

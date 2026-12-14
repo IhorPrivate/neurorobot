@@ -25,8 +25,11 @@ export interface RoleOptions {
   sessionStage: 0 | 1 | 2;
   /** Viewport of the pupils' phones; `null` is a Pixel 7. */
   pupilViewport: { width: number; height: number } | null;
-  /** Aliases and robot names of the pupils (its length replaces `pupilCount`); `null` is `Pupil 1`, `Pupil 2`, ... */
-  pupilNames: { alias: string; robotName?: string }[] | null;
+  /**
+   * Aliases and robot names of the pupils, as `{ list: [...] }` (its length replaces `pupilCount`); `null` is `Pupil 1`, `Pupil 2`, ...
+   * An object holds the list on purpose: Playwright reads an array given to `test.use` as `[value, options]` and would pass the first element only.
+   */
+  pupilNames: { list: { alias: string; robotName?: string }[] } | null;
 }
 
 export interface RoleFixtures {
@@ -85,7 +88,7 @@ export const test = base.extend<RoleOptions & RoleFixtures, RoleWorkerFixtures>(
   },
 
   pupilApis: async ({ playwright, baseURL, session, pupilCount, pupilNames }, use) => {
-    const names = pupilNames ?? Array.from({ length: pupilCount }, (_unused, index) => ({ alias: `Pupil ${String(index + 1)}` }));
+    const names = pupilNames?.list ?? Array.from({ length: pupilCount }, (_unused, index) => ({ alias: `Pupil ${String(index + 1)}` }));
     // each pupil its own request context: the join answer sets that pupil's cookie
     const apis = await Promise.all(names.map((name) => PupilApi.join(playwright, baseURL ?? '', session.joinCode, name)));
     await use(apis);
