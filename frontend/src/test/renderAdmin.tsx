@@ -1,13 +1,18 @@
-import { render, type RenderResult } from '@testing-library/react';
+import { act, render, type RenderResult, waitFor } from '@testing-library/react';
 import { type ReactElement, type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { AdminContext, type AdminContextValue } from '@/context/AdminContext';
 import { AdminScopeContext, type AdminScopeValue, type AdminSignal } from '@/context/AdminScopeContext';
 import { ConnectionProvider, type ConnectionContextValue } from '@/context/ConnectionContext';
 import { AdminRoutes } from '@/routes/AdminRoutes';
-import { aDashboard, aMe } from '@/test/adminBuilders';
+import { getAdminMe } from '@/services/authService';
+import { getAdminDashboard, listAdminSessions } from '@/services/sessionService';
+import { listWorlds } from '@/services/worldService';
+import { aDashboard, aMe, aSummary, aWorldSummary } from '@/test/adminBuilders';
+import { type FakeRealtimeClient, lastFakeClient } from '@/test/fakes/fakeRealtime';
+import type { AdminDashboard } from '@/types';
 
 /** Where `AppRoutes` mounts the tree; renders `AdminRoutes` under a `MemoryRouter` at `path`. */
 export function renderAdmin(path: string, state?: unknown): RenderResult {
@@ -101,4 +106,30 @@ export function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => voi
     reject = rej;
   });
   return { promise, resolve, reject };
+}
+
+/**
+ * Logs the teacher in, serves `dashboard` for its session, renders `AdminRoutes` at `path` and brings the socket online.
+ * The calling file mocks the auth, session and world services and `createRealtimeClient`.
+ *
+ * @param dashboard - what the server answers for its session
+ * @param path - where to open the tree
+ * @returns the fake client of the admin socket and the dashboard answer that is served next (change it with `serve`)
+ */
+export async function openAdmin(dashboard: AdminDashboard, path = '/admin'): Promise<{ client: FakeRealtimeClient; serve: (next: AdminDashboard) => void }> {
+  let current = dashboard;
+  vi.mocked(getAdminMe).mockResolvedValue(aMe());
+  vi.mocked(listWorlds).mockResolvedValue({ items: [aWorldSummary()] });
+  vi.mocked(listAdminSessions).mockResolvedValue({ items: [aSummary(dashboard.session)] });
+  vi.mocked(getAdminDashboard).mockImplementation(() => Promise.resolve(current));
+  renderAdmin(path);
+  await waitFor(() => { expect(lastFakeClient()).toBeDefined(); });
+  const client = lastFakeClient();
+  act(() => { client.setStatus('online'); });
+  return {
+    client,
+    serve: (next) => {
+      current = next;
+    },
+  };
 }
