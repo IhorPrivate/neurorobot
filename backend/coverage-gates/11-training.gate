@@ -1,0 +1,14 @@
+# feature 11 training: services, controllers and the AI wiring; contracts and carriers are not gated
+ua.nure.neurorobot.training.service.*
+ua.nure.neurorobot.training.controller.*
+ua.nure.neurorobot.training.config.TrainingAiConfig
+!ua.nure.neurorobot.training.service.TrainingService
+!ua.nure.neurorobot.training.service.TrainingQuery
+!ua.nure.neurorobot.training.service.JobQueueSignal
+!ua.nure.neurorobot.training.service.JobConfig
+!ua.nure.neurorobot.training.service.ClaimedJob
+!ua.nure.neurorobot.training.service.JobOutcome
+!ua.nure.neurorobot.training.service.SettlementFacts
+!ua.nure.neurorobot.training.service.StopReason
+!ua.nure.neurorobot.training.service.TrainError
+!ua.nure.neurorobot.training.service.SettleResult
