@@ -65,6 +65,7 @@ export function useAdminLoginPage(): UseAdminLoginPageResult {
     if (problem !== null || pending) return;
     setPending(true);
     void auth.login(username, password).finally(() => {
+      setPassword('');
       setPending(false);
     });
   };
