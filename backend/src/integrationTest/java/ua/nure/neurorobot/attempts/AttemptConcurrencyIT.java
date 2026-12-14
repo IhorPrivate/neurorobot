@@ -15,10 +15,14 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataAccessException;
 import ua.nure.neurorobot.simulation.ReferenceModels;
 
 /** Rows T40-T43: the two database invariants under concurrency and with the service check bypassed. */
+@ExtendWith(OutputCaptureExtension.class)
 class AttemptConcurrencyIT extends AttemptItSupport {
 
     /** Runs both calls behind one latch; every wait is bounded. */
@@ -118,6 +122,24 @@ class AttemptConcurrencyIT extends AttemptItSupport {
         assertProblem(response, 409, "ATTEMPT_RUNNING");
         assertThat(attemptRows(pupil.id())).isEqualTo(1);
         assertThat(attemptsUsed(pupil.id(), 1)).as("the counter rolled back with the failed start").isZero();
+    }
+
+    @Test
+    @DisplayName("T71 with a RUNNING attempt of the pupil (active pointer set) a start with the current version answers 409 ATTEMPT_RUNNING from the guard: no insert is tried, so the database logs no unique violation")
+    void start_whenAnAttemptIsRunning_isRefusedByTheGuardNotByTheDatabase(CapturedOutput output) throws Exception {
+        // red when the guard does not see the running attempt (the start would reach the insert and the unique index)
+        Lesson lesson = newLesson();
+        Player pupil = join(lesson, "Pupil1", ReferenceModels.ref());
+        startSession(lesson);
+        UUID running = insertRunningAttempt(pupil, 2);
+        assertThat(activeAttemptId(pupil.id())).isEqualTo(running);
+
+        HttpResponse<String> response = startRaw(pupil, UUID.randomUUID(), participantVersion(pupil.id()));
+
+        assertProblem(response, 409, "ATTEMPT_RUNNING");
+        assertThat(attemptRows(pupil.id())).isEqualTo(1);
+        assertThat(attemptsUsed(pupil.id(), 1)).isEqualTo(1);
+        assertThat(output.getAll()).doesNotContain("uq_one_active_attempt_per_player");
     }
 
     @Test

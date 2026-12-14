@@ -241,6 +241,7 @@ class AttemptTickerTest {
         Attempt inPaused = AttemptTestData.attempt(UUID.randomUUID(), UUID.randomUUID(), 1, 1);
         Attempt broken = AttemptTestData.attempt(UUID.randomUUID(), UUID.randomUUID(), 1, 1);
         inActive.setModelId(model.id());
+        inActive.setSteps(3); // a restart continues a run that already has steps
         inPaused.setModelId(model.id());
         when(attempts.findByStatusOrderByStartedAtAsc(AttemptStatus.RUNNING)).thenReturn(List.of(broken, inPaused, inActive));
         when(directory.sessionIdOf(broken.getParticipantId())).thenThrow(new IllegalStateException("participant gone"));
