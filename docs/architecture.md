@@ -2393,6 +2393,25 @@ export interface AdminContextValue {
   dispatch: (action: AdminAction) => void;
   refresh: () => Promise<void>;
 }
+/** `AdminProvider` mounts behind the login gate, so it is given the logged-in teacher. */
+export interface AdminProviderProps {
+  admin: AdminMeResponse;
+  children: ReactNode;
+}
+// ---- AdminScopeContext (feature/14-admin-app), published by AdminProvider beside AdminContext -
+export type AdminSignal =
+  | { kind: 'event'; event: NeuroRobotEvent }      // an applied event, after the reducer
+  | { kind: 'stepGap'; attemptId: string }         // a step was missed: refetch that replay
+  | { kind: 'loaded' };                            // a full dashboard load finished
+export interface AdminScopeValue {
+  sessions: UseAdminSessionsResult;
+  sessionId: string | null;
+  /** Last create or rotate answer; memory only. */
+  screenLink: ScreenTokenResponse | null;
+  setScreenLink: (link: ScreenTokenResponse | null) => void;
+  /** Registers a listener of signals; returns the function that removes it. */
+  subscribe: (listener: (signal: AdminSignal) => void) => () => void;
+}
 
 // ---- ScreenContext (feature/15-screen-app) ---------------------------------------------------
 export interface ScreenContextValue {
@@ -2443,7 +2462,7 @@ only render them. Every command hook builds its request with `newCommandId()` an
 | `useAdminAuth()` | 14 | `{ admin: AdminMeResponse \| null, login(username, password): Promise<void>, logout(): Promise<void>, checking: boolean, error }` |
 | `useWorlds()` | 14 | `{ worlds: WorldSummaryDto[], loading }` |
 | `useAdminSessions()` | 14 | `{ sessions: AdminSessionSummaryDto[], live: AdminSessionSummaryDto \| null, create(worldKey, worldVersion): Promise<CreateSessionResponse>, loading, pending, error }` |
-| `useDashboard(sessionId)` | 14 | `AdminContextValue`; the provider logic: fetch, realtime subscription, reducer |
+| `useDashboard(sessionId \| null, admin?)` | 14 | `AdminContextValue` plus the sync options of the connection and `subscribe`; the provider logic: fetch, realtime subscription, reducer; `useAdminScope()` reads `AdminScopeValue` |
 | `useSessionControl(sessionId)` | 14 | `{ start(), pause(message?: string), resume(), unlock(), finish(), cancel(), rotateScreen(): Promise<ScreenTokenResponse>, pending: boolean, error }` |
 | `useLessonTimer()` | 14 | `{ elapsedMs: number, remainingMs: number, paused: boolean }`, ticking locally from `SessionTimerDto` |
 | `useParticipantInspector(sessionId, participantId)` | 14 | `{ model: ModelDto \| null, versions: ModelVersionSummaryDto[], attempts: AttemptDto[], replay: AttemptReplay \| null, openReplay(attemptId), liveSteps: AttemptStepDto[], loading, error }` |
