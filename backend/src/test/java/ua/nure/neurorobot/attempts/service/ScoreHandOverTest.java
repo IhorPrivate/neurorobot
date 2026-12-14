@@ -41,8 +41,8 @@ class ScoreHandOverTest {
         when(scoreQuery.playerScores(participantId)).thenThrow(new UnsupportedOperationException("skeleton"));
         when(scoreQuery.stageScores(participantId)).thenReturn(List.of());
 
-        assertThat(handOver.updateBest(settled(), true)).isEqualTo(new BestScoreUpdate(true, false, false));
-        assertThat(handOver.updateBest(settled(), false)).isEqualTo(new BestScoreUpdate(false, false, false));
+        assertThat(handOver.updateBest(settled())).isEqualTo(new BestScoreUpdate(true, false, false));
+        assertThat(handOver.updateBest(settled())).isEqualTo(new BestScoreUpdate(false, false, false));
         PlayerScoresDto scores = handOver.playerScores(participantId);
         assertThat(scores.stages()).isEmpty();
         assertThat(scores.overallScore()).isEqualByComparingTo("0.000");
@@ -57,13 +57,13 @@ class ScoreHandOverTest {
         doReturn(realScores).when(scoreQuery).playerScores(participantId);
         doReturn(List.of(new StageScoreDto(1, bestId, 2, new BigDecimal("90.000"), new BigDecimal("90.000"),
                 new BigDecimal("90.000"), 9))).when(scoreQuery).stageScores(participantId);
-        assertThat(handOver.updateBest(settled(), true)).isSameAs(real);
+        assertThat(handOver.updateBest(settled())).isSameAs(real);
         assertThat(handOver.playerScores(participantId)).isSameAs(realScores);
         assertThat(handOver.bestAttemptIds(participantId)).containsExactly(bestId);
 
         doThrow(new IllegalStateException("broken")).when(scoreService).updateBest(any());
         doThrow(new IllegalStateException("broken")).when(scoreQuery).playerScores(participantId);
-        assertThatThrownBy(() -> handOver.updateBest(settled(), true)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> handOver.updateBest(settled())).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> handOver.playerScores(participantId)).isInstanceOf(IllegalStateException.class);
     }
 }
