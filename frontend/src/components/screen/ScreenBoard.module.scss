@@ -56,12 +56,10 @@
 
   // The one wrapper for foreign markup: the cells of the ui-kit `LeaderboardTable` (feature 05)
   // stay on one line, so a row keeps one line height and a nomination table keeps to its column.
+  // Place and score shrink to their content (whatever the font); player and robot take the rest
+  // (`max-width: 0` lets them end in an ellipsis instead of widening the table).
   .overall,
   .nominations {
-    table {
-      table-layout: fixed;
-    }
-
     th,
     td {
       overflow: hidden;
@@ -69,13 +67,14 @@
       text-overflow: ellipsis;
     }
 
-    // Place and score never shorten: room for `Место` and `100,0` with the cell padding.
-    th:first-child {
-      width: 7rem;
+    th:first-child,
+    th:last-child {
+      width: 1%;
     }
 
-    th:last-child {
-      width: 8rem;
+    td:nth-child(2),
+    td:nth-child(3) {
+      max-width: 0;
     }
   }
 }
