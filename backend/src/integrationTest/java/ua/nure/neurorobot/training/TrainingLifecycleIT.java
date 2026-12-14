@@ -28,6 +28,10 @@ class TrainingLifecycleIT extends AbstractTrainingIT {
         long versionRunning = stateVersionInDb(player);
         assertThat(activeJob(player)).isEqualTo(jobId);
         assertThat(query.active(player.id()).orElseThrow().id()).isEqualTo(jobId);
+        Json running = snapshot(player);
+        assertThat(running.get("activeTraining").get("id").uuid()).as(running.toString()).isEqualTo(jobId);
+        assertThat(running.get("lastTraining").isNull()).isTrue();
+        assertThat(dashboardRow(session, player).get("activeTrainingJobId").uuid()).isEqualTo(jobId);
 
         hold.letAll();
         awaitStatus(jobId, "COMPLETED");
@@ -51,6 +55,34 @@ class TrainingLifecycleIT extends AbstractTrainingIT {
         assertThat(last.id()).isEqualTo(jobId);
         assertThat(last.status().name()).isEqualTo("COMPLETED");
         assertThat(last.outputModelId()).isEqualTo(output);
+
+        // the routes of feature 12: the snapshot and the dashboard show the same facts as the query port
+        Json snap = snapshot(player);
+        assertThat(snap.get("activeTraining").isNull()).as(snap.toString()).isTrue();
+        assertThat(snap.get("lastTraining").get("id").uuid()).isEqualTo(jobId);
+        assertThat(snap.get("lastTraining").get("status").text()).isEqualTo("COMPLETED");
+        assertThat(snap.get("lastTraining").get("outputModelId").uuid()).isEqualTo(output);
+        Json row = dashboardRow(session, player);
+        assertThat(row.get("activeTrainingJobId").isNull()).as(row.toString()).isTrue();
+        assertThat(row.get("lastStrategy").text()).isEqualTo("EXPLORER");
+    }
+
+    private Json snapshot(Player player) throws Exception {
+        var response = playerGet(player, "/api/v1/player/me/snapshot");
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        return json(response.body());
+    }
+
+    private Json dashboardRow(Sess session, Player player) throws Exception {
+        var response = adminGet(admin, SESSIONS + "/" + session.id() + "/dashboard");
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        Json participants = json(response.body()).get("participants");
+        for (int i = 0; i < participants.size(); i++) {
+            if (participants.at(i).get("participant").get("participantId").uuid().equals(player.id())) {
+                return participants.at(i);
+            }
+        }
+        throw new AssertionError("no dashboard row for " + player.id());
     }
 
     // red when training.finished is published before appendTrained, the versions differ, a journal row is missing or a payload carries weights

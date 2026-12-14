@@ -106,7 +106,7 @@ class AttemptSettlementTest {
             Collection<AttemptStatus> asked = invocation.getArgument(2);
             return earlier.stream().anyMatch(asked::contains);
         });
-        when(handOver.updateBest(any(), anyBoolean())).thenAnswer(invocation -> best);
+        when(handOver.updateBest(any())).thenAnswer(invocation -> best);
         when(rewards.grantForAttempt(any(), any())).thenReturn(60);
         when(wallet.balance(participantId)).thenReturn(160);
         stages = List.of(new StageProgressDto(1, StageStatus.OPEN, 1, 3, AttemptTestData.NOW, null),
@@ -158,7 +158,7 @@ class AttemptSettlementTest {
             statusSeenByCollaborators.add(attempt.getStatus());
             return 60;
         });
-        when(handOver.updateBest(any(), anyBoolean())).thenAnswer(invocation -> {
+        when(handOver.updateBest(any())).thenAnswer(invocation -> {
             statusSeenByCollaborators.add(attempt.getStatus());
             return best;
         });
@@ -168,7 +168,7 @@ class AttemptSettlementTest {
 
         assertThat(statusSeenByCollaborators).containsExactly(AttemptStatus.RUNNING, AttemptStatus.RUNNING);
         InOrder order = inOrder(handOver, rewards, entityManager, attempts, stateService, events, realtime);
-        order.verify(handOver).updateBest(any(SettledAttempt.class), eq(true));
+        order.verify(handOver).updateBest(any(SettledAttempt.class));
         order.verify(rewards).grantForAttempt(eq(participantId), any(AttemptRewardInput.class));
         order.verify(entityManager).persist(any(AttemptStep.class));
         order.verify(attempts).saveAndFlush(attempt);
@@ -189,7 +189,7 @@ class AttemptSettlementTest {
         assertThat(attempt.getCurrentState().ended()).isTrue();
 
         ArgumentCaptor<SettledAttempt> settled = ArgumentCaptor.forClass(SettledAttempt.class);
-        verify(handOver).updateBest(settled.capture(), eq(true));
+        verify(handOver).updateBest(settled.capture());
         assertThat(settled.getValue().success()).isTrue();
         assertThat(settled.getValue().simulatedTicks()).isEqualTo(9);
         assertThat(settled.getValue().combined()).isEqualByComparingTo("100.000");
@@ -236,7 +236,7 @@ class AttemptSettlementTest {
             assertThat(attempt.getCoinsEarned()).isEqualTo(60);
         }
         ArgumentCaptor<SettledAttempt> settled = ArgumentCaptor.forClass(SettledAttempt.class);
-        verify(handOver, times(2)).updateBest(settled.capture(), eq(false));
+        verify(handOver, times(2)).updateBest(settled.capture());
         assertThat(settled.getAllValues()).allSatisfy(s -> {
             assertThat(s.success()).isFalse();
             assertThat(s.quality()).isNull();
@@ -288,7 +288,7 @@ class AttemptSettlementTest {
         AttemptRewardInput failureAfterNothing = settleWithEarlier(List.of(), loss);
         assertThat(failureAfterNothing.firstSettledOfStage()).isTrue();
         assertThat(failureAfterNothing.firstSuccessOfStage()).isFalse();
-        verify(handOver).updateBest(any(SettledAttempt.class), eq(false));
+        verify(handOver).updateBest(any(SettledAttempt.class));
     }
 
     @Test
@@ -333,7 +333,7 @@ class AttemptSettlementTest {
         verify(attempts).saveAndFlush(attempt);
         verify(stateService).setActiveAttempt(participantId, null);
         verifyNoInteractions(rewards);
-        verify(handOver, never()).updateBest(any(), anyBoolean());
+        verify(handOver, never()).updateBest(any());
 
         ArgumentCaptor<Object> event = ArgumentCaptor.forClass(Object.class);
         verify(events).publishEvent(event.capture());

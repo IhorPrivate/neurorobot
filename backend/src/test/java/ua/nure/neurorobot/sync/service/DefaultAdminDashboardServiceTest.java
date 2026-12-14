@@ -272,27 +272,23 @@ class DefaultAdminDashboardServiceTest {
         assertThat(rig.dashboard().timer().pauseTotalMs()).isZero();
     }
 
-    // red when: the dashboard catches RuntimeException (a real failure is hidden), catches the stub exception of another
-    // port, or answers another empty table (version, preliminary flag, stage) or non-zero totals while the ports are stubs
+    // red when: any of the ports is read through a fallback again (a failing leaderboard, totals or completed-jobs port, an
+    // UnsupportedOperationException included, would give an empty table or zero totals instead of failing). Row T30 of
+    // feature 12 (was the stub half of U32): the three ports are called directly
     @Test
-    void U32_getAdminDashboard_pendingPortsGiveAnEmptyTable_anyOtherFailurePropagates() {
+    void T30_U32_getAdminDashboard_aFailingPortPropagates_noFallbackForTheThreePorts() {
         Rig stubs = new Rig();
         when(stubs.sessions.snapshot(SESSION)).thenReturn(snapshot(1));
         when(stubs.scores.sessionLeaderboard(SESSION)).thenThrow(new UnsupportedOperationException("not yet"));
-        when(stubs.attempts.totals(SESSION)).thenThrow(new UnsupportedOperationException("not yet"));
-        when(stubs.training.completedJobs(SESSION)).thenThrow(new UnsupportedOperationException("not yet"));
+        assertThatThrownBy(stubs::dashboard).isInstanceOf(UnsupportedOperationException.class);
 
-        AdminDashboard dashboard = stubs.dashboard();
+        Rig totalsStub = new Rig();
+        when(totalsStub.attempts.totals(SESSION)).thenThrow(new UnsupportedOperationException("not yet"));
+        assertThatThrownBy(totalsStub::dashboard).isInstanceOf(UnsupportedOperationException.class);
 
-        assertThat(dashboard.leaderboard()).isEqualTo(new LeaderboardView(SESSION, 0L, false, true, 1, NOW, List.of(), List.of(), List.of()));
-        assertThat(dashboard.analytics().attemptsTotal()).isZero();
-        assertThat(dashboard.analytics().attemptsSuccessful()).isZero();
-        assertThat(dashboard.analytics().collisionsTotal()).isZero();
-        assertThat(dashboard.analytics().dangerousDecisionsTotal()).isZero();
-        assertThat(dashboard.analytics().otherMistakesTotal()).isZero();
-        assertThat(dashboard.analytics().trainingJobsCompleted()).isZero();
-        assertThat(dashboard.analytics().strategyCounts()).isEqualTo(new StrategyCountsDto(0, 0, 0));
-        assertThat(dashboard.participants()).isEmpty();
+        Rig jobsStub = new Rig();
+        when(jobsStub.training.completedJobs(SESSION)).thenThrow(new UnsupportedOperationException("not yet"));
+        assertThatThrownBy(jobsStub::dashboard).isInstanceOf(UnsupportedOperationException.class);
 
         Rig leaderboardFails = new Rig();
         when(leaderboardFails.scores.sessionLeaderboard(SESSION)).thenThrow(new IllegalStateException("leaderboard broke"));

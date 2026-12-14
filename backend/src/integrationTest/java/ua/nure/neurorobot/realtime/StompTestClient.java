@@ -5,6 +5,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import jakarta.websocket.ContainerProvider;
+import jakarta.websocket.WebSocketContainer;
 import org.springframework.http.HttpHeaders;
 import org.springframework.messaging.simp.stomp.StompFrameHandler;
 import org.springframework.messaging.simp.stomp.StompHeaders;
@@ -26,11 +28,22 @@ public final class StompTestClient implements AutoCloseable {
     public record Frame(StompHeaders headers, String body) {
     }
 
-    private final WebSocketStompClient client = new WebSocketStompClient(new StandardWebSocketClient());
+    /** The client container reads 8 KiB per text message by default: a table of 20 pupils is larger and closes the socket. */
+    private static final int CLIENT_BUFFER_BYTES = 256 * 1024;
+
+    private final WebSocketStompClient client = newClient();
     private final CompletableFuture<StompHeaders> connected = new CompletableFuture<>();
     private final CompletableFuture<Throwable> closed = new CompletableFuture<>();
     private final BlockingQueue<StompHeaders> errors = new LinkedBlockingQueue<>();
     private volatile StompSession session;
+
+    private static WebSocketStompClient newClient() {
+        WebSocketContainer container = ContainerProvider.getWebSocketContainer();
+        container.setDefaultMaxTextMessageBufferSize(CLIENT_BUFFER_BYTES);
+        WebSocketStompClient stomp = new WebSocketStompClient(new StandardWebSocketClient(container));
+        stomp.setInboundMessageSizeLimit(CLIENT_BUFFER_BYTES);
+        return stomp;
+    }
 
     private StompTestClient() {
         // the default SimpleMessageConverter turns any body into text, whatever its content-type

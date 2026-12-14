@@ -3,6 +3,7 @@ package ua.nure.neurorobot.sessions.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -13,7 +14,7 @@ import ua.nure.neurorobot.infra.error.ApiException;
 import ua.nure.neurorobot.infra.error.ProblemCode;
 import ua.nure.neurorobot.sessions.repository.GameSessionRepository;
 
-/** Rows U27 and U38: the leaderboard facts of game_sessions. */
+/** Rows U27, U38 and T29 (feature 12): the leaderboard facts of game_sessions. */
 class DefaultSessionLeaderboardStoreTest {
 
     private static final UUID SESSION = UUID.fromString("00000000-0000-0000-0000-0000000000b1");
@@ -54,6 +55,19 @@ class DefaultSessionLeaderboardStoreTest {
         when(sessions.incrementLeaderboardVersion(vanished)).thenReturn(1);
         when(sessions.findLeaderboardVersionById(vanished)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> store.nextLeaderboardVersion(vanished))
+                .isInstanceOf(ApiException.class).extracting(e -> ((ApiException) e).code()).isEqualTo(ProblemCode.SESSION_NOT_FOUND);
+    }
+
+    // red when the current version is read by incrementing it (nextLeaderboardVersion), or an unknown session is not reported
+    @Test
+    void T29_leaderboardVersion_returnsTheStoredValueWithoutIncrementing_unknownSessionIsNotFound() {
+        when(sessions.findLeaderboardVersionById(SESSION)).thenReturn(Optional.of(6L));
+        assertThat(store.leaderboardVersion(SESSION)).isEqualTo(6L);
+        verify(sessions, never()).incrementLeaderboardVersion(SESSION);
+
+        UUID unknown = UUID.randomUUID();
+        when(sessions.findLeaderboardVersionById(unknown)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> store.leaderboardVersion(unknown))
                 .isInstanceOf(ApiException.class).extracting(e -> ((ApiException) e).code()).isEqualTo(ProblemCode.SESSION_NOT_FOUND);
     }
 }

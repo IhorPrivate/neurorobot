@@ -1,8 +1,6 @@
 package ua.nure.neurorobot.attempts.service;
 
-import java.math.BigDecimal;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -13,11 +11,7 @@ import ua.nure.neurorobot.scores.service.ScoreQuery;
 import ua.nure.neurorobot.scores.service.ScoreService;
 import ua.nure.neurorobot.scores.service.SettledAttempt;
 
-/**
- * The seam to the module {@code scores}. While {@code scores} is a skeleton stub (its methods throw
- * {@link UnsupportedOperationException}) settlement goes on with "no best" and zero scores; only that exception is
- * caught, so a real failure of {@code scores} still rolls the settlement back.
- */
+/** The seam to the module {@code scores}; a failure of {@code scores} rolls the settlement back. */
 @Component
 class ScoreHandOver {
 
@@ -32,25 +26,16 @@ class ScoreHandOver {
     /**
      * Hands a settled attempt (SUCCESS or FAILURE) to {@code scores}.
      *
-     * @param attempt           the settled attempt
-     * @param firstSuccessOfStage the fallback value of the first-success flag when {@code scores} is a stub
+     * @param attempt the settled attempt
      * @return the update of the participant's best
      */
-    BestScoreUpdate updateBest(SettledAttempt attempt, boolean firstSuccessOfStage) {
-        try {
-            return scoreService.updateBest(attempt);
-        } catch (UnsupportedOperationException stub) {
-            return new BestScoreUpdate(firstSuccessOfStage, false, false);
-        }
+    BestScoreUpdate updateBest(SettledAttempt attempt) {
+        return scoreService.updateBest(attempt);
     }
 
-    /** The participant's scores; empty stages and zero overall while {@code scores} is a stub. */
+    /** The participant's scores. */
     PlayerScoresDto playerScores(UUID participantId) {
-        try {
-            return scoreQuery.playerScores(participantId);
-        } catch (UnsupportedOperationException stub) {
-            return new PlayerScoresDto(List.of(), new BigDecimal("0.000"), null);
-        }
+        return scoreQuery.playerScores(participantId);
     }
 
     /** Ids of the participant's best attempts, one per stage with a success. */

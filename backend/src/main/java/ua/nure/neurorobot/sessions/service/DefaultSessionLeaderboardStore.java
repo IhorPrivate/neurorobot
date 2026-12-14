@@ -25,6 +25,13 @@ public class DefaultSessionLeaderboardStore implements SessionLeaderboardStore {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public long leaderboardVersion(UUID sessionId) {
+        return sessions.findLeaderboardVersionById(sessionId)
+                .orElseThrow(() -> new ApiException(ProblemCode.SESSION_NOT_FOUND, "Session not found."));
+    }
+
+    @Override
     @Transactional
     public long nextLeaderboardVersion(UUID sessionId) {
         if (sessions.incrementLeaderboardVersion(sessionId) == 0) {

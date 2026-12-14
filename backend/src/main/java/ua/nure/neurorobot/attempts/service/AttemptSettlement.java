@@ -106,8 +106,7 @@ public class AttemptSettlement {
             BigDecimal combined = success ? score.combined() : new BigDecimal("0.000");
             int ticks = success ? score.simulatedTicks() : finalState.environment().tick();
             BestScoreUpdate best = handOver.updateBest(new SettledAttempt(target.sessionId(), participantId,
-                    attempt.getId(), stage, attempt.getAttemptNo(), success, quality, speed, combined, ticks, now),
-                    firstSuccess);
+                    attempt.getId(), stage, attempt.getAttemptNo(), success, quality, speed, combined, ticks, now));
             int coins = rewards.grantForAttempt(participantId, new AttemptRewardInput(attempt.getId(), stage, success,
                     firstSettled, firstSuccess, best.improvedPreviousBest(),
                     world.collectedRewardIds(finalState.environment())));
