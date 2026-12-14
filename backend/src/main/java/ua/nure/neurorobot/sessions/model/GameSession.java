@@ -80,12 +80,12 @@ public class GameSession {
     @Column(name = "state_version", nullable = false)
     private long stateVersion;
 
-    @Column(name = "leaderboard_version", nullable = false)
+    @Column(name = "leaderboard_version", nullable = false, updatable = false)
     private long leaderboardVersion;
 
     /** JSON of the frozen LeaderboardView; only when FINISHED. */
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "final_leaderboard")
+    @Column(name = "final_leaderboard", updatable = false)
     private String finalLeaderboard;
 
     @Column(name = "created_at", nullable = false)

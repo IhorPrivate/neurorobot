@@ -34,7 +34,7 @@ import ua.nure.neurorobot.sessions.dto.SessionStatus;
 import ua.nure.neurorobot.sessions.dto.StageStatus;
 import ua.nure.neurorobot.sessions.service.GuardResult;
 import ua.nure.neurorobot.sessions.service.ParticipantActivity;
-import ua.nure.neurorobot.sessions.service.SessionQuery;
+import ua.nure.neurorobot.sessions.service.DefaultSessionQuery;
 import ua.nure.neurorobot.sessions.service.SessionState;
 import ua.nure.neurorobot.sessions.service.SessionStateMachine;
 import ua.nure.neurorobot.sessions.service.SessionWorld;
@@ -68,7 +68,7 @@ public abstract class AbstractWalletIT extends AbstractIT {
     protected ParticipantDirectory directory;
 
     @MockitoBean
-    protected SessionQuery sessionQuery;
+    protected DefaultSessionQuery sessionQuery;
 
     @MockitoBean
     protected SessionStateMachine stateMachine;
@@ -112,6 +112,8 @@ public abstract class AbstractWalletIT extends AbstractIT {
         when(sessionQuery.world(any())).thenReturn(new SessionWorld(fixture.session().worldKey(), RoboticsShop.WORLD_VERSION, 42L));
         when(stateMachine.canBuy(any(), any())).thenReturn(GuardResult.allow());
         when(worldRegistry.get(anyString(), anyString())).thenReturn(adapter);
+        when(worldConfig.getStageDefinition(anyString(), anyString(), anyInt()))
+                .thenAnswer(invocation -> RoboticsShop.level(invocation.getArgument(2)));
         when(worldConfig.getAllowedUpgrades(anyString(), anyString(), anyInt())).thenAnswer(invocation -> {
             Integer atStage = invocation.getArgument(2);
             return RoboticsShop.soldAt(atStage);

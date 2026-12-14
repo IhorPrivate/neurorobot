@@ -8,7 +8,7 @@ import java.time.Instant;
 import java.util.List;
 import ua.nure.neurorobot.scores.dto.LeaderboardView;
 import ua.nure.neurorobot.sessions.dto.SessionSnapshot;
-import ua.nure.neurorobot.worlds.dto.WorldSummaryDto;
+import ua.nure.neurorobot.worlds.dto.WorldViewDto;
 
 /**
  * Authoritative teacher view of one session.
@@ -32,7 +32,7 @@ public record AdminDashboard(
         String joinUrl,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @Valid
-        WorldSummaryDto world,
+        WorldViewDto world,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @Valid
         SessionTimerDto timer,
