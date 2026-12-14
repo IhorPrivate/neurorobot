@@ -34,14 +34,16 @@
   }
 }
 
+// A table caption (not flex, which made it a cell under the header row); the status pill after the title.
 .caption {
-  display: flex;
-  gap: var(--space-3);
-  align-items: baseline;
   padding: var(--space-2) var(--space-3);
   font-size: var(--font-size-l);
   font-weight: var(--font-weight-bold);
   text-align: left;
+
+  & > .status {
+    margin-left: var(--space-3);
+  }
 }
 
 .status {

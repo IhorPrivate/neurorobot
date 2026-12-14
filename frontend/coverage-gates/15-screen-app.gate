@@ -1,0 +1,13 @@
+# feature 15 screen-app: 90 % lines and branches per file
+src/services/screenService.ts
+src/hooks/useScreenAccess.ts
+src/hooks/useScreenBoard.ts
+src/hooks/useScreenView.ts
+src/hooks/useScreenKeepAlive.ts
+src/hooks/useBoardPager.ts
+src/utils/screenView.ts
+src/utils/screenState.ts
+src/context/ScreenContext.tsx
+src/routes/ScreenRoutes.tsx
+src/pages/screen/ScreenPage.tsx
+src/components/screen/*.tsx

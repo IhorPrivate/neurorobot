@@ -1,24 +1,29 @@
 import type { ReactElement } from 'react';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, useParams } from 'react-router';
 
-import { ConnectionProvider } from '@/context/ConnectionContext';
 import { ScreenProvider } from '@/context/ScreenContext';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { ScreenPage } from '@/pages/screen/ScreenPage';
 
+/** The projector of one session; remounted when the id changes. */
+function ScreenSession(): ReactElement {
+  const { sessionId = '' } = useParams();
+  return (
+    <ScreenProvider key={sessionId} sessionId={sessionId}>
+      <ScreenPage />
+    </ScreenProvider>
+  );
+}
+
 /**
- * The `/screen/*` tree: its providers and its route (docs/architecture.md f.4). Paths are
- * relative to `/screen`. Owned by feature/15-screen-app.
+ * The `/screen/*` tree: its provider and its route (docs/architecture.md f.4). Paths are
+ * relative to `/screen`.
  */
 export function ScreenRoutes(): ReactElement {
   return (
-    <ConnectionProvider>
-      <ScreenProvider>
-        <Routes>
-          <Route path=":sessionId" element={<ScreenPage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-      </ScreenProvider>
-    </ConnectionProvider>
+    <Routes>
+      <Route path=":sessionId" element={<ScreenSession />} />
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
   );
 }

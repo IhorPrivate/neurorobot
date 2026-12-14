@@ -1,0 +1,33 @@
+@use '@/styles/mixins' as m;
+
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: baseline;
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 2px solid var(--color-warning);
+  border-radius: var(--radius-m);
+}
+
+.title {
+  color: var(--color-warning);
+  font-size: var(--font-size-xl);
+}
+
+.message {
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-l);
+}
+
+@include m.mq(projector) {
+  .title {
+    font-size: var(--font-size-3xl);
+  }
+
+  .message {
+    font-size: var(--font-size-2xl);
+  }
+}

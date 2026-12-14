@@ -1,0 +1,42 @@
+@use '@/styles/mixins' as m;
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  align-items: baseline;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+}
+
+.meta {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-m);
+}
+
+.code {
+  margin-left: auto;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-m);
+}
+
+.code-value {
+  color: var(--color-text);
+  font-family: var(--font-family-mono);
+  letter-spacing: 0.1em;
+}
+
+@include m.mq(projector) {
+  .title {
+    font-size: var(--font-size-3xl);
+  }
+
+  .meta,
+  .code {
+    font-size: var(--font-size-2xl);
+  }
+}
