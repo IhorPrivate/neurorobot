@@ -92,6 +92,7 @@ class JobFinaliserTest {
     private TrainingJob job;
     private SessionState session = new SessionState(SessionStatus.ACTIVE, 1, false, 3L);
     private ModelParameters trained;
+    private UUID currentModel = modelId;
 
     @BeforeEach
     void setUp() {
@@ -130,7 +131,7 @@ class JobFinaliserTest {
 
     private PlayerContext context() {
         ParticipantActivity activity = new ParticipantActivity(1, StageStatus.OPEN, 0, 3, false, true, true, false);
-        return new PlayerContext(participantId, sessionId, session, activity, "robotics", "1.0.0", modelId, 70, 7L, 8L);
+        return new PlayerContext(participantId, sessionId, session, activity, "robotics", "1.0.0", currentModel, 70, 7L, 8L);
     }
 
     private TrainingFinishedData finishedData() {
@@ -280,5 +281,44 @@ class JobFinaliserTest {
 
         verifyNoInteractions(modelCommands, packSales, publisher, events);
         verify(jobs, times(0)).save(any());
+    }
+
+    @Test
+    @DisplayName("U35 a requeued job without a pool bean is still requeued; a pause that cannot advance parks the job as PAUSED without a wake")
+    void U35_noPoolAndPausedOutcome() {
+        // red when the pool is woken for PAUSED or the missing pool bean throws
+        job.setCompletedEpisodes(10);
+        when(signal.getIfAvailable()).thenReturn(null);
+
+        finaliser.finalise(participantId, jobId, StopReason.PAUSE, TrainError.NONE);
+
+        assertThat(job.getStatus()).isEqualTo(TrainingJobStatus.QUEUED);
+
+        job.setStatus(TrainingJobStatus.RUNNING);
+        when(signal.getIfAvailable()).thenReturn(pool);
+        when(sessionClock.canAdvance(any())).thenReturn(false);
+
+        finaliser.finalise(participantId, jobId, StopReason.PAUSE, TrainError.NONE);
+
+        assertThat(job.getStatus()).isEqualTo(TrainingJobStatus.PAUSED);
+        verify(pool, never()).jobQueued();
+        verifyNoInteractions(modelCommands, publisher, events);
+    }
+
+    @Test
+    @DisplayName("U35 a participant without a current model cannot receive the result: the job fails as INTERNAL with a refund")
+    void U35_noCurrentModel() {
+        // red when the missing current model is not checked: the shape check would dereference null
+        currentModel = null;
+        when(packSales.refund(participantId, jobId, 30))
+                .thenReturn(new WalletTransactionDto(UUID.randomUUID(), 30, 100, WalletReason.REFUND, WalletSourceType.TRAINING_JOB,
+                        jobId, NOW));
+
+        finaliser.finalise(participantId, jobId, StopReason.NONE, TrainError.NONE);
+
+        verify(modelCommands, never()).appendTrained(any(), any(), any());
+        assertThat(job.getStatus()).isEqualTo(TrainingJobStatus.FAILED);
+        assertThat(job.getErrorCode()).isEqualTo("INTERNAL");
+        assertThat(finishedData().refundedAmount()).isEqualTo(30);
     }
 }

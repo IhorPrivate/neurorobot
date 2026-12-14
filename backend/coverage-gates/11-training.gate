@@ -12,3 +12,5 @@ ua.nure.neurorobot.training.config.TrainingAiConfig
 !ua.nure.neurorobot.training.service.StopReason
 !ua.nure.neurorobot.training.service.TrainError
 !ua.nure.neurorobot.training.service.SettleResult
+# TrainingSeeds: the catch of NoSuchAlgorithmException (SHA-256 is mandatory in every JVM) and the private constructor cannot be reached by a test
+ua.nure.neurorobot.training.service.TrainingSeeds lines=60
