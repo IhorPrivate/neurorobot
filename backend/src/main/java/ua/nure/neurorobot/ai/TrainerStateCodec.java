@@ -53,6 +53,9 @@ final class TrainerStateCodec {
                 throw new IllegalArgumentException("unknown trainer state format");
             }
             long stepCount = num(state, "stepCount").longValue();
+            if (stepCount < 0) {
+                throw new IllegalArgumentException("stepCount must not be negative");
+            }
             List<?> weights = list(state, "targetWeights");
             List<?> biases = list(state, "targetBiases");
             int layers = arch.layers().size() - 1;
@@ -112,6 +115,9 @@ final class TrainerStateCodec {
 
     private static Number number(Object o) {
         if (o instanceof Number n) {
+            if (!Double.isFinite(n.doubleValue())) {
+                throw new IllegalArgumentException("number must be finite");
+            }
             return n;
         }
         throw new IllegalArgumentException("number expected");
