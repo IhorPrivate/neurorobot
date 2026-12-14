@@ -1,8 +1,9 @@
 import type { ReactElement } from 'react';
 
+import { RewardChart } from '@/components/board/RewardChart';
 import { NetworkGraph } from '@/components/network/NetworkGraph';
 import { TRAINER_TEXTS } from '@/constants/trainerTexts';
-import type { TrainingDiffView } from '@/hooks/useTrainingPanel';
+import type { FinishedCurveView, TrainingDiffView } from '@/hooks/useTrainingPanel';
 import type { OutcomeView } from '@/utils/trainingView';
 
 import styles from './TrainingSummary.module.scss';
@@ -12,10 +13,12 @@ export interface TrainingSummaryProps {
   outcome: OutcomeView;
   /** Before and after of a completed job; null for a job without a model. */
   diff: TrainingDiffView | null;
+  /** Reward chart of the job; null when there is none to read. */
+  curve?: FinishedCurveView | null;
 }
 
 /** Honest result of the last job: first and last quarter, no promise, and what changed in the weights. */
-export function TrainingSummary({ outcome, diff }: TrainingSummaryProps): ReactElement {
+export function TrainingSummary({ outcome, diff, curve = null }: TrainingSummaryProps): ReactElement {
   return (
     <section className={styles.summary} aria-label={TRAINER_TEXTS.SUMMARY.HEADING}>
       <h3 className={styles.heading}>{TRAINER_TEXTS.SUMMARY.HEADING}</h3>
@@ -32,6 +35,8 @@ export function TrainingSummary({ outcome, diff }: TrainingSummaryProps): ReactE
           ))}
         </dl>
       )}
+      {curve?.loading === true && <p>{TRAINER_TEXTS.TRAINING.CHART_LOADING}</p>}
+      {curve?.points != null && <RewardChart points={curve.points} title={TRAINER_TEXTS.TRAINING.CHART_TITLE} />}
       {outcome.note !== null && (
         <p className={styles.note}>
           <strong>{outcome.note}.</strong> {outcome.noteText}

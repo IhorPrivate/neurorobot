@@ -70,7 +70,7 @@ export function TrainingPanel(): ReactElement {
         {TRAINER_TEXTS.TRAINING.START}
       </PrimaryButton>
       <CommandMessage message={vm.message} />
-      {vm.outcome !== null && <TrainingSummary outcome={vm.outcome} diff={vm.diff} />}
+      {vm.outcome !== null && <TrainingSummary outcome={vm.outcome} diff={vm.diff} curve={vm.curve} />}
     </section>
   );
 }

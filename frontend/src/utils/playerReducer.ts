@@ -154,6 +154,9 @@ function onFinished(state: PlayerState, data: AttemptFinishedData): PlayerState 
 function onProgress(state: PlayerState, data: TrainingProgressData): PlayerState {
   const prev = state.liveTraining?.jobId === data.jobId ? state.liveTraining : null;
   if (prev !== null && data.completedEpisodes < prev.completedEpisodes) return state;
+  // A progress event of a finished job arrives late (note of 11): it must not reopen the job (R1-03).
+  if (prev !== null && FINISHED_JOB.includes(prev.status)) return state;
+  if (state.snapshot?.lastTraining?.id === data.jobId) return state;
   const curve = prev?.curve ?? [];
   const { window } = data;
   const grown =

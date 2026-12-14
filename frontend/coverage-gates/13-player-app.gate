@@ -49,6 +49,7 @@ src/hooks/useShop.ts
 src/hooks/useWalletHistory.ts
 src/hooks/useTrainerLab.ts
 src/hooks/useTrainingPanel.ts
+src/hooks/useTrainingCurve.ts
 src/hooks/useModelVersionsPanel.ts
 src/components/player/*.tsx
 src/pages/player/*.tsx

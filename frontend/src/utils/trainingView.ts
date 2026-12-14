@@ -3,6 +3,7 @@ import type {
   ModelDiffResponse,
   ShopItemDto,
   StrategyViewDto,
+  TrainingEpisodeDto,
   TrainingJobDto,
   TrainingStrategy,
   TrainingSummaryDto,
@@ -197,7 +198,41 @@ export function buildOutcomeView(job: TrainingJobDto): OutcomeView {
  * @param diff - the difference between two versions
  */
 export function diffSummaryText(diff: ModelDiffResponse): string {
+  // `comparable: false` carries no weights and `changedCount` 0: that is not "nothing changed" (R1-05).
+  if (!diff.comparable) return TRAINER_TEXTS.TRAINING.NOT_COMPARABLE;
   return diff.changedCount === 0 ? TRAINER_TEXTS.TRAINING.NOTHING_CHANGED : TRAINER_TEXTS.TRAINING.CHANGED(diff.changedCount);
+}
+
+/** Episodes per point of the curve read from `getTrainingJob` (the checkpoint interval of feature 11). */
+export const CURVE_WINDOW = 10;
+
+/** One point of the reward chart. */
+export interface CurvePoint {
+  toEpisode: number;
+  meanReward: number;
+  successRate: number;
+}
+
+/**
+ * The reward chart of a job from its stored episodes: one point per `CURVE_WINDOW` episodes
+ * (mean reward and share of successes of the window), in episode order.
+ *
+ * @param episodes - `TrainingJobDto.episodes` of `getTrainingJob`
+ */
+export function curveFromEpisodes(episodes: readonly TrainingEpisodeDto[]): CurvePoint[] {
+  const sorted = [...episodes].sort((a, b) => a.episodeNo - b.episodeNo);
+  const points: CurvePoint[] = [];
+  for (let i = 0; i < sorted.length; i += CURVE_WINDOW) {
+    const window = sorted.slice(i, i + CURVE_WINDOW);
+    const reward = window.reduce((sum, e) => sum + e.totalReward, 0);
+    const successes = window.filter((e) => e.success).length;
+    points.push({
+      toEpisode: window.at(-1)?.episodeNo ?? 0,
+      meanReward: reward / window.length,
+      successRate: successes / window.length,
+    });
+  }
+  return points;
 }
 
 /**

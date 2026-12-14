@@ -73,6 +73,8 @@ export const TRAINER_TEXTS = {
     /** `Изменено значений: {n}`. */
     CHANGED: (n: number): string => `Изменено значений: ${String(n)}`,
     NOTHING_CHANGED: 'Веса не изменились',
+    NOT_COMPARABLE: 'Эти версии сравнить по весам нельзя: у них разное число входов или нейронов',
+    CHART_LOADING: 'Загружаем график обучения…',
     DIFF_GRAPH_TITLE: 'Схема робота: что изменилось после обучения',
   },
   SUMMARY: {

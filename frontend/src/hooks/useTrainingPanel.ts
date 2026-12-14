@@ -6,6 +6,7 @@ import { useControlLock } from '@/hooks/useControlLock';
 import { useModelDiff } from '@/hooks/useModelDiff';
 import { usePlayerPermissions } from '@/hooks/usePlayerPermissions';
 import { useTraining } from '@/hooks/useTraining';
+import { useTrainingCurve } from '@/hooks/useTrainingCurve';
 import { useWorld } from '@/hooks/useWorld';
 import type { ModelArchitecture, ModelDiffResponse, ModelParameters, TrainingStrategy } from '@/types';
 import { disabledReason } from '@/utils/playerGuards';
@@ -20,6 +21,7 @@ import {
   type OutcomeView,
   type PackView,
   type ProgressView,
+  type CurvePoint,
   type StrategyOptionView,
 } from '@/utils/trainingView';
 
@@ -29,6 +31,13 @@ export interface TrainingDiffView {
   diff: ModelDiffResponse | null;
   summaryText: string | null;
   graph: { architecture: ModelArchitecture; parameters: ModelParameters } | null;
+}
+
+/** Reward chart of the last finished job, read from `getTrainingJob`. */
+export interface FinishedCurveView {
+  loading: boolean;
+  /** Null while loading or after a failed read: the summary is shown without the chart. */
+  points: CurvePoint[] | null;
 }
 
 /** Result of `useTrainingPanel`: everything `TrainingPanel` draws. */
@@ -48,6 +57,8 @@ export interface UseTrainingPanelResult {
   /** Outcome of the last finished job while no job runs; null otherwise. */
   outcome: OutcomeView | null;
   diff: TrainingDiffView | null;
+  /** Chart of the last finished job; null while a job runs or without a finished job with episodes. */
+  curve: FinishedCurveView | null;
 }
 
 const NO_POINTS: UseTrainingPanelResult['chartPoints'] = [];
@@ -90,6 +101,8 @@ export function useTrainingPanel(): UseTrainingPanelResult {
   const last = training.last;
   const completedLast = !running && last?.status === 'COMPLETED' && last.outputModelId !== null ? last : null;
   const diffState = useModelDiff(completedLast?.inputModelId, completedLast?.outputModelId ?? undefined, completedLast !== null);
+  const curveJobId = !running && last !== null && last.completedEpisodes > 0 ? last.id : null;
+  const curve = useTrainingCurve(curveJobId);
   const current = snapshot?.currentModel ?? null;
   let diff: TrainingDiffView | null = null;
   if (completedLast !== null) {
@@ -120,5 +133,6 @@ export function useTrainingPanel(): UseTrainingPanelResult {
     chartPoints: live?.curve ?? NO_POINTS,
     outcome: !running && last !== null ? buildOutcomeView(last) : null,
     diff,
+    curve: curveJobId === null ? null : curve,
   };
 }

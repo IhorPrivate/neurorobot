@@ -10,7 +10,7 @@ import styles from './StaticCheckView.module.scss';
 const TEXTS = SHELL_TEXTS.STATIC_CHECK;
 
 /** Sensor toggles, the check button and the result of the real forward pass. */
-export function StaticCheckView({ inputs, toggle, check, trace, loading, error }: UseStaticCheckResult): ReactElement {
+export function StaticCheckView({ inputs, toggle, choose, check, trace, loading, error }: UseStaticCheckResult): ReactElement {
   const world = useWorld();
   return (
     <section className={styles.panel} aria-labelledby="static-check-heading">
@@ -21,6 +21,28 @@ export function StaticCheckView({ inputs, toggle, check, trace, loading, error }
       <ul className={styles.inputs}>
         {inputs.map((input) => {
           const on = input.value === input.max;
+          if (input.choices !== null) {
+            return (
+              <li key={input.key}>
+                <fieldset className={styles.signed}>
+                  <legend className={styles.legend}>{input.title}</legend>
+                  {input.choices.map((choice) => (
+                    <button
+                      key={choice.value}
+                      type="button"
+                      className={styles.sensor}
+                      aria-pressed={choice.value === input.value}
+                      onClick={() => {
+                        choose(input.key, choice.value);
+                      }}
+                    >
+                      {choice.label}
+                    </button>
+                  ))}
+                </fieldset>
+              </li>
+            );
+          }
           return (
             <li key={input.key}>
               <button
