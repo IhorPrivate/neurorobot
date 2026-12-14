@@ -115,6 +115,9 @@ export const SHELL_TEXTS = {
     ROBOT_NAME_INVALID: 'Имя робота: от 2 до 20 символов, буквы, цифры, пробел, «_» или «-».',
     CODE_INVALID: 'Код занятия — шесть символов.',
     ROBOT_PREVIEW: 'Так будет выглядеть твой робот',
+    /** A live cookie on the join page: `Ты уже в игре как {alias}.` */
+    CONTINUE_LINE: (alias: string): string => `Ты уже в игре как ${alias}.`,
+    CONTINUE: 'Продолжить игру',
   },
   RECOVERY: {
     HEADING: 'Твой код восстановления',

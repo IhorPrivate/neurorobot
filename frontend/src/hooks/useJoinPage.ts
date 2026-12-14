@@ -1,10 +1,11 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import { SHELL_TEXTS } from '@/constants/playerTexts';
 import { JOIN_CODE_PARAM, ROUTES } from '@/constants/routes';
 import { useJoinSession } from '@/hooks/useJoinSession';
 import { isApiProblem } from '@/services/httpClient';
+import { getPlayerSnapshot } from '@/services/participantService';
 import type { AvatarDto } from '@/types';
 import {
   AVATAR_CHOICES,
@@ -37,6 +38,8 @@ export interface UseJoinPageResult {
   joining: boolean;
   /** Shown once after a successful join. */
   recoveryCode: string | null;
+  /** "Ты уже в игре как …" when the cookie still names a participant (snapshot 200); null otherwise. */
+  continueLine: string | null;
   onCode: (value: string) => void;
   onAlias: (value: string) => void;
   onRobotName: (value: string) => void;
@@ -69,6 +72,22 @@ export function useJoinPage(): UseJoinPageResult {
   const [failure, setFailure] = useState<JoinErrorTexts>(NO_ERRORS);
   const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
   const { lookup, join, joining, error } = useJoinSession(code);
+  const [existing, setExisting] = useState<string | null>(null);
+
+  // A second QR scan with a live cookie: offer the game instead of a second join (R1-12). Any
+  // failure (401 without a cookie, 501, network) leaves the plain form.
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => getPlayerSnapshot())
+      .then((snapshot) => {
+        if (!cancelled) setExisting(snapshot.participant.alias);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const choices = useMemo<AvatarChoices>(() => {
     const offered = lookup?.avatarOptions;
@@ -149,6 +168,7 @@ export function useJoinPage(): UseJoinPageResult {
     errors,
     joining,
     recoveryCode,
+    continueLine: existing === null ? null : SHELL_TEXTS.JOIN.CONTINUE_LINE(existing),
     onCode,
     onAlias,
     onRobotName,

@@ -5,7 +5,7 @@ import { RecoverForm } from '@/components/player/join/RecoverForm';
 import { SHELL_TEXTS } from '@/constants/playerTexts';
 import { useRecoverPage } from '@/hooks/useRecoverPage';
 
-import styles from './JoinPage.module.scss';
+import styles from './RecoverPage.module.scss';
 
 /** `/player/recover`: session code and recovery code form. */
 export function RecoverPage(): ReactElement {

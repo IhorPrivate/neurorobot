@@ -1,8 +1,6 @@
 import type { ReactElement } from 'react';
 
 import { GameMap } from '@/components/map/GameMap';
-import { PrimaryButton } from '@/components/layout/PrimaryButton';
-import { CommandMessage } from '@/components/player/shell/CommandMessage';
 import { ARCHITECT_TEXTS as T } from '@/constants/architectTexts';
 import { useAttemptPanel } from '@/hooks/useAttemptPanel';
 
@@ -10,7 +8,7 @@ import styles from './AttemptPanel.module.scss';
 import { AttemptResultCard } from './AttemptResultCard';
 import { ScoringRules } from './ScoringRules';
 
-/** The scored run: rules, the map driven by the server's steps, the start button and the result. */
+/** The scored run: rules, the map driven by the server's steps and the result (start: `AttemptStartAction`). */
 export function AttemptPanel(): ReactElement {
   const view = useAttemptPanel();
   return (
@@ -28,20 +26,13 @@ export function AttemptPanel(): ReactElement {
         />
       )}
       {view.stepLine === null ? null : (
-        <p className={styles.step} aria-live="polite">
+        <p className={styles.step}>
           {view.stepLine}
           {view.lastAction === null ? null : <span className={styles.action}> · {view.lastAction}</span>}
         </p>
       )}
-      <PrimaryButton
-        onClick={view.start.onClick}
-        pending={view.start.pending}
-        disabledReason={view.start.disabledReason}
-      >
-        {view.start.label}
-      </PrimaryButton>
-      <CommandMessage message={view.message} />
-      {view.result === null ? null : <AttemptResultCard view={view.result} />}
+      {/* One polite region announces the result, not every step (R1-13). */}
+      <div aria-live="polite">{view.result === null ? null : <AttemptResultCard view={view.result} />}</div>
     </section>
   );
 }

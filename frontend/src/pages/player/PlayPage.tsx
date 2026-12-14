@@ -6,6 +6,7 @@ import { TabBar } from '@/components/layout/TabBar';
 import { ConnectionBanner } from '@/components/connection/ConnectionBanner';
 import { AttemptHistoryList } from '@/components/player/attempts/AttemptHistoryList';
 import { AttemptPanel } from '@/components/player/attempts/AttemptPanel';
+import { AttemptStartAction } from '@/components/player/attempts/AttemptStartAction';
 import { ArchitectPanel } from '@/components/player/architect/ArchitectPanel';
 import { FinalView } from '@/components/player/final/FinalView';
 import { LobbyView } from '@/components/player/lobby/LobbyView';
@@ -69,10 +70,11 @@ export function PlayPage(): ReactElement {
         </>
       }
       {...(inLevel ? { tabs: <TabBar tabs={vm.tabs} activeId={vm.activeTab} onSelect={vm.selectTab} label={SHELL_TEXTS.TABS.LABEL} /> } : {})}
-      {...(vm.showStageComplete ? { action: <StageCompleteControl /> } : {})}
+      {...(inLevel && vm.activeTab === 'map' ? { action: <AttemptStartAction /> } : {})}
     >
       {vm.screen === 'lobby' ? <LobbyView /> : null}
       {inLevel ? <LevelTab vm={vm} /> : null}
+      {vm.showStageComplete ? <StageCompleteControl /> : null}
       {vm.screen === 'waiting' ? <WaitingView /> : null}
       {vm.screen === 'final' ? <FinalView /> : null}
     </AppShell>

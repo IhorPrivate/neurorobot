@@ -33,7 +33,7 @@ export const TRAINING_STATUS_TEXTS = {
 export const TRAINER_TEXTS = {
   LAB: {
     HEADING: 'Ручная настройка весов',
-    HINT: 'Нажмите на связь или нейрон, чтобы изменить вес или смещение.',
+    HINT: 'Нажми на связь или нейрон, чтобы изменить вес или смещение.',
     GRAPH_TITLE: 'Схема нейросети робота',
     SHEET_TITLE: 'Изменение параметра',
     NO_MODEL: 'Модель ещё не загружена',
@@ -48,8 +48,8 @@ export const TRAINER_TEXTS = {
     STRATEGIES: 'Стратегия обучения',
     START: 'Начать обучение',
     NO_PACKS: 'Пакеты обучения сейчас недоступны',
-    NO_PACK_CHOSEN: 'Выберите пакет',
-    NO_STRATEGY_CHOSEN: 'Выберите стратегию',
+    NO_PACK_CHOSEN: 'Выбери пакет',
+    NO_STRATEGY_CHOSEN: 'Выбери стратегию',
     STRATEGY_LOCKED: 'недоступна на этом этапе',
     BUSY: 'Обучение уже идёт',
     NOT_ENOUGH: 'не хватает очков',
@@ -74,6 +74,9 @@ export const TRAINER_TEXTS = {
     CHANGED: (n: number): string => `Изменено значений: ${String(n)}`,
     NOTHING_CHANGED: 'Веса не изменились',
     NOT_COMPARABLE: 'Эти версии сравнить по весам нельзя: у них разное число входов или нейронов',
+    /** A COMPLETED job with fewer episodes than bought: `Обучение остановлено раньше: {done} из {total} эпизодов`. */
+    STOPPED_EARLY: (done: number, total: number): string =>
+      `Обучение остановлено раньше: пройдено эпизодов ${String(done)} из ${String(total)}`,
     CHART_LOADING: 'Загружаем график обучения…',
     DIFF_GRAPH_TITLE: 'Схема робота: что изменилось после обучения',
   },
@@ -93,7 +96,7 @@ export const TRAINER_TEXTS = {
     NOT_ENOUGH: 'не хватает очков',
     NOT_AVAILABLE: 'Сейчас недоступно',
     LOADING: 'Загружаем магазин…',
-    BALANCE: 'У вас',
+    BALANCE: 'У тебя',
   },
   VERSIONS: {
     HEADING: 'Версии модели',

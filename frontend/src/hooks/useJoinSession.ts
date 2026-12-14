@@ -17,7 +17,7 @@ export interface JoinForm {
 export interface UseJoinSessionResult {
   /** Public data of the session of the code; null while loading or when the code is unknown. */
   lookup: SessionLookupResponse | null;
-  /** Rejects with the `ApiProblem`, or the network error after the resends, once `error` is set. */
+  /** Rejects with the `ApiProblem`, or the network error after the resends, once `error` is set; a call while one runs returns that one's promise. */
   join: (form: JoinForm) => Promise<JoinResponse>;
   joining: boolean;
   /** The refused join; else the refused lookup (for example `SESSION_NOT_FOUND`); null for a network error. */
@@ -46,7 +46,7 @@ export function useJoinSession(code: string): UseJoinSessionResult {
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<ApiProblem | null>(null);
   const kept = useRef<KeptIntent | null>(null);
-  const busy = useRef(false);
+  const running = useRef<Promise<JoinResponse> | null>(null);
   const valid = isSessionCode(code);
 
   useEffect(() => {
@@ -65,10 +65,8 @@ export function useJoinSession(code: string): UseJoinSessionResult {
     };
   }, [code, valid]);
 
-  const join = useCallback(
+  const send = useCallback(
     async (form: JoinForm): Promise<JoinResponse> => {
-      if (busy.current) throw new Error('A join is already running');
-      busy.current = true;
       setJoining(true);
       setJoinError(null);
       const sessionCode = code;
@@ -99,11 +97,23 @@ export function useJoinSession(code: string): UseJoinSessionResult {
           }
         }
       } finally {
-        busy.current = false;
         setJoining(false);
       }
     },
     [code],
+  );
+
+  // A second join while one runs shares its outcome instead of failing as "Нет связи" (R1-11).
+  const join = useCallback(
+    (form: JoinForm): Promise<JoinResponse> => {
+      if (running.current !== null) return running.current;
+      const once = send(form).finally(() => {
+        running.current = null;
+      });
+      running.current = once;
+      return once;
+    },
+    [send],
   );
 
   const current = valid && looked?.code === code ? looked : null;

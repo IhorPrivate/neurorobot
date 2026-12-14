@@ -37,7 +37,7 @@ export const ARCHITECT_TEXTS = {
     COLLISIONS: 'Столкновения',
     DANGEROUS: 'Опасные решения',
     OTHER: 'Прочие ошибки',
-    COINS: (n: number): string => `Монеты за попытку: +${String(n)}`,
+    COINS: (n: number): string => `Очки развития за попытку: +${String(n)}`,
     BONUSES: (n: number): string => `Бонусов собрано: ${String(n)}`,
     HEADLINE: {
       success: 'Робот дошёл до финиша!',
@@ -66,7 +66,7 @@ export const ARCHITECT_TEXTS = {
   ARCHITECT: {
     TITLE: 'Архитектура сети',
     GRAPH_TITLE: 'Схема сети робота',
-    CHOOSE: 'Выберите архитектуру',
+    CHOOSE: 'Выбери архитектуру',
     APPLY: 'Собрать сеть',
     CURRENT: 'сейчас',
     DIRECT: 'Без скрытого слоя: входы связаны сразу с действиями',
@@ -106,7 +106,7 @@ export const ARCHITECT_TEXTS = {
     SCORES: 'Оценка каждого действия (Q)',
     SCORES_NOTE: 'Q — оценка, а не вероятность: робот выбирает действие с наибольшим значением.',
     CHOSEN: 'выбрано',
-    MATH_NO_STEP: 'Выберите шаг, чтобы увидеть, как сеть его посчитала.',
+    MATH_NO_STEP: 'Выбери шаг, чтобы увидеть, как сеть его посчитала.',
     MATH_LOADING: 'Считаем…',
     MATH_ERROR: 'Не удалось получить расчёт этого шага.',
     MATH_GRAPH_TITLE: (k: number): string => `Расчёт сети на шаге ${String(k)}`,

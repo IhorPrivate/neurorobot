@@ -23,8 +23,9 @@ export function StepDetails({ step }: StepDetailsProps): ReactElement {
         <p className={styles.note}>{T.REPLAY.NO_EVENTS}</p>
       ) : (
         <ul className={styles.events}>
-          {step.events.map((event) => (
-            <li key={event}>{event}</li>
+          {step.events.map((event, index) => (
+            // A step can hold two equal events; the list never reorders (R1-19).
+            <li key={`${String(index)}-${event}`}>{event}</li>
           ))}
         </ul>
       )}

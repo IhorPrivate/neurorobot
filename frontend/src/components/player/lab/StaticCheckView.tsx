@@ -3,15 +3,13 @@ import type { ReactElement } from 'react';
 import { PrimaryButton } from '@/components/layout/PrimaryButton';
 import { SHELL_TEXTS } from '@/constants/playerTexts';
 import type { UseStaticCheckResult } from '@/hooks/useStaticCheck';
-import { useWorld } from '@/hooks/useWorld';
 
 import styles from './StaticCheckView.module.scss';
 
 const TEXTS = SHELL_TEXTS.STATIC_CHECK;
 
 /** Sensor toggles, the check button and the result of the real forward pass. */
-export function StaticCheckView({ inputs, toggle, choose, check, trace, loading, error }: UseStaticCheckResult): ReactElement {
-  const world = useWorld();
+export function StaticCheckView({ inputs, toggle, choose, check, chosenTitle, scores, loading, error }: UseStaticCheckResult): ReactElement {
   return (
     <section className={styles.panel} aria-labelledby="static-check-heading">
       <h3 id="static-check-heading" className={styles.heading}>
@@ -68,17 +66,15 @@ export function StaticCheckView({ inputs, toggle, choose, check, trace, loading,
           {error}
         </p>
       )}
-      {trace === null ? null : (
+      {chosenTitle === null ? null : (
         <div className={styles.result} aria-live="polite">
           <p className={styles.chosen}>
-            {TEXTS.RESULT}: <strong>{world.actionTitle(trace.chosenAction)}</strong>
+            {TEXTS.RESULT}: <strong>{chosenTitle}</strong>
           </p>
           <h4 className={styles.scores}>{TEXTS.SCORES}</h4>
           <ul className={styles.list}>
-            {trace.actionScores.map((score) => (
-              <li key={score.actionKey}>
-                {world.actionTitle(score.actionKey)}: {score.value.toFixed(2)}
-              </li>
+            {scores.map((score) => (
+              <li key={score.key}>{score.text}</li>
             ))}
           </ul>
         </div>

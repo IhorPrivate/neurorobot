@@ -87,7 +87,10 @@ export function usePlayerCommand<TInput, TResponse>(
     setError(null);
     setMessage(null);
     const version = start.snapshot.version;
-    const intent = intentFor(kept.current, JSON.stringify(input), () => ({
+    // A kept intent is reused only while the state has not moved on: if the lost request did reach
+    // the server, the version is higher now and a replay would return the old answer (R1-08).
+    const reusable = kept.current !== null && kept.current.expectedStateVersion === version ? kept.current : null;
+    const intent = intentFor(reusable, JSON.stringify(input), () => ({
       commandId: newCommandId(),
       expectedStateVersion: version,
     }));

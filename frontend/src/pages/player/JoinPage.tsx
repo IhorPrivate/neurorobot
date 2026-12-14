@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 
 import { AppShell } from '@/components/layout/AppShell';
+import { PrimaryButton } from '@/components/layout/PrimaryButton';
 import { JoinForm } from '@/components/player/join/JoinForm';
 import { RecoveryCodeNotice } from '@/components/player/join/RecoveryCodeNotice';
 import { SHELL_TEXTS } from '@/constants/playerTexts';
@@ -19,6 +20,12 @@ export function JoinPage(): ReactElement {
         ) : (
           <>
             <h1 className={styles.title}>{SHELL_TEXTS.JOIN.HEADING}</h1>
+            {vm.continueLine === null ? null : (
+              <section className={styles.continue} aria-label={SHELL_TEXTS.JOIN.CONTINUE}>
+                <p className={styles.continueLine}>{vm.continueLine}</p>
+                <PrimaryButton onClick={vm.start}>{SHELL_TEXTS.JOIN.CONTINUE}</PrimaryButton>
+              </section>
+            )}
             <JoinForm {...vm} />
           </>
         )}

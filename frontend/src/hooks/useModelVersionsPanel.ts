@@ -57,7 +57,8 @@ export function useModelVersionsPanel(): UseModelVersionsPanelResult {
   const [compareId, setCompareId] = useState<string | null>(null);
   const diff = useModelDiff(compareId ?? undefined, undefined, compareId !== null);
 
-  const gate = disabledReason(lock, permissions.canEditWeights);
+  // Rollback is an architecture change in the state machine (architecture d.2, R1-10).
+  const gate = disabledReason(lock, permissions.canEditArchitecture);
   const rows: VersionRowView[] = history.versions.map((v) => ({
     id: v.id,
     title: TRAINER_TEXTS.VERSIONS.REVISION(v.revision),

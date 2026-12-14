@@ -60,7 +60,7 @@ export function useRecoverPage(): UseRecoverPageResult {
       },
       (caught: unknown) => {
         const texts = joinErrorTexts(isApiProblem(caught) ? caught : null);
-        setGeneralError(texts.general ?? texts.code ?? texts.alias ?? texts.robotName);
+        setGeneralError(texts.general ?? texts.code);
       },
     );
   }, [sessionCode, recoveryCode, recover, navigate]);

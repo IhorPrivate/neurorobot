@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 
 import { NetworkGraph } from '@/components/network/NetworkGraph';
-import { StaticCheckPanel } from '@/components/player/lab/StaticCheckPanel';
+import { StaticCheckView } from '@/components/player/lab/StaticCheckView';
 import { ARCHITECT_TEXTS as T } from '@/constants/architectTexts';
 import { useArchitectPanel } from '@/hooks/useArchitectPanel';
 
@@ -19,10 +19,11 @@ export function ArchitectPanel(): ReactElement {
           architecture={view.graph.architecture}
           parameters={view.graph.parameters}
           title={view.graph.title}
+          trace={view.graph.trace}
         />
       )}
       <ArchitectureChooser view={view.chooser} />
-      <StaticCheckPanel />
+      <StaticCheckView {...view.staticCheck} />
     </section>
   );
 }

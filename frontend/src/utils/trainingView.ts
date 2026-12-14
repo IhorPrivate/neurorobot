@@ -177,7 +177,10 @@ export function buildSummaryRows(summary: TrainingSummaryDto): SummaryRowView[] 
 export function buildOutcomeView(job: TrainingJobDto): OutcomeView {
   const refunded = job.status === 'FAILED' || (job.status === 'CANCELLED' && job.errorCode === 'STAGE_CLOSED');
   let statusText: string = TRAINING_STATUS_TEXTS[job.status];
-  if (job.status === 'FAILED') {
+  if (job.status === 'COMPLETED' && job.completedEpisodes < job.requestedEpisodes) {
+    // Time limit or the stage closed (note of 11): not a plain completion (R1-19).
+    statusText = TRAINER_TEXTS.TRAINING.STOPPED_EARLY(job.completedEpisodes, job.requestedEpisodes);
+  } else if (job.status === 'FAILED') {
     statusText = refunded ? TRAINER_TEXTS.TRAINING.FAILED(job.cost) : TRAINER_TEXTS.TRAINING.FAILED_NO_REFUND;
   } else if (job.status === 'CANCELLED') {
     statusText = refunded ? TRAINER_TEXTS.TRAINING.CANCELLED(job.cost) : TRAINER_TEXTS.TRAINING.CANCELLED_NO_REFUND;

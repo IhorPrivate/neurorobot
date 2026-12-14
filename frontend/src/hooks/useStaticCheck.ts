@@ -5,7 +5,7 @@ import { usePlayerContext } from '@/context/PlayerContext';
 import { useDecisionTrace } from '@/hooks/useDecisionTrace';
 import { useWorld } from '@/hooks/useWorld';
 import type { DecisionTraceResponse } from '@/types';
-import { formatSigned } from '@/utils/numberFormat';
+import { formatPlain, formatSigned } from '@/utils/numberFormat';
 
 /** One sensor of the mini-lab with its current value. */
 export interface StaticInput {
@@ -31,6 +31,10 @@ export interface UseStaticCheckResult {
   choose: (key: string, value: number) => void;
   check: () => void;
   trace: DecisionTraceResponse | null;
+  /** Title of the chosen action of the trace; null without a trace. */
+  chosenTitle: string | null;
+  /** Action scores of the trace, titled and formatted with a decimal comma (R1-18). */
+  scores: Array<{ key: string; text: string }>;
   loading: boolean;
   error: string | null;
 }
@@ -88,5 +92,15 @@ export function useStaticCheck(): UseStaticCheckResult {
   const failed = asked !== null && !loading && trace === null;
   const text = failed ? (error === null ? SHELL_TEXTS.STATIC_CHECK.FAILED : PROBLEM_TEXTS[error.code]) : null;
 
-  return { inputs, toggle, choose, check, trace, loading, error: text };
+  const scores = useMemo(
+    () =>
+      (trace?.actionScores ?? []).map((score) => ({
+        key: score.actionKey,
+        text: `${world.actionTitle(score.actionKey)}: ${formatPlain(score.value, 2)}`,
+      })),
+    [trace, world],
+  );
+  const chosenTitle = trace === null ? null : world.actionTitle(trace.chosenAction);
+
+  return { inputs, toggle, choose, check, trace, chosenTitle, scores, loading, error: text };
 }

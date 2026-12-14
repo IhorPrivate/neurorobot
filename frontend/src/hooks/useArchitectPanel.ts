@@ -5,7 +5,8 @@ import { usePlayerContext } from '@/context/PlayerContext';
 import { useArchitectureEditor } from '@/hooks/useArchitectureEditor';
 import { useControlLock } from '@/hooks/useControlLock';
 import { usePlayerPermissions } from '@/hooks/usePlayerPermissions';
-import type { ModelArchitecture, ModelParameters } from '@/types';
+import { useStaticCheck, type UseStaticCheckResult } from '@/hooks/useStaticCheck';
+import type { DecisionTraceResponse, ModelArchitecture, ModelParameters } from '@/types';
 import { type ArchitectureChoice, architectureChoices, architectureKey } from '@/utils/architectureView';
 import { disabledReason } from '@/utils/playerGuards';
 
@@ -14,6 +15,8 @@ export interface ArchitectGraphView {
   architecture: ModelArchitecture;
   parameters: ModelParameters;
   title: string;
+  /** The decision of the last static check, drawn on the network (R1-18). */
+  trace: DecisionTraceResponse | null;
 }
 
 /** View model of `ArchitectureChooser`. */
@@ -32,6 +35,7 @@ export interface ArchitectureChooserView {
 export interface ArchitectPanelView {
   graph: ArchitectGraphView | null;
   chooser: ArchitectureChooserView;
+  staticCheck: UseStaticCheckResult;
 }
 
 /**
@@ -45,6 +49,7 @@ export function useArchitectPanel(): ArchitectPanelView {
   const lock = useControlLock();
   const permissions = usePlayerPermissions();
   const [picked, setPicked] = useState<string | null>(null);
+  const staticCheck = useStaticCheck();
 
   const currentKey = architectureKey(editor.current);
   const selectedKey = picked ?? currentKey;
@@ -63,6 +68,7 @@ export function useArchitectPanel(): ArchitectPanelView {
             architecture: snapshot.currentModel.architecture,
             parameters: snapshot.currentModel.parameters,
             title: T.ARCHITECT.GRAPH_TITLE,
+            trace: staticCheck.trace,
           },
     chooser: {
       choices,
@@ -78,5 +84,6 @@ export function useArchitectPanel(): ArchitectPanelView {
       disabledReason: reason ?? (selected === undefined ? T.ARCHITECT.CHOOSE : null),
       message: editor.message,
     },
+    staticCheck,
   };
 }
