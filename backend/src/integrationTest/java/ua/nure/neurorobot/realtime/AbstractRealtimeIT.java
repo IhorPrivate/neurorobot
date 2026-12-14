@@ -1,6 +1,8 @@
 package ua.nure.neurorobot.realtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 
 import java.net.URI;
 import java.net.http.WebSocket;
@@ -37,6 +39,7 @@ import ua.nure.neurorobot.realtime.service.RealtimeMessage;
 import ua.nure.neurorobot.realtime.service.RealtimePublisher;
 import ua.nure.neurorobot.sessions.service.DefaultSessionAccessResolver;
 import ua.nure.neurorobot.sessions.service.DefaultSessionQuery;
+import ua.nure.neurorobot.sessions.service.SessionWorld;
 import ua.nure.neurorobot.support.AbstractIT;
 import ua.nure.neurorobot.support.SessionFixture;
 
@@ -92,6 +95,7 @@ public abstract class AbstractRealtimeIT extends AbstractIT {
     @BeforeEach
     void createFixture() {
         fixture = SessionFixture.create(jdbc, Instant.now().plus(4, ChronoUnit.HOURS));
+        when(versions.world(any())).thenReturn(new SessionWorld(fixture.worldKey(), "1.0.0", 42L));
     }
 
     @AfterEach
@@ -107,6 +111,8 @@ public abstract class AbstractRealtimeIT extends AbstractIT {
         String alias = "p" + participantId.toString().substring(0, 8);
         jdbc.update("INSERT INTO participants (id, session_id, alias, robot_name, join_command_id) VALUES (?, ?, ?, ?, ?)",
                 participantId, fixture.sessionId(), alias, "Bolt", UUID.randomUUID());
+        // a joined participant always has its state row (the join writes both in one transaction); presence publication reads it
+        jdbc.update("INSERT INTO participant_state (participant_id) VALUES (?)", participantId);
         return new ParticipantPrincipal(participantId, fixture.sessionId());
     }
 
