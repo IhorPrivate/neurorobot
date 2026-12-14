@@ -76,11 +76,14 @@ neurorobot:
     session-lifetime: ${NEUROROBOT_SESSION_LIFETIME:PT4H}
     lesson-budget: ${NEUROROBOT_LESSON_BUDGET:PT30M}
     presence-timeout: ${NEUROROBOT_PRESENCE_TIMEOUT:PT45S}
+  # token buckets: a bucket holds N permits and refills N a minute. join, recover and lookup are keyed by the client
+  # address, which a whole class behind one school address shares: join and recover fit a full session (40) at once,
+  # lookup three page loads per pupil of a class of 30
   rate-limits:
     login-per-minute: ${NEUROROBOT_RATE_LOGIN:5}
-    join-per-minute: ${NEUROROBOT_RATE_JOIN:10}
-    recover-per-minute: ${NEUROROBOT_RATE_RECOVER:5}
-    lookup-per-minute: ${NEUROROBOT_RATE_LOOKUP:30}
+    join-per-minute: ${NEUROROBOT_RATE_JOIN:40}
+    recover-per-minute: ${NEUROROBOT_RATE_RECOVER:40}
+    lookup-per-minute: ${NEUROROBOT_RATE_LOOKUP:90}
     authenticated-per-minute: ${NEUROROBOT_RATE_AUTHENTICATED:120}
     player-mutations-per-minute: ${NEUROROBOT_RATE_PLAYER_MUTATIONS:30}
   purge:
