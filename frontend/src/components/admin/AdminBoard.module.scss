@@ -1,0 +1,33 @@
+@use '@/styles/mixins' as m;
+
+.board {
+  display: grid;
+  gap: var(--space-4);
+
+  @include m.mq(desktop) {
+    // `minmax(0, 1fr)`: a column may be narrower than the widest row of its table.
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  // The one wrapper for foreign markup: the cells of the ui-kit `LeaderboardTable` (feature 05),
+  // as feature 15's `ScreenBoard` does. Cells stay on one line; place and score shrink to their
+  // content, player and robot take the rest (`max-width: 0` lets them end in an ellipsis instead of
+  // widening the table past its column).
+  th,
+  td {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  th:first-child,
+  th:last-child {
+    width: 1%;
+  }
+
+  td:nth-child(2),
+  td:nth-child(3) {
+    max-width: 0;
+  }
+}

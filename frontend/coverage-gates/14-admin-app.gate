@@ -1,0 +1,25 @@
+# feature 14 admin-app: 90 % lines and branches per file
+src/services/authService.ts
+src/services/worldService.ts
+src/services/sessionService.ts
+src/services/inspectorService.ts
+src/utils/adminDashboard.ts
+src/utils/lessonClock.ts
+src/utils/sessionControls.ts
+src/utils/adminProblems.ts
+src/utils/participantView.ts
+src/utils/adminAnalytics.ts
+src/hooks/useAdmin*.ts
+src/hooks/useWorlds.ts
+src/hooks/useDashboard.ts
+src/hooks/useSessionControl.ts
+src/hooks/useLessonTimer.ts
+src/hooks/useSessionPanel.ts
+src/hooks/useParticipantTable.ts
+src/hooks/useParticipantInspector.ts
+src/hooks/useInspector*.ts
+src/context/AdminContext.tsx
+src/context/AdminScopeContext.tsx
+src/routes/AdminRoutes.tsx
+src/pages/admin/*.tsx
+src/components/admin/*.tsx

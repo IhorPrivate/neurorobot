@@ -1,9 +1,24 @@
 import type { ReactElement } from 'react';
+import { Navigate } from 'react-router';
 
-import { PagePlaceholder } from '@/components/PagePlaceholder/PagePlaceholder';
-import { FEATURE } from '@/constants/features';
+import { LoginForm } from '@/components/admin/LoginForm';
+import { AppShell } from '@/components/layout/AppShell';
+import { ADMIN_TEXTS } from '@/constants/adminTexts';
+import { useAdminLoginPage } from '@/hooks/useAdminLoginPage';
 
-/** `/admin/login`: login form. Placeholder until feature/14-admin-app. */
+/** `/admin/login`: the teacher's login; leaves for the page the teacher came from once logged in. */
 export function AdminLoginPage(): ReactElement {
-  return <PagePlaceholder title="Teacher login" owner={FEATURE.ADMIN_APP} />;
+  const { checking, redirectTo, form } = useAdminLoginPage();
+  if (redirectTo !== null) return <Navigate to={redirectTo} replace />;
+  return (
+    <AppShell>
+      {checking ? (
+        <p role="status" aria-live="polite">
+          {ADMIN_TEXTS.LOGIN.CHECKING}
+        </p>
+      ) : (
+        <LoginForm {...form} />
+      )}
+    </AppShell>
+  );
 }

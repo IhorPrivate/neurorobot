@@ -1,13 +1,21 @@
-import { createContext, type ReactElement, type ReactNode, useContext } from 'react';
+import { createContext, type ReactElement, type ReactNode, useContext, useMemo, useState } from 'react';
 
+import { AdminScopeContext, type AdminScopeValue } from '@/context/AdminScopeContext';
+import { ConnectionProvider } from '@/context/ConnectionContext';
+import { WorldProvider } from '@/context/WorldContext';
+import { useAdminSessions, type UseAdminSessionsResult } from '@/hooks/useAdminSessions';
+import { useDashboard } from '@/hooks/useDashboard';
+import { adminTopic, sessionTopic } from '@/services/realtimeClient';
 import type { ApiProblem } from '@/services/httpClient';
 import type {
   AdminDashboard,
   AdminMeResponse,
   LeaderboardView,
   ParticipantStatusData,
+  ScreenTokenResponse,
   SessionSnapshot,
 } from '@/types';
+import { currentSessionId, withLiveSession } from '@/utils/adminDashboard';
 
 /** Actions of the admin reducer (docs/architecture.md f.2). */
 export type AdminAction =
@@ -31,29 +39,72 @@ export interface AdminContextValue {
 /** The context itself, for providers and for tests that supply their own value. */
 export const AdminContext = createContext<AdminContextValue | null>(null);
 
-/** Value before anything is loaded. */
-const INITIAL: AdminContextValue = {
-  admin: null,
-  dashboard: null,
-  loading: false,
-  error: null,
-  dispatch: () => undefined,
-  refresh: () => Promise.resolve(),
-};
-
 /** Props of `AdminProvider`. */
 export interface AdminProviderProps {
+  /** The logged-in teacher, known to the gate before the provider mounts. */
+  admin: AdminMeResponse;
   children: ReactNode;
 }
 
+const NO_DESTINATIONS: readonly string[] = [];
+
 /**
- * Publishes the teacher's state to the `/admin` tree. Placeholder of the skeleton: it publishes
- * the empty state; feature/14-admin-app publishes the state of `useDashboard` instead.
+ * The one provider of the guarded `/admin` tree: the teacher's sessions, the dashboard reducer, the
+ * admin socket (re-created per session) and the world of the session. Publishes `AdminContext`
+ * and `AdminScopeContext`.
  *
- * @param props - the subtree
+ * @param props - the teacher and the subtree
  */
-export function AdminProvider({ children }: AdminProviderProps): ReactElement {
-  return <AdminContext value={INITIAL}>{children}</AdminContext>;
+export function AdminProvider({ admin, children }: AdminProviderProps): ReactElement {
+  const listed = useAdminSessions();
+  const dash = useDashboard(currentSessionId(listed.sessions), admin);
+  const [screenLink, setScreenLink] = useState<ScreenTokenResponse | null>(null);
+
+  const liveSession = dash.dashboard?.session ?? null;
+  const items = useMemo(() => withLiveSession(listed.sessions, liveSession), [listed.sessions, liveSession]);
+  const sessionId = currentSessionId(items);
+  const { create, loading: listLoading, pending: listPending, error: listError } = listed;
+  const sessions = useMemo<UseAdminSessionsResult>(
+    () => ({
+      sessions: items,
+      live: items.find((item) => item.session.status === 'LOBBY' || item.session.status === 'ACTIVE') ?? null,
+      create,
+      loading: listLoading,
+      pending: listPending,
+      error: listError,
+    }),
+    [items, create, listLoading, listPending, listError],
+  );
+
+  const { sync, subscribe, dashboard, loading, error, dispatch, refresh } = dash;
+  const context = useMemo<AdminContextValue>(
+    () => ({ admin: dash.admin, dashboard, loading, error, dispatch, refresh }),
+    [dash.admin, dashboard, loading, error, dispatch, refresh],
+  );
+  const ownLink = screenLink !== null && screenLink.sessionId === sessionId ? screenLink : null;
+  const scope = useMemo<AdminScopeValue>(
+    () => ({ sessions, sessionId, screenLink: ownLink, setScreenLink, subscribe }),
+    [sessions, sessionId, ownLink, subscribe],
+  );
+  const destinations = useMemo(
+    () => (sessionId === null ? NO_DESTINATIONS : [sessionTopic(sessionId), adminTopic(sessionId)]),
+    [sessionId],
+  );
+
+  return (
+    <AdminContext value={context}>
+      <AdminScopeContext value={scope}>
+        <ConnectionProvider
+          key={sessionId ?? 'none'}
+          {...(sessionId === null ? {} : { role: 'admin' as const })}
+          destinations={destinations}
+          sync={sync}
+        >
+          <WorldProvider world={dashboard?.world ?? null}>{children}</WorldProvider>
+        </ConnectionProvider>
+      </AdminScopeContext>
+    </AdminContext>
+  );
 }
 
 /**
