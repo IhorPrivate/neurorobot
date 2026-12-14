@@ -71,12 +71,13 @@ step_run() {
   wf_json "$1" | jq -r --arg j "$2" --arg id "$3" '.jobs[$j].steps[] | select(.id == $id) | .run // empty'
 }
 
-# run_step WF JOB ID: runs that text from the repository root as the runner does (bash -eo pipefail); 98 when missing
+# run_step WF JOB ID: runs that text from the repository root as the runner does (no shell: set, so bash -e without
+# pipefail); 98 when missing
 run_step() {
   local script
   script="$(step_run "$1" "$2" "$3")"
   [ -n "$script" ] || { echo "$1/$2: no run text for step $3" >&2; return 98; }
-  (cd "$REPO_ROOT" && bash --noprofile --norc -eo pipefail -c "$script")
+  (cd "$REPO_ROOT" && bash --noprofile --norc -e -c "$script")
 }
 
 # reply_cluster_ttl TTL: the stub answers describe-clusters with an ACTIVE cluster whose ttl tag is TTL
