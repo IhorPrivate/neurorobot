@@ -297,6 +297,40 @@ class AttemptTickerTest {
     }
 
     @Test
+    @DisplayName("T67 resuming a session that is still paused or has no participants starts nothing; a resume that fails does not stop the pool")
+    void resume_ofPausedOrEmptySession_startsNothing_andAFailingResumeIsContained() throws Exception {
+        // red when resumeSession skips canAdvance (a paused session would be started) or lets the failure kill the pool thread
+        answer(n -> TickOutcome.CONTINUE);
+        UUID paused = UUID.randomUUID();
+        UUID empty = UUID.randomUUID();
+        when(sessions.state(paused)).thenReturn(PAUSED);
+        when(sessions.state(empty)).thenReturn(ACTIVE);
+        when(directory.idsBySession(empty)).thenReturn(List.of());
+
+        ticker.resumeSession(paused);
+        ticker.resumeSession(empty);
+
+        assertThat(ticker.liveRuns()).isZero();
+        org.mockito.Mockito.verify(directory, org.mockito.Mockito.never()).idsBySession(paused);
+        org.mockito.Mockito.verifyNoInteractions(attempts);
+
+        UUID broken = UUID.randomUUID();
+        when(sessions.state(broken)).thenThrow(new IllegalStateException("session gone"));
+        ticker.onResumed(new SessionResumed(broken, UUID.randomUUID(), 7L, 10L, AttemptTestData.NOW));
+
+        UUID good = UUID.randomUUID();
+        UUID pupil = UUID.randomUUID();
+        Attempt row = AttemptTestData.attempt(UUID.randomUUID(), pupil, 1, 1);
+        row.setModelId(model.id());
+        when(directory.idsBySession(good)).thenReturn(List.of(pupil));
+        when(attempts.findByParticipantIdInAndStatus(List.of(pupil), AttemptStatus.RUNNING)).thenReturn(List.of(row));
+        ticker.onResumed(new SessionResumed(good, UUID.randomUUID(), 8L, 10L, AttemptTestData.NOW));
+
+        await("the later resume still runs", () -> ticksOf(new TickTarget(row.getId(), pupil, good, model.id(), FAST)) >= 2);
+        assertThat(ticker.liveRuns()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("T64 onReady resumes like resumeRunning; a start after stop schedules nothing and a resume after stop is ignored")
     void onReadyAndStop_behaveAsDocumented() throws Exception {
         // red when onReady does not call resumeRunning
