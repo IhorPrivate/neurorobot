@@ -1,0 +1,7 @@
+# feature 10 attempts
+ua.nure.neurorobot.simulation.GreedySimulationRunner
+ua.nure.neurorobot.attempts.service.*
+ua.nure.neurorobot.attempts.config.AttemptsConfig
+!ua.nure.neurorobot.attempts.service.AttemptTotals
+!ua.nure.neurorobot.attempts.service.TickTarget
+!ua.nure.neurorobot.attempts.service.TickOutcome
