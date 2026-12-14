@@ -135,4 +135,51 @@ class TrainingRealtimeIT extends AbstractTrainingIT {
         assertThat(jobCount(player.id())).isZero();
         assertThat(purchaseCount(player.id())).isZero();
     }
+
+    /** One session with a job held before the real listener sees episode 5; the admin ends the session with the command. */
+    private void noProgressAfterFinished(String command) throws Exception {
+        gate.reset();
+        int finishedBefore = gate.finishedCalls();
+        Sess session = newSession(newAdmin());
+        Player owner = join(session, "Ada");
+        start(session);
+        TrainingGate.Hold hold = gate.holdBefore(5);
+        UUID jobId = startJobId(owner, DEMO, EXPLORER);
+        await("the job is held before episode 5", () -> hold.arrivals() >= 1);
+        StompTestClient ownerClient = connect("player", "nr_player=" + owner.token());
+        StompTestClient adminClient = connect("admin", "nr_admin=" + session.admin.token());
+        BlockingQueue<Frame> ownerFrames = subscribe(ownerClient, "/user/queue/player", session.id(), Audience.PLAYER, owner.id());
+        BlockingQueue<Frame> adminFrames = subscribe(adminClient, "/topic/admin." + session.id(), session.id(), Audience.ADMIN, null);
+
+        command(session, command);
+
+        List<String> ownerTypes = typesUntilFinished(ownerFrames, new ArrayList<>());
+        List<String> adminTypes = typesUntilFinished(adminFrames, new ArrayList<>());
+        assertThat(ownerTypes).endsWith("training.finished");
+        assertThat(adminTypes).endsWith("training.finished");
+        hold.letAll();
+        await("the released run has returned", () -> gate.finishedCalls() > finishedBefore);
+
+        for (BlockingQueue<Frame> frames : List.of(ownerFrames, adminFrames)) {
+            Frame stray = frames.poll(1500, TimeUnit.MILLISECONDS);
+            while (stray != null) {
+                String type = String.valueOf(stray.headers().getFirst("event-type"));
+                assertThat(type).as("a frame after training.finished").doesNotStartWith("training.");
+                stray = frames.poll(300, TimeUnit.MILLISECONDS);
+            }
+        }
+        List<String> order = published(session.id(), "training.").stream().map(RealtimeMessage::type).toList();
+        assertThat(order).isNotEmpty().endsWith("training.finished");
+        assertThat(order.stream().filter("training.finished"::equals).count()).isEqualTo(1L);
+        assertThat(jobRow(jobId).get("status")).isEqualTo("CANCELLED");
+        assertThat(jobRow(jobId).get("error_code")).isEqualTo("SESSION_FINISHED");
+    }
+
+    // red when the episode event is published directly in onEpisode instead of through runUnlessRequested
+    @Test
+    @DisplayName("I25 no training.progress follows training.finished (FINISH and CANCEL), on both STOMP destinations and in the publisher order")
+    void I25_noProgressAfterFinished() throws Exception {
+        noProgressAfterFinished("finish");
+        noProgressAfterFinished("cancel");
+    }
 }

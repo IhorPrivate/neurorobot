@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.context.TestPropertySource;
 import ua.nure.neurorobot.training.dto.TrainingProgressData;
 
-/** Rows I16, I18 and I19: the order of the queue, observed on a pool with one worker. */
+/** Rows I16, I18, I19 and I26: the order of the queue, observed on a pool with one worker. */
 @TestPropertySource(properties = "neurorobot.training.workers=1")
 class TrainingWorkersOneIT extends AbstractTrainingIT {
 
@@ -101,5 +101,34 @@ class TrainingWorkersOneIT extends AbstractTrainingIT {
         assertThat(jobStatus(skipped)).isEqualTo("QUEUED");
         resumeSession(paused);
         awaitStatus(skipped, "COMPLETED");
+    }
+
+    // red when a refused checkpoint is settled as if the run had ended: the requeued job would be completed with 10 episodes
+    @Test
+    @DisplayName("I26 a stale run whose job was requeued by a restarting task stops quietly at its refused checkpoint; the requeued job then completes once")
+    void I26_rolloutOverlap() throws Exception {
+        Sess session = newSession();
+        Player player = join(session, "Ada");
+        start(session);
+        TrainingGate.Hold hold = gate.holdAt(13);
+        UUID jobId = startJobId(player, DEMO, EXPLORER);
+        await("the run is held at episode 13", () -> hold.arrivals() >= 1);
+        assertThat(completedEpisodes(jobId)).isEqualTo(10);
+
+        assertThat(jobStore.recoverAtStartup()).isGreaterThanOrEqualTo(1);
+        assertThat(jobStatus(jobId)).isEqualTo("QUEUED");
+        hold.letAll();
+
+        awaitStatus(jobId, "COMPLETED");
+        assertThat(completedEpisodes(jobId)).isEqualTo(30);
+        await("both runs have returned", () -> gate.finishedCalls() >= 2);
+        Reference reference = reference(jobId, player);
+        assertSameValues(outputParameters(jobId, player), reference.checkpoint().parameters());
+        assertThat(episodeRows(jobId)).hasSize(30);
+        assertThat(storedEpisodes(jobId)).isEqualTo(reference.episodes());
+        assertThat(published(player, "training.finished")).hasSize(1);
+        assertThat(refundRows(jobId)).isZero();
+        assertThat(balance(player)).isEqualTo(100);
+        assertThat(countModels(player, "TRAINED")).isEqualTo(1L);
     }
 }

@@ -94,6 +94,8 @@ class TrainingJobRunnerTest {
     private StrategyProfile profile;
     private LevelDefinition level;
     private ClaimedJob claimed;
+    private org.mockito.stubbing.Answer<Boolean> checkpointWriter;
+    private final java.util.concurrent.atomic.AtomicBoolean refuseCheckpoints = new java.util.concurrent.atomic.AtomicBoolean();
 
     /** The real trainer behind hooks: counts calls, remembers its arguments, can act after an episode or fail. */
     private final class Hook implements LearningAlgorithm {
@@ -169,7 +171,7 @@ class TrainingJobRunnerTest {
         when(sessions.world(sessionId)).thenReturn(new SessionWorld("robotics", "1.0.0", 1L));
         when(worlds.get("robotics", "1.0.0")).thenReturn(world);
         when(models.snapshot(participantId, modelId)).thenReturn(model);
-        when(store.writeCheckpoint(eq(jobId), any(TrainingCheckpoint.class), anyList(), anyLong())).thenAnswer(inv -> {
+        checkpointWriter = inv -> {
             if (job.getStatus() != TrainingJobStatus.RUNNING) {
                 return false;
             }
@@ -186,7 +188,9 @@ class TrainingJobRunnerTest {
             job.setCheckpoint(checkpoint);
             job.setCompletedEpisodes(checkpoint.completedEpisodes());
             return true;
-        });
+        };
+        when(store.writeCheckpoint(eq(jobId), any(TrainingCheckpoint.class), anyList(), anyLong()))
+                .thenAnswer(inv -> refuseCheckpoints.get() ? Boolean.FALSE : checkpointWriter.answer(inv));
         when(store.settleNonFinal(eq(jobId), any(StopReason.class))).thenAnswer(inv -> {
             job.setStatus(inv.getArgument(1) == StopReason.PAUSE ? TrainingJobStatus.PAUSED : TrainingJobStatus.QUEUED);
             return SettleResult.WRITTEN;
@@ -354,5 +358,43 @@ class TrainingJobRunnerTest {
         assertThat(job.getCompletedEpisodes()).isEqualTo(10);
         assertThat(job.getCheckpoint().completedEpisodes()).isEqualTo(10);
         verify(finaliser).finalise(participantId, jobId, StopReason.NONE, TrainError.INTERNAL);
+    }
+
+    @Test
+    @DisplayName("U44 a checkpoint refused at 20 (row QUEUED or RUNNING again, with or without a PAUSE or SHUTDOWN flag): no finalise, no settle, the flag is taken, the row is not changed")
+    void U44_refusedCheckpoint_leavesTheRowToTheOtherTask() {
+        // red when a refused checkpoint is settled with finaliseIfUnfinished(NONE, NONE): the job would end with 10 episodes
+        record Case(TrainingJobStatus rowStatus, boolean refuseWhileRunning, StopReason flag) {
+        }
+        List<Case> cases = List.of(new Case(TrainingJobStatus.QUEUED, false, StopReason.NONE),
+                new Case(TrainingJobStatus.RUNNING, true, StopReason.NONE),
+                new Case(TrainingJobStatus.QUEUED, false, StopReason.PAUSE),
+                new Case(TrainingJobStatus.RUNNING, true, StopReason.SHUTDOWN));
+        for (Case scenario : cases) {
+            job.setStatus(TrainingJobStatus.RUNNING);
+            job.setCompletedEpisodes(0);
+            job.setCheckpoint(null);
+            rows.clear();
+            refuseCheckpoints.set(false);
+            org.mockito.Mockito.clearInvocations(store, finaliser);
+            hook.afterEpisode = summary -> {
+                if (summary.episodeNo() == 14) {
+                    job.setStatus(scenario.rowStatus());
+                    refuseCheckpoints.set(scenario.refuseWhileRunning());
+                    if (scenario.flag() != StopReason.NONE) {
+                        flags.request(jobId, scenario.flag());
+                    }
+                }
+            };
+
+            runner().run(claimed);
+
+            String name = scenario.toString();
+            assertThat(job.getStatus()).as(name).isEqualTo(scenario.rowStatus());
+            assertThat(job.getCompletedEpisodes()).as(name).isEqualTo(10);
+            assertThat(flags.peek(jobId)).as(name).isEqualTo(StopReason.NONE);
+            verifyNoInteractions(finaliser);
+            verify(store, never()).settleNonFinal(any(), any());
+        }
     }
 }

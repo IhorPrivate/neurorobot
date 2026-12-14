@@ -28,6 +28,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.json.JsonMapper;
 import org.mockito.ArgumentCaptor;
 import ua.nure.neurorobot.ai.EpisodeSummary;
+import ua.nure.neurorobot.realtime.service.RealtimeMessage;
+import ua.nure.neurorobot.training.dto.TrainingProgressData;
 import ua.nure.neurorobot.ai.LearningAlgorithm;
 import ua.nure.neurorobot.ai.ModelArchitecture;
 import ua.nure.neurorobot.ai.ModelParameters;
@@ -268,5 +270,59 @@ class TrainingJobRunnerPathsTest {
         assertThat(pending.getAllValues().get(1)).extracting(TrainingEpisodeDto::episodeNo).containsExactly(2);
         assertThat(pending.getAllValues().get(2)).extracting(TrainingEpisodeDto::episodeNo).containsExactly(3);
         assertThat(stopAfterRefusal.get()).isTrue();
+    }
+
+    private void episodes(TrainingListener listener, int from, int to) {
+        for (int no = from; no <= to; no++) {
+            listener.onEpisode(new EpisodeSummary(no, no, 5, no % 2 == 0, 0.5));
+        }
+    }
+
+    private List<TrainingProgressData> published() {
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<RealtimeMessage> messages = ArgumentCaptor.forClass(RealtimeMessage.class);
+        verify(publisher, org.mockito.Mockito.atLeast(0)).publishAfterCommit(messages.capture());
+        return messages.getAllValues().stream().map(m -> (TrainingProgressData) m.data()).toList();
+    }
+
+    @Test
+    @DisplayName("U43 no episode event after a stop request (PAUSE, SESSION_ENDED) or after a refused checkpoint")
+    void U43_noProgressAfterAStop() {
+        // red when onEpisode publishes directly instead of through runUnlessRequested
+        for (StopReason reason : new StopReason[] {StopReason.PAUSE, StopReason.SESSION_ENDED}) {
+            org.mockito.Mockito.clearInvocations(publisher);
+            job.setStatus(TrainingJobStatus.RUNNING);
+            trains(inv -> {
+                TrainingListener listener = inv.getArgument(7);
+                episodes(listener, 1, 5);
+                flags.request(jobId, reason);
+                episodes(listener, 6, 10);
+                return checkpoint(10);
+            });
+
+            runner().run(claimed);
+
+            List<TrainingProgressData> sent = published();
+            assertThat(sent).as(reason.name()).hasSize(1);
+            assertThat(sent.get(0).window().fromEpisode()).isEqualTo(1);
+            assertThat(sent.get(0).window().toEpisode()).isEqualTo(5);
+        }
+
+        org.mockito.Mockito.clearInvocations(publisher);
+        job.setStatus(TrainingJobStatus.RUNNING);
+        when(store.writeCheckpoint(eq(jobId), any(TrainingCheckpoint.class), anyList(), anyLong())).thenReturn(false);
+        trains(inv -> {
+            TrainingListener listener = inv.getArgument(7);
+            episodes(listener, 1, 5);
+            listener.onCheckpoint(checkpoint(5));
+            episodes(listener, 6, 10);
+            return checkpoint(10);
+        });
+
+        runner().run(claimed);
+
+        List<TrainingProgressData> sent = published();
+        assertThat(sent).hasSize(1);
+        assertThat(sent.get(0).window().toEpisode()).isEqualTo(5);
     }
 }

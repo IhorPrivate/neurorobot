@@ -16,7 +16,7 @@ class TrainingLifecycleIT extends AbstractTrainingIT {
 
     // red when output_model_id is not set, the parent is wrong, the current model is not moved or the version is not bumped
     @Test
-    @DisplayName("I07 COMPLETED: TRAINED version with parent = input, current = output, parameters = last checkpoint, version + 1, TrainingQuery shows lastFinished")
+    @DisplayName("I07 COMPLETED: TRAINED version with parent = input, current = output, parameters = the reference run, version + 1, TrainingQuery shows lastFinished")
     void I07_completed() throws Exception {
         Sess session = newSession();
         Player player = join(session, "Ada");
@@ -42,7 +42,9 @@ class TrainingLifecycleIT extends AbstractTrainingIT {
         assertThat(currentModel(player)).isEqualTo(output);
         assertThat(activeJob(player)).isNull();
         assertThat(stateVersionInDb(player)).isEqualTo(versionRunning + 1);
-        assertSameValues(outputParameters(jobId, player), jobRepository.findById(jobId).orElseThrow().getCheckpoint().parameters());
+        // review R1-05: the trainer state is cleared when the job turns final, so the reference run is the comparison
+        assertSameValues(outputParameters(jobId, player), reference(jobId, player).checkpoint().parameters());
+        assertThat(jdbc.queryForObject("SELECT checkpoint IS NULL FROM training_jobs WHERE id = ?", Boolean.class, jobId)).isTrue();
 
         assertThat(query.active(player.id())).isEmpty();
         var last = query.lastFinished(player.id()).orElseThrow();

@@ -41,12 +41,14 @@ final class TrainingGate {
     static final class Hold {
         private final int episode;
         private final boolean onlyFirst;
+        private final boolean before;
         private final AtomicInteger arrivals = new AtomicInteger();
         private final Semaphore permits = new Semaphore(0);
 
-        private Hold(int episode, boolean onlyFirst) {
+        private Hold(int episode, boolean onlyFirst, boolean before) {
             this.episode = episode;
             this.onlyFirst = onlyFirst;
+            this.before = before;
         }
 
         /** Number of runs that reached the episode. */
@@ -79,7 +81,15 @@ final class TrainingGate {
 
     /** Blocks the first run that reaches {@code episode} (absolute episode number) until released. */
     Hold holdAt(int episode) {
-        Hold hold = new Hold(episode, true);
+        Hold hold = new Hold(episode, true, false);
+        holds.add(hold);
+        install(hold, 0, null);
+        return hold;
+    }
+
+    /** Blocks the first run that reaches {@code episode} before the real listener sees the episode, until released. */
+    Hold holdBefore(int episode) {
+        Hold hold = new Hold(episode, true, true);
         holds.add(hold);
         install(hold, 0, null);
         return hold;
@@ -87,7 +97,7 @@ final class TrainingGate {
 
     /** Blocks every run that reaches {@code episode}, each until {@link Hold#letOne} or {@link Hold#letAll}. */
     Hold holdEveryRunAt(int episode) {
-        Hold hold = new Hold(episode, false);
+        Hold hold = new Hold(episode, false, false);
         holds.add(hold);
         install(hold, 0, null);
         return hold;
@@ -128,9 +138,12 @@ final class TrainingGate {
             TrainingListener wrapped = new TrainingListener() {
                 @Override
                 public void onEpisode(EpisodeSummary summary) {
+                    if (hold != null && hold.before && summary.episodeNo() == hold.episode) {
+                        hold.arrive();
+                    }
                     listener.onEpisode(summary);
                     inThisCall.incrementAndGet();
-                    if (hold != null && summary.episodeNo() == hold.episode) {
+                    if (hold != null && !hold.before && summary.episodeNo() == hold.episode) {
                         hold.arrive();
                     }
                 }

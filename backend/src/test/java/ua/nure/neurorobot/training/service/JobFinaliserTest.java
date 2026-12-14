@@ -321,4 +321,44 @@ class JobFinaliserTest {
         assertThat(job.getErrorCode()).isEqualTo("INTERNAL");
         assertThat(finishedData().refundedAmount()).isEqualTo(30);
     }
+
+    @Test
+    @DisplayName("U45 a job that turns final stores no checkpoint after the model was appended from it; a non-final outcome keeps the checkpoint")
+    void U45_checkpointClearedWhenFinal() {
+        // red when job.setCheckpoint(null) is removed, or runs before appendTrained (COMPLETED turns INTERNAL)
+        TrainingCheckpoint original = job.getCheckpoint();
+
+        finaliser.finalise(participantId, jobId, StopReason.NONE, TrainError.NONE);
+
+        assertThat(job.getStatus()).isEqualTo(TrainingJobStatus.COMPLETED);
+        verify(modelCommands).appendTrained(participantId, jobId, original.parameters());
+        assertThat(job.getCheckpoint()).isNull();
+
+        job.setStatus(TrainingJobStatus.RUNNING);
+        job.setCheckpoint(original);
+        finaliser.finalise(participantId, jobId, StopReason.NONE, TrainError.NON_FINITE);
+        assertThat(job.getStatus()).isEqualTo(TrainingJobStatus.FAILED);
+        assertThat(job.getCheckpoint()).isNull();
+
+        job.setStatus(TrainingJobStatus.RUNNING);
+        job.setCheckpoint(original);
+        session = new SessionState(SessionStatus.FINISHED, 1, false, 4L);
+        finaliser.finalise(participantId, jobId, StopReason.NONE, TrainError.NONE);
+        assertThat(job.getStatus()).isEqualTo(TrainingJobStatus.CANCELLED);
+        assertThat(job.getCheckpoint()).isNull();
+
+        session = new SessionState(SessionStatus.ACTIVE, 1, false, 3L);
+        job.setStatus(TrainingJobStatus.RUNNING);
+        job.setCheckpoint(original);
+        job.setCompletedEpisodes(10);
+        finaliser.finalise(participantId, jobId, StopReason.PAUSE, TrainError.NONE);
+        assertThat(job.getStatus()).isEqualTo(TrainingJobStatus.QUEUED);
+        assertThat(job.getCheckpoint()).isSameAs(original);
+
+        job.setStatus(TrainingJobStatus.RUNNING);
+        when(sessionClock.canAdvance(any())).thenReturn(false);
+        finaliser.finalise(participantId, jobId, StopReason.PAUSE, TrainError.NONE);
+        assertThat(job.getStatus()).isEqualTo(TrainingJobStatus.PAUSED);
+        assertThat(job.getCheckpoint()).isSameAs(original);
+    }
 }
