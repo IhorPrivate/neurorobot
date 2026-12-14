@@ -1,0 +1,22 @@
+.lobby {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: center;
+  text-align: center;
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--font-size-xl);
+}
+
+.robot {
+  margin: 0;
+  font-weight: var(--font-weight-bold);
+}
+
+.help {
+  margin: 0;
+  color: var(--color-text-muted);
+}

@@ -1,0 +1,80 @@
+import { SHELL_TEXTS, STAGE_TITLES } from '@/constants/playerTexts';
+import { usePlayerContext } from '@/context/PlayerContext';
+import type { CtaDto, TrainingSummaryDto } from '@/types';
+
+/** Result of one level in the final view. */
+export interface FinalStageRow {
+  stageNo: 1 | 2;
+  title: string;
+  quality: number | null;
+  speed: number | null;
+  combined: number | null;
+}
+
+/** A place in a rating, already worded. */
+export interface FinalPlace {
+  label: string;
+  text: string;
+}
+
+/** View model of the final view. */
+export interface UseFinalResultResult {
+  cancelled: boolean;
+  stages: FinalStageRow[];
+  overall: number | null;
+  places: FinalPlace[];
+  /** Honest line about the training; null when the pupil did not train. */
+  learned: string | null;
+  cta: CtaDto | null;
+}
+
+/**
+ * The honest line about what training did, from the first and the last quarter of its episodes.
+ *
+ * @param summary - summary of the last training job, or null
+ */
+export function learnedLine(summary: TrainingSummaryDto | null): string | null {
+  if (summary === null) return null;
+  const { firstQuarterSuccessRate: first, lastQuarterSuccessRate: last } = summary;
+  if (first === null || last === null) return SHELL_TEXTS.FINAL.LEARNED_FLAT;
+  if (last > first) return SHELL_TEXTS.FINAL.LEARNED_UP(Math.round(first * 100), Math.round(last * 100));
+  return SHELL_TEXTS.FINAL.LEARNED_FLAT;
+}
+
+/**
+ * The pupil's result at the end of the session (or a cancelled one).
+ *
+ * @returns scores, places, the training line and the one call to action
+ */
+export function useFinalResult(): UseFinalResultResult {
+  const { snapshot } = usePlayerContext();
+  const cta = snapshot?.world.cta ?? null;
+  const standing = snapshot?.scores.finalStanding ?? null;
+  const count = standing?.participantCount ?? 0;
+  const stages = ([1, 2] as const).map((stageNo): FinalStageRow => {
+    const score = snapshot?.scores.stages.find((item) => item.stageNo === stageNo);
+    return {
+      stageNo,
+      title: STAGE_TITLES[stageNo],
+      quality: score?.quality ?? null,
+      speed: score?.speed ?? null,
+      combined: score?.combined ?? null,
+    };
+  });
+  const places: FinalPlace[] =
+    standing === null
+      ? []
+      : [
+          { label: SHELL_TEXTS.FINAL.PLACE_OVERALL, text: SHELL_TEXTS.FINAL.PLACE(standing.overallPosition, count) },
+          { label: SHELL_TEXTS.FINAL.PLACE_QUALITY, text: SHELL_TEXTS.FINAL.PLACE(standing.qualityPosition, count) },
+          { label: SHELL_TEXTS.FINAL.PLACE_SPEED, text: SHELL_TEXTS.FINAL.PLACE(standing.speedPosition, count) },
+        ];
+  return {
+    cancelled: snapshot?.session.status === 'CANCELLED',
+    stages,
+    overall: snapshot?.scores.overallScore ?? null,
+    places,
+    learned: learnedLine(snapshot?.lastTraining?.summary ?? null),
+    cta: cta !== null && /^https?:\/\//i.test(cta.url) ? cta : null,
+  };
+}

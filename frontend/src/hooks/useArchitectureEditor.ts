@@ -1,7 +1,10 @@
-import { FEATURE } from '@/constants/features';
+import { usePlayerCommand } from '@/hooks/usePlayerCommand';
+import { usePlayerContext } from '@/context/PlayerContext';
+import { useWorld } from '@/hooks/useWorld';
+import { changeArchitecture } from '@/services/modelService';
 import type { ApiProblem } from '@/services/httpClient';
-import type { ArchitectureOptionDto } from '@/types';
-import { notImplemented } from '@/utils/notImplemented';
+import type { ArchitectureOptionDto, ModelCommandResponse } from '@/types';
+import { hiddenSizesOf } from '@/utils/architectureView';
 
 /** Result of `useArchitectureEditor`. */
 export interface UseArchitectureEditorResult {
@@ -12,14 +15,36 @@ export interface UseArchitectureEditorResult {
   apply: (hiddenLayerSizes: number[]) => Promise<void>;
   pending: boolean;
   error: ApiProblem | null;
+  /** Pupil text of the last refusal or failure; null when there is none. */
+  message: string | null;
 }
 
+const NO_OPTIONS: ArchitectureOptionDto[] = [];
+
 /**
- * Choice of the hidden layers of the model.
+ * Choice of the hidden layers of the model; a success replaces `currentModel` of the snapshot.
  *
  * @returns the options, the current choice, `apply` and its request state
- * @throws Error not implemented in the skeleton: feature/13-player-app
  */
 export function useArchitectureEditor(): UseArchitectureEditorResult {
-  return notImplemented(FEATURE.PLAYER_APP);
+  const { snapshot, dispatch } = usePlayerContext();
+  const world = useWorld();
+  const command = usePlayerCommand<number[], ModelCommandResponse>({
+    send: (hiddenLayerSizes, envelope) => changeArchitecture({ ...envelope, hiddenLayerSizes }),
+    stateVersionOf: (response) => response.stateVersion,
+    onSuccess: (response) => {
+      dispatch({ type: 'state/patched', stateVersion: response.stateVersion, patch: { currentModel: response.model } });
+    },
+  });
+  const { run } = command;
+  return {
+    options: world.level(1)?.allowedArchitectures ?? NO_OPTIONS,
+    current: snapshot === null ? [] : hiddenSizesOf(snapshot.currentModel.architecture),
+    apply: async (hiddenLayerSizes) => {
+      await run(hiddenLayerSizes);
+    },
+    pending: command.pending,
+    error: command.error,
+    message: command.message,
+  };
 }

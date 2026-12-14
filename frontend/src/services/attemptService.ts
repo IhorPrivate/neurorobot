@@ -1,16 +1,14 @@
-import { FEATURE } from '@/constants/features';
 import type {
   AttemptListResponse,
   AttemptReplay,
   StartAttemptRequest,
   StartAttemptResponse,
 } from '@/types';
-import { notImplemented } from '@/utils/notImplemented';
+import { ensureCsrf, http } from '@/services/httpClient';
 
 /*
  * Module `attempts`: scored runs of the participant and their replays.
- * Stubs of the skeleton: signatures are frozen (docs/architecture.md f.1), bodies belong to
- * feature/13-player-app. Every function returns the response body; a non-2xx answer rejects with
+ * Signatures are frozen (docs/architecture.md f.1). Every function returns the response body; a non-2xx answer rejects with
  * `ApiProblem`. Mutations await `ensureCsrf()` first. Paths are relative to /api/v1.
  */
 
@@ -20,8 +18,9 @@ import { notImplemented } from '@/utils/notImplemented';
  *
  * @param body - complete command with `commandId` and `expectedStateVersion`
  */
-export function startAttempt(body: StartAttemptRequest): Promise<StartAttemptResponse> {
-  return notImplemented(FEATURE.PLAYER_APP, body);
+export async function startAttempt(body: StartAttemptRequest): Promise<StartAttemptResponse> {
+  await ensureCsrf();
+  return (await http.post<StartAttemptResponse>('/player/attempts', body)).data;
 }
 
 /**
@@ -31,7 +30,7 @@ export function startAttempt(body: StartAttemptRequest): Promise<StartAttemptRes
  * @param stage - one stage; both stages when omitted
  */
 export function listAttempts(stage?: 1 | 2): Promise<AttemptListResponse> {
-  return notImplemented(FEATURE.PLAYER_APP, stage);
+  return http.get<AttemptListResponse>('/player/attempts', { params: { stage } }).then((r) => r.data);
 }
 
 /**
@@ -41,5 +40,5 @@ export function listAttempts(stage?: 1 | 2): Promise<AttemptListResponse> {
  * @param attemptId - id of the attempt
  */
 export function getAttemptReplay(attemptId: string): Promise<AttemptReplay> {
-  return notImplemented(FEATURE.PLAYER_APP, attemptId);
+  return http.get<AttemptReplay>(`/player/attempts/${encodeURIComponent(attemptId)}/replay`).then((r) => r.data);
 }
