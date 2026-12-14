@@ -1,10 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PROBLEM_TEXTS, SHELL_TEXTS } from '@/constants/playerTexts';
-import { recoverParticipant } from '@/services/participantService';
+import { getPlayerSnapshot, recoverParticipant } from '@/services/participantService';
 import { aProblem } from '@/test/playerBuilders';
 import { COMMAND_TEXTS } from '@/constants/playerTexts';
 
@@ -25,6 +25,12 @@ function renderRecover() {
     </MemoryRouter>,
   );
 }
+
+beforeEach(() => {
+  // No cookie unless a row says otherwise: a 401 of recover is followed by one snapshot read (R1-11).
+  vi.mocked(recoverParticipant).mockReset();
+  vi.mocked(getPlayerSnapshot).mockReset().mockRejectedValue(aProblem(401, 'UNAUTHENTICATED'));
+});
 
 describe('RecoverPage', () => {
   // Red when the page navigates on a failure too: a wrong code would open a play page with no cookie.
@@ -92,5 +98,28 @@ describe('RecoverPage', () => {
     await user.click(screen.getByRole('button', { name: T.SUBMIT }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(PROBLEM_TEXTS.SESSION_NOT_FOUND);
+  });
+
+  // Red when the second submit resolves at once: the page would open /player/play before the cookie is set.
+  it('T143 two quick submits send one request and navigate once after it resolves', async () => {
+    const user = userEvent.setup();
+    let finish: (value: { participantId: string; sessionId: string; stateVersion: number }) => void = () => undefined;
+    vi.mocked(recoverParticipant).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    renderRecover();
+    await user.type(screen.getByLabelText(T.CODE), 'ABCD23');
+    await user.type(screen.getByLabelText(T.RECOVERY_CODE), 'KMNP2345');
+
+    const field = screen.getByLabelText(T.CODE);
+    fireEvent.submit(field);
+    fireEvent.submit(field);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(recoverParticipant).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Игровая страница')).not.toBeInTheDocument();
+    finish({ participantId: 'p1', sessionId: 's1', stateVersion: 3 });
+    expect(await screen.findByText('Игровая страница')).toBeVisible();
+    expect(recoverParticipant).toHaveBeenCalledTimes(1);
   });
 });

@@ -165,6 +165,22 @@ describe('playerReducer', () => {
     expect(done.liveTraining?.curve).toHaveLength(2);
   });
 
+  // Red when the `lastTraining.id` check of `onProgress` is gone: a late progress event would show "Идёт обучение" again.
+  it('T131 a training/progress after training/finished keeps COMPLETED and the curve; after snapshot/loaded with lastTraining = the job a late progress creates no live job', () => {
+    const base = run([loaded(aPlayerSnapshot({ activeTraining: aTrainingJob({ id: 'j1' }) })), { type: 'training/progress', data: progressData() }]);
+    const job = aTrainingJob({ id: 'j1', status: 'COMPLETED', outputModelId: 'm2' });
+    const done = run([{ type: 'training/finished', data: { participantId: 'p1', stateVersion: 9, job, refundedAmount: 0, walletBalance: 70 } }], base);
+
+    const late = run([{ type: 'training/progress', data: progressData({ completedEpisodes: job.completedEpisodes }) }], done);
+    expect(late.liveTraining).toMatchObject({ jobId: 'j1', status: 'COMPLETED' });
+    expect(late.liveTraining?.curve).toHaveLength(1);
+
+    const reloaded = run([loaded(aPlayerSnapshot({ lastTraining: job }))]);
+    expect(reloaded.liveTraining).toBeNull();
+    const afterLate = run([{ type: 'training/progress', data: progressData({ completedEpisodes: 100 }) }], reloaded);
+    expect(afterLate.liveTraining).toBeNull();
+  });
+
   // Red when `session.paused` maps to null, so a pause never reaches the screen.
   it('T11 eventToAction maps the eight player events (the session four, training two, attempt two); model.updated, participant.status and leaderboard.updated give null', () => {
     const session = aSession(8);

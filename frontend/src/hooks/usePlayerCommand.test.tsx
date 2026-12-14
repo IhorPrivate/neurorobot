@@ -1,8 +1,11 @@
-import { act, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { COMMAND_TEXTS, PROBLEM_TEXTS } from '@/constants/playerTexts';
-import { aProblem, renderWithPlayer } from '@/test/playerBuilders';
+import { ConnectionProvider } from '@/context/ConnectionContext';
+import { PlayerContext } from '@/context/PlayerContext';
+import { aPlayerSnapshot, aProblem, renderWithPlayer } from '@/test/playerBuilders';
 
 import { type CommandEnvelope, usePlayerCommand, type UsePlayerCommandResult } from './usePlayerCommand';
 
@@ -223,5 +226,50 @@ describe('usePlayerCommand', () => {
     });
 
     expect(hook().message).toBe(COMMAND_TEXTS.RATE_LIMITED(1));
+  });
+
+  // Red when the version comparison is dropped: a request that did reach the server would be replayed with its old commandId.
+  it('T140 after a network failure the next equal input reuses the commandId at the same snapshot version and gets a new one once the version moved on', async () => {
+    send.mockRejectedValue(new Error('Network Error'));
+    const resync = vi.fn(() => Promise.resolve());
+    const probe: { current: UsePlayerCommandResult<string, Reply> | null } = { current: null };
+    function Probe() {
+      probe.current = usePlayerCommand<string, Reply>({ send, stateVersionOf: (r) => r.stateVersion });
+      return null;
+    }
+    const tree = (version: number) => (
+      <MemoryRouter>
+        <ConnectionProvider value={{ status: 'online', syncing: false, lastSyncAt: null, resync, noteVersions: vi.fn() }}>
+          <PlayerContext
+            value={{ snapshot: aPlayerSnapshot({ version }), liveAttempt: null, liveTraining: null, loading: false, error: null, dispatch: vi.fn(), refresh: () => Promise.resolve() }}
+          >
+            <Probe />
+          </PlayerContext>
+        </ConnectionProvider>
+      </MemoryRouter>
+    );
+    const view = render(tree(7));
+    const run = async (): Promise<void> => {
+      await act(async () => {
+        const pending = probe.current?.run('buy');
+        await vi.advanceTimersByTimeAsync(4000);
+        await pending;
+      });
+    };
+
+    await run();
+    const first = send.mock.calls[0]?.[1];
+    expect(send).toHaveBeenCalledTimes(3);
+
+    send.mockClear();
+    await run();
+    expect(send.mock.calls[0]?.[1].commandId).toBe(first?.commandId);
+    expect(send.mock.calls[0]?.[1].expectedStateVersion).toBe(7);
+
+    view.rerender(tree(9));
+    send.mockClear();
+    await run();
+    expect(send.mock.calls[0]?.[1].commandId).not.toBe(first?.commandId);
+    expect(send.mock.calls[0]?.[1].expectedStateVersion).toBe(9);
   });
 });

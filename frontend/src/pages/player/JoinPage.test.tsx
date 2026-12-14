@@ -4,8 +4,8 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { COMMAND_TEXTS, PROBLEM_TEXTS, SHELL_TEXTS } from '@/constants/playerTexts';
-import { joinSession, lookupSessionByCode } from '@/services/participantService';
-import { aProblem } from '@/test/playerBuilders';
+import { getPlayerSnapshot, joinSession, lookupSessionByCode } from '@/services/participantService';
+import { aPlayerSnapshot, aProblem } from '@/test/playerBuilders';
 import type { SessionLookupResponse } from '@/types';
 
 import { JoinPage } from './JoinPage';
@@ -49,6 +49,8 @@ async function fillAndJoin(user: ReturnType<typeof userEvent.setup>, alias = 'М
 }
 
 beforeEach(() => {
+  // No cookie unless a row says otherwise: the page reads the snapshot once (R1-12).
+  vi.mocked(getPlayerSnapshot).mockReset().mockRejectedValue(aProblem(401, 'UNAUTHENTICATED'));
   vi.mocked(lookupSessionByCode).mockResolvedValue(LOOKUP);
 });
 
@@ -251,5 +253,30 @@ describe('JoinPage', () => {
     await waitFor(() => {
       expect(screen.getAllByRole('radio')).toHaveLength(14);
     });
+  });
+
+  // Red when "Продолжить игру" is offered after a failed read: a pupil without a cookie would be sent to a 401 page.
+  it('T139 a snapshot answering 200 offers "Ты уже в игре как {alias}." and "Продолжить игру"; 401 or a network error shows only the form', async () => {
+    const user = userEvent.setup();
+    const snapshot = aPlayerSnapshot();
+    vi.mocked(getPlayerSnapshot).mockResolvedValue(snapshot);
+    const first = renderJoin();
+
+    const line = await screen.findByText(SHELL_TEXTS.JOIN.CONTINUE_LINE(snapshot.participant.alias));
+    expect(line).toBeVisible();
+    await user.click(screen.getByRole('button', { name: SHELL_TEXTS.JOIN.CONTINUE }));
+    expect(await screen.findByText('Игровая страница')).toBeVisible();
+    first.unmount();
+
+    for (const failure of [aProblem(401, 'UNAUTHENTICATED'), new Error('Network Error')]) {
+      vi.mocked(getPlayerSnapshot).mockReset().mockRejectedValue(failure);
+      const view = renderJoin();
+      expect(await screen.findByLabelText(T.ALIAS)).toBeVisible();
+      await waitFor(() => {
+        expect(getPlayerSnapshot).toHaveBeenCalled();
+      });
+      expect(screen.queryByRole('button', { name: SHELL_TEXTS.JOIN.CONTINUE })).not.toBeInTheDocument();
+      view.unmount();
+    }
   });
 });
