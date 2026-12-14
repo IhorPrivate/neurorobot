@@ -9,7 +9,7 @@ import ua.nure.neurorobot.support.AbstractIT;
 
 /**
  * What the skeleton guarantees over real HTTP before any feature exists: protected routes answer 401, public
- * routes are open and reach the stubs (501), mutations need the double-submit CSRF token, and every error is
+ * routes are open and reach their services (an unknown session code answers 404), mutations need the double-submit CSRF token, and every error is
  * {@code application/problem+json}.
  */
 class SecurityBaselineIT extends AbstractIT {
@@ -55,17 +55,22 @@ class SecurityBaselineIT extends AbstractIT {
     }
 
     @Test
-    void publicStubRoute_withCsrfToken_answers501() throws Exception {
+    // I17: red when the join of an unknown code does not reach the real participant service (501 again) or answers 500
+    void publicJoin_withAnUnknownCode_answers404SessionNotFound() throws Exception {
         HttpResponse<String> response = postJson("/api/v1/join", JOIN, fetchCsrfToken());
 
-        assertThat(response.statusCode()).isEqualTo(501);
+        assertThat(response.statusCode()).isEqualTo(404);
         assertThat(response.headers().firstValue("Content-Type").orElse("")).startsWith("application/problem+json");
-        assertThat(response.body()).contains("\"status\":501", "urn:neurorobot:problem:not-implemented");
+        assertThat(response.body()).contains("\"status\":404", "\"code\":\"SESSION_NOT_FOUND\"");
     }
 
     @Test
-    void publicLookup_reachesTheStub() throws Exception {
-        assertThat(get("/api/v1/sessions/by-code/K7QM2X").statusCode()).isEqualTo(501);
+    // I17: red when the lookup of an unknown code does not reach the real participant service (501 again) or answers 500
+    void publicLookup_withAnUnknownCode_answers404SessionNotFound() throws Exception {
+        HttpResponse<String> response = get("/api/v1/sessions/by-code/K7QM2X");
+
+        assertThat(response.statusCode()).isEqualTo(404);
+        assertThat(response.body()).contains("\"code\":\"SESSION_NOT_FOUND\"");
     }
 
     @Test

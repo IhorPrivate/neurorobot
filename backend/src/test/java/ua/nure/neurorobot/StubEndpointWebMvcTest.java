@@ -1,6 +1,8 @@
 package ua.nure.neurorobot;
 
 import static org.hamcrest.Matchers.hasItem;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -8,24 +10,27 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import ua.nure.neurorobot.auth.config.SecurityConfig;
 import ua.nure.neurorobot.infra.error.ProblemResponseWriter;
 import ua.nure.neurorobot.participants.controller.ParticipantController;
-import ua.nure.neurorobot.participants.service.StubParticipantService;
+import ua.nure.neurorobot.participants.dto.JoinRequest;
+import ua.nure.neurorobot.participants.service.ParticipantService;
 
 /**
- * The two answers every feature leans on while its neighbours are still stubs: a stub operation answers 501 and an
+ * Row S01: the two answers every feature leans on while its neighbours are still stubs: a stub operation answers 501 and an
  * invalid body answers 400 with field errors, both as {@code application/problem+json}. Also proves the security
  * baseline of the slice: public routes are open, mutations need the CSRF token, protected routes answer 401.
  */
 @WebMvcTest(controllers = ParticipantController.class)
-@Import({SecurityConfig.class, ProblemResponseWriter.class, StubParticipantService.class})
+@Import({SecurityConfig.class, ProblemResponseWriter.class})
 class StubEndpointWebMvcTest {
 
     private static final String VALID_JOIN = """
@@ -50,7 +55,18 @@ class StubEndpointWebMvcTest {
     @Autowired
     private MockMvc mvc;
 
+    @MockitoBean
+    private ParticipantService participantService;
+
+    @BeforeEach
+    void joinIsStillAStub() {
+        // the skeleton stub of the service is gone; a port that is still unimplemented throws this exception
+        when(participantService.joinSession(any(JoinRequest.class)))
+                .thenThrow(new UnsupportedOperationException("ParticipantService.joinSession is not implemented"));
+    }
+
     @Test
+    // red when the mapping of UnsupportedOperationException to 501 is replaced by a 500 mapping
     void stubOperation_answers501AsProblemJson() throws Exception {
         mvc.perform(post("/api/v1/join").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(VALID_JOIN))
                 .andExpect(status().isNotImplemented())
