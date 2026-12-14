@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Supplier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ua.nure.neurorobot.attempts.service.AttemptQuery;
@@ -95,10 +94,9 @@ public class DefaultAdminDashboardService implements AdminDashboardService {
         SessionTiming timing = sessions.timing(sessionId);
         Instant now = clock.now();
 
-        LeaderboardView leaderboard = orElse(() -> scores.sessionLeaderboard(sessionId),
-                new LeaderboardView(sessionId, 0L, false, true, session.stage(), now, List.of(), List.of(), List.of()));
-        AttemptTotals totals = orElse(() -> attempts.totals(sessionId), new AttemptTotals(0, 0, 0, 0, 0));
-        int completedJobs = orElse(() -> training.completedJobs(sessionId), 0);
+        LeaderboardView leaderboard = scores.sessionLeaderboard(sessionId);
+        AttemptTotals totals = attempts.totals(sessionId);
+        int completedJobs = training.completedJobs(sessionId);
         Map<TrainingStrategy, Integer> strategies = training.strategyCounts(sessionId);
 
         List<DashboardParticipantDto> rows = new ArrayList<>();
@@ -189,18 +187,5 @@ public class DefaultAdminDashboardService implements AdminDashboardService {
 
     private static int count(Map<TrainingStrategy, Integer> counts, TrainingStrategy key) {
         return Optional.ofNullable(counts.get(key)).orElse(0);
-    }
-
-    /**
-     * Reads a port whose owner (features 10, 11, 12) may still be the skeleton stub: a stub throws
-     * {@link UnsupportedOperationException}, and the dashboard then shows the empty value instead of answering 501
-     * (decision D9 of feature 06). Used for exactly three ports; every other port failure propagates.
-     */
-    private static <T> T orElse(Supplier<T> read, T empty) {
-        try {
-            return read.get();
-        } catch (UnsupportedOperationException e) {
-            return empty;
-        }
     }
 }
