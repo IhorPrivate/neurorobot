@@ -1,11 +1,17 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+import { getScreenSession } from '@/services/screenService';
+import { SESSION_ID } from '@/test/screenBuilders';
 
 import { ScreenRoutes } from './ScreenRoutes';
 
+vi.mock('@/services/screenService');
+
 /** Mounts the tree where `AppRoutes` mounts it. */
 function renderAt(path: string): void {
+  vi.mocked(getScreenSession).mockReturnValue(new Promise(() => undefined));
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
@@ -15,20 +21,18 @@ function renderAt(path: string): void {
   );
 }
 
-// Skeleton state: every page is a placeholder. feature/15-screen-app replaces these cases with its own.
 describe('ScreenRoutes', () => {
-  it.each([
-    ['/screen/0b6f6b8e-9f0c-4f0e-8a51-2f3a5c1d7e90', 'NeuroRobot'],
-  ])('renders the page of %s', (path, heading) => {
-    renderAt(path);
-
-    expect(screen.getByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
-    expect(screen.getByRole('main')).toHaveTextContent('feature/15-screen-app');
+  // Red when the route is `:sessionId/*` (then /screen/a/b renders the projector).
+  it('T37 /screen/{id} renders the NeuroRobot page and the connecting notice; /screen and /screen/a/b are not found', () => {
+    renderAt(`/screen/${SESSION_ID}`);
+    expect(screen.getByRole('heading', { level: 1, name: 'NeuroRobot' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: '' })).toHaveTextContent('Подключаем экран…');
   });
 
-  it.each(['/screen', '/screen/a/b'])('shows the not-found page for %s', (path) => {
+  it.each(['/screen', '/screen/a/b'])('T37 shows the not-found page for %s', (path) => {
     renderAt(path);
 
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'NeuroRobot' })).not.toBeInTheDocument();
   });
 });

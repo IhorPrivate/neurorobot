@@ -1,17 +1,15 @@
-import { FEATURE } from '@/constants/features';
+import { ensureCsrf, http } from '@/services/httpClient';
 import type {
   LeaderboardView,
   ScreenAccessRequest,
   ScreenAccessResponse,
   ScreenSessionResponse,
 } from '@/types';
-import { notImplemented } from '@/utils/notImplemented';
 
 /*
  * Public projector routes: token exchange, session view and leaderboard.
- * Stubs of the skeleton: signatures are frozen (docs/architecture.md f.1), bodies belong to
- * feature/15-screen-app. Every function returns the response body; a non-2xx answer rejects with
- * `ApiProblem`. Mutations await `ensureCsrf()` first. Paths are relative to /api/v1.
+ * Every function returns the response body; a non-2xx answer rejects with `ApiProblem`.
+ * Mutations await `ensureCsrf()` first. Paths are relative to /api/v1.
  */
 
 /**
@@ -21,8 +19,10 @@ import { notImplemented } from '@/utils/notImplemented';
  * @param sessionId - id of the session
  * @param body - the token read from the URL fragment
  */
-export function openScreenAccess(sessionId: string, body: ScreenAccessRequest): Promise<ScreenAccessResponse> {
-  return notImplemented(FEATURE.SCREEN_APP, sessionId, body);
+export async function openScreenAccess(sessionId: string, body: ScreenAccessRequest): Promise<ScreenAccessResponse> {
+  await ensureCsrf();
+  const response = await http.post<ScreenAccessResponse>(`/screen/${encodeURIComponent(sessionId)}/access`, body);
+  return response.data;
 }
 
 /**
@@ -31,8 +31,9 @@ export function openScreenAccess(sessionId: string, body: ScreenAccessRequest): 
  *
  * @param sessionId - id of the session
  */
-export function getScreenSession(sessionId: string): Promise<ScreenSessionResponse> {
-  return notImplemented(FEATURE.SCREEN_APP, sessionId);
+export async function getScreenSession(sessionId: string): Promise<ScreenSessionResponse> {
+  const response = await http.get<ScreenSessionResponse>(`/screen/${encodeURIComponent(sessionId)}/session`);
+  return response.data;
 }
 
 /**
@@ -41,6 +42,7 @@ export function getScreenSession(sessionId: string): Promise<ScreenSessionRespon
  *
  * @param sessionId - id of the session
  */
-export function getLeaderboard(sessionId: string): Promise<LeaderboardView> {
-  return notImplemented(FEATURE.SCREEN_APP, sessionId);
+export async function getLeaderboard(sessionId: string): Promise<LeaderboardView> {
+  const response = await http.get<LeaderboardView>(`/screen/${encodeURIComponent(sessionId)}/leaderboard`);
+  return response.data;
 }
