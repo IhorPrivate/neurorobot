@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { aDashboard, aSessionOf } from '@/test/adminBuilders';
 import { adminWrapper, anAdminContext } from '@/test/renderAdmin';
 
-import { useLessonTimer } from './useLessonTimer';
+import { noteSessionArrival, useLessonTimer } from './useLessonTimer';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -51,5 +51,22 @@ describe('useLessonTimer', () => {
     expect(ended.result.current.elapsedMs).toBe(900_000);
     expect(none.result.current).toEqual({ elapsedMs: 0, remainingMs: 0, paused: false });
     expect(paused.result.current).toMatchObject({ elapsedMs: 15_000, paused: true });
+  });
+});
+
+describe('noteSessionArrival', () => {
+  // Red when each call overwrites the record: the later (smaller) offset would win.
+  it('T61b the first record of a session object wins; a timer mounted later counts from it; an unrecorded session counts from the mount', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const recorded = aSessionOf(5, { elapsedMs: 100_000 });
+    noteSessionArrival(recorded, 1_000_000 - 60_000);
+    noteSessionArrival(recorded, 1_000_000 - 10_000);
+
+    const late = renderHook(() => useLessonTimer(), { wrapper: withSession(recorded) });
+    expect(late.result.current.elapsedMs).toBe(160_000);
+
+    const unrecorded = renderHook(() => useLessonTimer(), { wrapper: withSession(aSessionOf(6, { elapsedMs: 100_000 })) });
+    expect(unrecorded.result.current.elapsedMs).toBe(100_000);
   });
 });

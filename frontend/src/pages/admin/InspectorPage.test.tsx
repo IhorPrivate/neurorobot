@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ADMIN_BOARD_TEXTS } from '@/constants/adminBoardTexts';
+import { NETWORK_TEXTS } from '@/constants/networkTexts';
 import { UI_TEXTS } from '@/constants/uiTexts';
 import { getAdminMe } from '@/services/authService';
 import { inspectAttemptReplay, inspectAttempts, inspectModel, inspectModelDiff, inspectModelVersions } from '@/services/inspectorService';
@@ -114,6 +115,23 @@ describe('InspectorPage empty states', () => {
     await openAdmin(dashboard(), PATH);
     await screen.findByLabelText(T.GRAPH_TITLE);
     expect(screen.queryByText(T.DIFF_NOTE)).not.toBeInTheDocument();
+  });
+});
+
+describe('InspectorPage diff note', () => {
+  // Red when the note is shown for any diff, not only a comparable one.
+  it('T63 a diff that is not comparable shows the graph\'s text and no note; a comparable one shows the note', async () => {
+    vi.mocked(inspectModelDiff).mockResolvedValue(aDiff({ comparable: false, changedCount: 0, weights: [] }));
+    await openAdmin(dashboard(), PATH);
+    expect(await screen.findByText(NETWORK_TEXTS.NOT_COMPARABLE)).toBeInTheDocument();
+    expect(screen.queryByText(T.DIFF_NOTE)).not.toBeInTheDocument();
+  });
+
+  it('T63b a comparable diff shows the note', async () => {
+    vi.mocked(inspectModelDiff).mockResolvedValue(aDiff({ comparable: true }));
+    await openAdmin(dashboard(), PATH);
+    expect(await screen.findByText(T.DIFF_NOTE)).toBeInTheDocument();
+    expect(screen.queryByText(NETWORK_TEXTS.NOT_COMPARABLE)).not.toBeInTheDocument();
   });
 });
 

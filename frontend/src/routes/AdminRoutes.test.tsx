@@ -6,11 +6,11 @@ import { ADMIN_BOARD_TEXTS } from '@/constants/adminBoardTexts';
 import { ADMIN_TEXTS } from '@/constants/adminTexts';
 import { NETWORK_TEXTS } from '@/constants/networkTexts';
 import { adminLogin, adminLogout, getAdminMe } from '@/services/authService';
-import { getAdminDashboard, listAdminSessions, startSession } from '@/services/sessionService';
+import { createSession, getAdminDashboard, listAdminSessions, startSession } from '@/services/sessionService';
 import { listWorlds } from '@/services/worldService';
 import { aDashboard, aMe, aProblem, aSessionOf, aSummary, aWorldSummary } from '@/test/adminBuilders';
 import { lastFakeClient, resetFakeRealtime } from '@/test/fakes/fakeRealtime';
-import { renderAdmin } from '@/test/renderAdmin';
+import { openAdmin, renderAdmin } from '@/test/renderAdmin';
 
 vi.mock('@/services/realtimeClient', async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>();
@@ -175,5 +175,75 @@ describe('AdminRoutes socket fallback', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('AdminRoutes lesson clock', () => {
+  // Red when the clock is anchored at the hook's mount instead of the arrival of the session object.
+  it('T61 the elapsed time after leaving the home page and returning counts the time away', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await openAdmin(aDashboard({ session: aSessionOf(5, { elapsedMs: 600_000 }) }));
+      const timer = () => screen.getByRole('region', { name: ADMIN_TEXTS.TIMER.GROUP });
+      await screen.findByRole('region', { name: ADMIN_TEXTS.TIMER.GROUP });
+      expect(timer()).toHaveTextContent(/Прошло 10:0[0-1]/);
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(timer()).toHaveTextContent(/Прошло 10:0[5-7]/);
+
+      const nav = screen.getByRole('navigation', { name: ADMIN_TEXTS.FRAME.NAV });
+      await user.click(within(nav).getByRole('link', { name: ADMIN_TEXTS.FRAME.LEADERBOARD }));
+      await screen.findByRole('heading', { level: 1, name: ADMIN_BOARD_TEXTS.LEADERBOARD.TITLE });
+      await act(async () => { await vi.advanceTimersByTimeAsync(180_000); });
+      await user.click(within(screen.getByRole('navigation', { name: ADMIN_TEXTS.FRAME.NAV })).getByRole('link', { name: ADMIN_TEXTS.FRAME.SESSION }));
+
+      expect(await screen.findByRole('region', { name: ADMIN_TEXTS.TIMER.GROUP })).toHaveTextContent(/Прошло 13:0[5-7]/);
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+      expect(timer()).toHaveTextContent(/Прошло 13:0[6-8]/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('AdminRoutes logout and create failures', () => {
+  // Red when `logoutError` is dropped from the header.
+  it('T65 a logout answered by 500 keeps the page and tells the failure; a second one answered 204 lands on the login page', async () => {
+    const user = userEvent.setup();
+    vi.mocked(getAdminMe).mockResolvedValueOnce(aMe()).mockRejectedValue(aProblem('UNAUTHENTICATED', 401));
+    vi.mocked(adminLogout).mockRejectedValueOnce(aProblem('INTERNAL_ERROR', 500)).mockResolvedValueOnce(undefined);
+    renderAdmin('/admin');
+    await user.click(await screen.findByRole('button', { name: ADMIN_TEXTS.FRAME.LOGOUT }));
+
+    expect(await within(screen.getByRole('banner')).findByText(ADMIN_TEXTS.PROBLEM.OTHER)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: ADMIN_TEXTS.FRAME.LOGOUT })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: ADMIN_TEXTS.LOGIN.TITLE })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: ADMIN_TEXTS.FRAME.LOGOUT }));
+    expect(await screen.findByRole('heading', { level: 1, name: ADMIN_TEXTS.LOGIN.TITLE })).toBeInTheDocument();
+  });
+
+  // Red when the 401 of a create does not sign the teacher out.
+  it('T66 a create answered by 401 shows the login page, and logging in again returns to /admin', async () => {
+    const user = userEvent.setup();
+    let signedOut = false;
+    vi.mocked(getAdminMe).mockImplementation(() => (signedOut ? Promise.reject(aProblem('UNAUTHENTICATED', 401)) : Promise.resolve(aMe())));
+    vi.mocked(createSession).mockImplementation(() => {
+      signedOut = true;
+      return Promise.reject(aProblem('UNAUTHENTICATED', 401));
+    });
+    vi.mocked(adminLogin).mockImplementation(() => {
+      signedOut = false;
+      return Promise.resolve(aMe());
+    });
+    renderAdmin('/admin');
+    await user.click(await screen.findByRole('button', { name: ADMIN_TEXTS.PANEL.CREATE }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: ADMIN_TEXTS.LOGIN.TITLE })).toBeInTheDocument();
+    await user.type(screen.getByLabelText(ADMIN_TEXTS.LOGIN.USERNAME), 'teacher');
+    await user.type(screen.getByLabelText(ADMIN_TEXTS.LOGIN.PASSWORD), 'long-enough-password');
+    await user.click(screen.getByRole('button', { name: ADMIN_TEXTS.LOGIN.SUBMIT }));
+    expect(await screen.findByRole('heading', { name: ADMIN_TEXTS.PANEL.NEW_SESSION })).toBeInTheDocument();
   });
 });

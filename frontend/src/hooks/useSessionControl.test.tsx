@@ -188,3 +188,84 @@ describe('useSessionControl command pattern', () => {
     await act(async () => { await running; });
   });
 });
+
+describe('useSessionControl command ids against the server rules', () => {
+  /** Answers as `SessionCommandPipeline`: a known id with another version or body is 409 COMMAND_ID_REUSED; a lost answer still records the id. */
+  const serverDouble = () => {
+    const known = new Map<string, string>();
+    const state = { lose: 0, reused: 0 };
+    vi.mocked(pauseSession).mockImplementation((_sessionId, body) => {
+      const key = JSON.stringify([body.expectedStateVersion, body.message ?? null]);
+      const earlier = known.get(body.commandId);
+      if (earlier !== undefined && earlier !== key) {
+        state.reused += 1;
+        return Promise.reject(aProblem('COMMAND_ID_REUSED', 409));
+      }
+      known.set(body.commandId, key);
+      if (state.lose > 0) {
+        state.lose -= 1;
+        return Promise.reject(new Error('Network Error'));
+      }
+      return Promise.resolve(aSessionOf(body.expectedStateVersion + 1, { paused: true }));
+    });
+    return state;
+  };
+
+  const mount = () => {
+    let session = aSessionOf(5);
+    const hook = renderHook(() => useSessionControl('s1'), {
+      wrapper: ({ children }) => adminWrapper({ context: anAdminContext({ dashboard: aDashboard({ session }) }) })({ children }),
+    });
+    return { ...hook, moveTo: (version: number) => { session = aSessionOf(version); hook.rerender(); } };
+  };
+
+  const lostPause = async (hook: ReturnType<typeof mount>, message?: string) => {
+    let outcome!: Promise<unknown>;
+    act(() => { outcome = hook.result.current.pause(message).then(() => 'ok', (e: unknown) => e); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    return outcome;
+  };
+
+  // Red when the kept id is reused whatever its version and body.
+  it('T64 after two lost pauses the version moves and the next pause sends a new id and succeeds; same version and body reuse the id', async () => {
+    vi.useFakeTimers();
+    const server = serverDouble();
+    const hook = mount();
+
+    server.lose = 2;
+    await expect(lostPause(hook)).resolves.toBeInstanceOf(Error);
+    const [first, retry] = vi.mocked(pauseSession).mock.calls.map(([, body]) => body);
+    expect(first?.commandId).toBe(retry?.commandId);
+
+    hook.moveTo(6);
+    await act(() => hook.result.current.pause());
+    const last = vi.mocked(pauseSession).mock.calls.at(-1)?.[1];
+    expect(last).toMatchObject({ expectedStateVersion: 6 });
+    expect(last?.commandId).not.toBe(first?.commandId);
+    expect(server.reused).toBe(0);
+    expect(hook.result.current.error).toBeNull();
+
+    vi.mocked(pauseSession).mockClear();
+    server.lose = 2;
+    await expect(lostPause(hook, 'Тише')).resolves.toBeInstanceOf(Error);
+    await act(() => hook.result.current.pause('Тише'));
+    const same = vi.mocked(pauseSession).mock.calls.map(([, body]) => body.commandId);
+    expect(new Set(same).size).toBe(1);
+    expect(server.reused).toBe(0);
+  });
+
+  it('T64b a pause whose message changed after a network error gets a new id', async () => {
+    vi.useFakeTimers();
+    const server = serverDouble();
+    const hook = mount();
+
+    server.lose = 2;
+    await expect(lostPause(hook, 'Тише')).resolves.toBeInstanceOf(Error);
+    await act(() => hook.result.current.pause('Внимание'));
+
+    const ids = vi.mocked(pauseSession).mock.calls.map(([, body]) => body.commandId);
+    expect(ids[2]).not.toBe(ids[0]);
+    expect(server.reused).toBe(0);
+    expect(hook.result.current.error).toBeNull();
+  });
+});

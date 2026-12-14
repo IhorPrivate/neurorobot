@@ -304,3 +304,31 @@ describe('SessionPanel states', () => {
     expect(await screen.findByText(ADMIN_TEXTS.PANEL.PAUSE_NOTICE)).toBeInTheDocument();
   });
 });
+
+describe('SessionPanel cancelled notice', () => {
+  // Red when the notice is dropped from the `none` view.
+  it('T67 the newest listed session CANCELLED shows the notice above the form; an empty list shows none', async () => {
+    const cancelled = aSessionOf(9, { status: 'CANCELLED' });
+    vi.mocked(listAdminSessions).mockResolvedValue({ items: [aSummary(cancelled)] });
+    const first = renderAdmin('/admin');
+    expect(await screen.findByRole('heading', { name: ADMIN_TEXTS.PANEL.NEW_SESSION })).toBeInTheDocument();
+    expect(screen.getByText(ADMIN_TEXTS.PANEL.STATUS_CANCELLED)).toBeInTheDocument();
+    first.unmount();
+
+    vi.mocked(listAdminSessions).mockResolvedValue({ items: [] });
+    renderAdmin('/admin');
+    expect(await screen.findByRole('heading', { name: ADMIN_TEXTS.PANEL.NEW_SESSION })).toBeInTheDocument();
+    expect(screen.queryByText(ADMIN_TEXTS.PANEL.STATUS_CANCELLED)).not.toBeInTheDocument();
+  });
+
+  it('T67b a session whose dashboard turns CANCELLED after a session.updated shows the notice and the form', async () => {
+    await openSession(LOBBY);
+    expect(screen.queryByText(ADMIN_TEXTS.PANEL.STATUS_CANCELLED)).not.toBeInTheDocument();
+
+    server = aSessionOf(6, { status: 'CANCELLED' });
+    act(() => { lastFakeClient().emit('/topic/session.s1', anEvent('session.updated', 6, { session: server, change: 'STARTED' })); });
+
+    expect(await screen.findByText(ADMIN_TEXTS.PANEL.STATUS_CANCELLED)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: ADMIN_TEXTS.PANEL.NEW_SESSION })).toBeInTheDocument();
+  });
+});
