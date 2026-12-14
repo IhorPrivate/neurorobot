@@ -11,6 +11,7 @@ import {
   buildStrategyViews,
   buildSummaryRows,
   diffSummaryText,
+  isUnfinishedStatus,
   firstAllowedStrategy,
   firstFreePack,
   progressPercent,
@@ -72,5 +73,11 @@ describe('trainingView', () => {
 
     expect(diffSummaryText(aDiff({ changedCount: 0 }))).toBe(TRAINER_TEXTS.TRAINING.NOTHING_CHANGED);
     expect(diffSummaryText(aDiff({ changedCount: 4 }))).toBe(TRAINER_TEXTS.TRAINING.CHANGED(4));
+  });
+
+  // Red when a finished status counts as unfinished, so a finished job would stay in the live state.
+  it('T117 isUnfinishedStatus: QUEUED, RUNNING, PAUSED true; COMPLETED, FAILED, CANCELLED false', () => {
+    expect((['QUEUED', 'RUNNING', 'PAUSED'] as const).map(isUnfinishedStatus)).toEqual([true, true, true]);
+    expect((['COMPLETED', 'FAILED', 'CANCELLED'] as const).map(isUnfinishedStatus)).toEqual([false, false, false]);
   });
 });

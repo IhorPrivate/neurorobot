@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ARCHITECT_TEXTS as T } from '@/constants/architectTexts';
@@ -145,5 +145,70 @@ describe('ReplayPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(T.REPLAY.NOT_FOUND);
     expect(screen.getByRole('link', { name: T.REPLAY.BACK })).toHaveAttribute('href', '/player/history');
     expect(getAttemptReplay).toHaveBeenCalledWith('missing');
+  });
+
+  // Red when any error is shown as "not found" or silently ignored, or the math shows nothing while loading or after a failure.
+  it('T118 ReplayPage: a network error and a non-404 problem show REPLAY.ERROR; a failed trace shows MATH_ERROR, a slow one MATH_LOADING', async () => {
+    const user = userEvent.setup();
+    vi.mocked(getAttemptReplay).mockRejectedValueOnce(new Error('offline'));
+    const first = renderReplay();
+    expect(await screen.findByRole('alert')).toHaveTextContent(T.REPLAY.ERROR);
+    first.unmount();
+
+    vi.mocked(getAttemptReplay).mockRejectedValueOnce(aProblem(500, 'INTERNAL_ERROR'));
+    const second = renderReplay();
+    expect(await screen.findByRole('alert')).toHaveTextContent(T.REPLAY.ERROR);
+    second.unmount();
+
+    let fail: (reason: unknown) => void = () => undefined;
+    vi.mocked(getDecisionTrace).mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+    await openLoaded();
+    await user.click(screen.getByRole('button', { name: NETWORK_TEXTS.SHOW_MATH }));
+    await user.click(screen.getByRole('button', { name: UI_TEXTS.REPLAY.NEXT }));
+    expect(await screen.findByText(T.REPLAY.MATH_LOADING)).toBeVisible();
+    await act(async () => {
+      fail(aProblem(404, 'ATTEMPT_NOT_FOUND'));
+      await Promise.resolve();
+    });
+    expect(await screen.findByText(T.REPLAY.MATH_ERROR)).toBeVisible();
+  });
+
+  // Red when a page without an id requests something or shows a blank, or an older answer overwrites the attempt moved to.
+  it('T125 ReplayPage: without an attempt id in the route it shows not found and requests nothing; moving to another attempt ignores the older answer', async () => {
+    const bare = renderWithPlayer(<ReplayPage />);
+    expect(screen.getByRole('alert')).toHaveTextContent(T.REPLAY.NOT_FOUND);
+    expect(getAttemptReplay).not.toHaveBeenCalled();
+    bare.unmount();
+
+    let late: (replay: AttemptReplay) => void = () => undefined;
+    vi.mocked(getAttemptReplay)
+      .mockImplementationOnce(() => new Promise((resolve) => { late = resolve; }))
+      .mockResolvedValueOnce({ ...REPLAY, attempt: anAttempt({ id: 'a2', attemptNo: 5 }) });
+    let go: (to: string) => void = () => undefined;
+    function Navigator(): null {
+      const navigate = useNavigate();
+      go = (to) => {
+        void navigate(to);
+      };
+      return null;
+    }
+    renderWithPlayer(
+      <>
+        <Routes>
+          <Route path="/player/history/:attemptId" element={<ReplayPage />} />
+        </Routes>
+        <Navigator />
+      </>,
+      { path: '/player/history/a1' },
+    );
+    act(() => {
+      go('/player/history/a2');
+    });
+    expect(await screen.findByRole('heading', { name: T.ATTEMPT.NUMBER(5), level: 1 })).toBeVisible();
+    await act(async () => {
+      late(REPLAY);
+      await Promise.resolve();
+    });
+    expect(screen.getByRole('heading', { name: T.ATTEMPT.NUMBER(5), level: 1 })).toBeVisible();
   });
 });

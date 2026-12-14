@@ -1,12 +1,16 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
+import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PROBLEM_TEXTS } from '@/constants/playerTexts';
 import { STRATEGY_NAMES, TRAINER_TEXTS, TRAINING_STATUS_TEXTS } from '@/constants/trainerTexts';
 import { UI_TEXTS } from '@/constants/uiTexts';
-import { PlayerProvider } from '@/context/PlayerContext';
+import { ConnectionProvider, type ConnectionContextValue } from '@/context/ConnectionContext';
+import { PlayerContext, PlayerProvider, type LiveTraining, type PlayerContextValue } from '@/context/PlayerContext';
+import { WorldProvider } from '@/context/WorldContext';
+
 import { getModelDiff } from '@/services/modelService';
 import { getPlayerSnapshot } from '@/services/participantService';
 import { PLAYER_QUEUE } from '@/services/realtimeClient';
@@ -22,7 +26,7 @@ import {
   renderWithPlayer,
 } from '@/test/playerBuilders';
 import { aDiff, anEvent } from '@/test/uiKitBuilders';
-import type { PlayerSnapshot, TrainingSummaryDto } from '@/types';
+import type { PlayerSnapshot, ShopCatalogueResponse, TrainingSummaryDto } from '@/types';
 
 import { TrainingPanel } from './TrainingPanel';
 
@@ -41,6 +45,21 @@ const SMALL = aShopItem({ key: 'pack-50', kind: 'TRAINING_PACK', title: 'Мал�
 const BIG = aShopItem({ key: 'pack-500', kind: 'TRAINING_PACK', title: 'Большой пакет', description: '500 попыток', price: 90, episodes: 500, stages: [1, 2], observationKey: null });
 const SENSOR = aShopItem({ key: 'sensor-left', stages: [2] });
 const NO_SUMMARY: TrainingSummaryDto = { meanReward: null, successRate: null, firstQuarterSuccessRate: null, lastQuarterSuccessRate: null, meanSteps: null };
+
+/** All providers around the subject; a rerender with another snapshot changes the state version the hooks watch. */
+function Versioned({ snapshot, live = null, children }: { snapshot: PlayerSnapshot; live?: LiveTraining | null; children: ReactNode }): ReactElement {
+  const player: PlayerContextValue = { snapshot, liveAttempt: null, liveTraining: live, loading: false, error: null, dispatch: vi.fn(), refresh: () => Promise.resolve() };
+  const connection: ConnectionContextValue = { status: 'online', syncing: false, lastSyncAt: null, resync: () => Promise.resolve(), noteVersions: vi.fn() };
+  return (
+    <MemoryRouter>
+      <ConnectionProvider value={connection}>
+        <PlayerContext value={player}>
+          <WorldProvider world={snapshot.world}>{children}</WorldProvider>
+        </PlayerContext>
+      </ConnectionProvider>
+    </MemoryRouter>
+  );
+}
 
 /** The reply to `startTraining`: a fresh job and the charged balance. */
 function started(balance: number): Awaited<ReturnType<typeof startTraining>> {
@@ -226,5 +245,54 @@ describe('TrainingPanel', () => {
     expect(radio(/Малый пакет/)).toBeDisabled();
     expect(screen.getByRole('button', { name: START })).toBeDisabled();
     expect(screen.getByRole('button', { name: START })).toHaveAccessibleDescription(TRAINER_TEXTS.SHOP.NOT_ENOUGH);
+  });
+
+  // Red when a failed catalogue hides the "no packs" text, a stale catalogue overwrites the newer one,
+  // or a finished job in the live state keeps the panel in progress (no outcome, start off).
+  it('T116 TrainingPanel: failed catalogue shows "Пакеты обучения сейчас недоступны"; a stale answer is ignored; a finished job in the live state shows the outcome and enables start', async () => {
+    let late: (value: ShopCatalogueResponse) => void = () => undefined;
+    vi.mocked(getShopCatalogue)
+      .mockImplementationOnce(() => new Promise((resolve) => { late = resolve; }))
+      .mockResolvedValueOnce({ stage: 1, walletBalance: 100, items: [SMALL] })
+      .mockRejectedValueOnce(new Error('offline'));
+    const at = (version: number): ReactElement => (
+      <Versioned snapshot={aPlayerSnapshot({ version })}>
+        <TrainingPanel />
+      </Versioned>
+    );
+    const view = render(at(7));
+    view.rerender(at(8));
+    expect(await screen.findByText(/Малый пакет/)).toBeVisible();
+    await act(async () => {
+      late({ stage: 1, walletBalance: 100, items: [BIG] });
+      await Promise.resolve();
+    });
+    expect(screen.queryByText(/Большой пакет/)).not.toBeInTheDocument();
+    view.rerender(at(9));
+    await vi.waitFor(() => {
+      expect(getShopCatalogue).toHaveBeenCalledTimes(3);
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByText(/Малый пакет/)).toBeVisible();
+    view.unmount();
+
+    vi.mocked(getShopCatalogue).mockRejectedValue(new Error('offline'));
+    const none = renderWithPlayer(<TrainingPanel />);
+    expect(await screen.findByText(TRAINER_TEXTS.TRAINING.NO_PACKS)).toBeVisible();
+    none.unmount();
+
+    vi.mocked(getShopCatalogue).mockResolvedValue({ stage: 1, walletBalance: 100, items: [SMALL] });
+    const done = aTrainingJob({ status: 'COMPLETED', completedEpisodes: 100, outputModelId: 'out', summary: { meanReward: 1, successRate: 0.5, firstQuarterSuccessRate: 0.2, lastQuarterSuccessRate: 0.6, meanSteps: 9 } });
+    const live: LiveTraining = { jobId: done.id, status: 'COMPLETED', requestedEpisodes: 100, completedEpisodes: 100, curve: [], summary: done.summary };
+    vi.mocked(getModelDiff).mockResolvedValue(aDiff());
+    render(
+      <Versioned snapshot={aPlayerSnapshot({ lastTraining: done })} live={live}>
+        <TrainingPanel />
+      </Versioned>,
+    );
+    expect(await screen.findByRole('region', { name: TRAINER_TEXTS.SUMMARY.HEADING })).toBeVisible();
+    expect(screen.getByRole('button', { name: START })).toBeEnabled();
   });
 });

@@ -1,14 +1,38 @@
-import { screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ARCHITECT_TEXTS as T } from '@/constants/architectTexts';
+import { ConnectionProvider, type ConnectionContextValue } from '@/context/ConnectionContext';
+import { PlayerContext, type PlayerContextValue } from '@/context/PlayerContext';
+import { WorldProvider } from '@/context/WorldContext';
 import { STAGE_TITLES } from '@/constants/playerTexts';
 import { listAttempts } from '@/services/attemptService';
-import { anAttempt, renderWithPlayer } from '@/test/playerBuilders';
+import { aPlayerSnapshot, anAttempt, renderWithPlayer } from '@/test/playerBuilders';
+
+import type { AttemptDto, PlayerSnapshot } from '@/types';
 
 import { AttemptHistoryList } from './AttemptHistoryList';
 
 vi.mock('@/services/attemptService');
+
+/** All providers around the subject; a rerender with another snapshot changes the state version the hooks watch. */
+function Versioned({ snapshot, children }: { snapshot: PlayerSnapshot; children: ReactNode }): ReactElement {
+  const player: PlayerContextValue = { snapshot, liveAttempt: null, liveTraining: null, loading: false, error: null, dispatch: vi.fn(), refresh: () => Promise.resolve() };
+  const connection: ConnectionContextValue = { status: 'online', syncing: false, lastSyncAt: null, resync: () => Promise.resolve(), noteVersions: vi.fn() };
+  return (
+    <MemoryRouter>
+      <ConnectionProvider value={connection}>
+        <PlayerContext value={player}>
+          <WorldProvider world={snapshot.world}>{children}</WorldProvider>
+        </PlayerContext>
+      </ConnectionProvider>
+    </MemoryRouter>
+  );
+}
+
+const ROW = (n: number): string => `${STAGE_TITLES[1]}: ${T.ATTEMPT.NUMBER(n)}`;
 
 beforeEach(() => {
   vi.mocked(listAttempts).mockResolvedValue({ items: [] });
@@ -41,5 +65,45 @@ describe('AttemptHistoryList', () => {
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/player/history/a-1', '/player/history/a-2']);
     expect(screen.getByRole('link', { name: T.HISTORY.OPEN_LABEL(T.ATTEMPT.NUMBER(2)) })).toHaveAttribute('href', '/player/history/a-2');
     expect(listAttempts).toHaveBeenCalledWith(undefined);
+  });
+
+  // Red when the loading text is missing, a failure leaves the list loading, a failed refetch drops the shown rows,
+  // or the answer of the older version overwrites the newer one.
+  it('T111 AttemptHistoryList: loading text, failed request shows the empty text, failed refetch keeps the rows, an older answer is ignored', async () => {
+    let late: (value: { items: AttemptDto[] }) => void = () => undefined;
+    vi.mocked(listAttempts)
+      .mockImplementationOnce(() => new Promise((resolve) => { late = resolve; }))
+      .mockResolvedValueOnce({ items: [anAttempt({ id: 'fresh', attemptNo: 2 })] })
+      .mockRejectedValueOnce(new Error('offline'));
+    const at = (version: number): ReactElement => (
+      <Versioned snapshot={aPlayerSnapshot({ version })}>
+        <AttemptHistoryList />
+      </Versioned>
+    );
+    const view = render(at(7));
+    expect(screen.getByText(T.HISTORY.LOADING)).toBeVisible();
+
+    view.rerender(at(8));
+    expect(await screen.findByText(ROW(2))).toBeVisible();
+    await act(async () => {
+      late({ items: [anAttempt({ id: 'stale', attemptNo: 1 })] });
+      await Promise.resolve();
+    });
+    expect(screen.queryByText(ROW(1))).not.toBeInTheDocument();
+
+    view.rerender(at(9));
+    await vi.waitFor(() => {
+      expect(listAttempts).toHaveBeenCalledTimes(3);
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByText(ROW(2))).toBeVisible();
+    view.unmount();
+
+    vi.mocked(listAttempts).mockRejectedValue(new Error('offline'));
+    renderWithPlayer(<AttemptHistoryList />);
+    expect(await screen.findByText(T.HISTORY.EMPTY)).toBeVisible();
+    expect(screen.queryByText(T.HISTORY.LOADING)).not.toBeInTheDocument();
   });
 });
