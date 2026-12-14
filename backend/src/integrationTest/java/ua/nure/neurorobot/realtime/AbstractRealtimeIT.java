@@ -1,5 +1,6 @@
 package ua.nure.neurorobot.realtime;
 
+import org.springframework.messaging.simp.stomp.StompHeaders;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -227,10 +228,23 @@ public abstract class AbstractRealtimeIT extends AbstractIT {
         assertThat(frames.poll(1, TimeUnit.SECONDS)).as("no frame").isNull();
     }
 
-    /** The server answered with an ERROR frame and closed the socket. */
-    protected static void assertRefusedAndClosed(StompTestClient client) throws InterruptedException {
-        assertThat(client.awaitError(WAIT, TimeUnit.SECONDS)).as("ERROR frame").isNotNull();
+    /**
+     * What production guarantees for a refused frame: the socket is closed and nothing of the refused destination is
+     * delivered. The ERROR frame is best effort (Spring can lose it when another write to the socket is in flight),
+     * so it is checked only when it arrived: it must then say "Access denied".
+     *
+     * @param refused the queue of the refused subscription, or null for a refused SEND (the caller checks its effect)
+     */
+    protected static void assertRefusedAndClosed(StompTestClient client, BlockingQueue<Frame> refused) throws InterruptedException {
         assertThat(client.awaitClosed(WAIT, TimeUnit.SECONDS)).as("socket closed").isTrue();
+        // A frame written before the close arrives before it; the short wait only covers the client's own thread hand-off.
+        StompHeaders error = client.awaitError(1, TimeUnit.SECONDS);
+        if (error != null) {
+            assertThat(error.getFirst("message")).as("ERROR frame message").contains("Access denied");
+        }
+        if (refused != null) {
+            assertThat(refused.poll(0, TimeUnit.SECONDS)).as("message delivered on the refused destination").isNull();
+        }
     }
 
     /** The JSON body of a frame as a map. */
