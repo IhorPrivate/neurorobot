@@ -105,7 +105,7 @@ describe('ScreenPage', () => {
     expect(overallTable()).toBeInTheDocument();
   });
 
-  // Red when winners are shown while the board is not final.
+  // Red when winners are shown while the board is not final, or the podium avatar is not in the SUCCESS state.
   it('T33 finished: winners with ties and the final label; a non-final board shows the pending text', async () => {
     const overall = [aBoardRow(1, 'Anna', 90), aBoardRow(1, 'Boris', 90), aBoardRow(3, 'Cleo', 70)];
     await mount(aScreenSession('FINISHED'), aLongBoard(3, { overall, final: true, preliminary: false }));
@@ -116,6 +116,8 @@ describe('ScreenPage', () => {
     expect(within(podium).getByText('Cleo')).toBeInTheDocument();
     expect(screen.getAllByText('Итог').length).toBeGreaterThan(0);
     expect(screen.queryByText('Подводим итоги…')).not.toBeInTheDocument();
+    expect(within(podium).getByRole('img', { name: 'Robot Anna: Получилось!' })).toBeInTheDocument();
+    expect(within(podium).queryByText('Ждёт')).not.toBeInTheDocument();
   });
 
   it('T33 finished with a non-final board shows Подводим итоги… and no podium', async () => {
@@ -123,6 +125,29 @@ describe('ScreenPage', () => {
 
     expect(await screen.findByText('Подводим итоги…')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Победители' })).not.toBeInTheDocument();
+  });
+
+  // Red when the final pages hold 10 rows (an alias is never seen) or the podium sits outside the left column.
+  it('T48 final with 20 rows: pages of 5, every alias seen in 40 s, podium before the overall table before the nominations', async () => {
+    await mount(aScreenSession('FINISHED'), aLongBoard(20, { final: true, preliminary: false }));
+    const seen = new Set<string | null | undefined>();
+
+    for (let page = 1; page <= 4; page += 1) {
+      expect(await screen.findByText(`Страница ${String(page)} из 4`)).toBeInTheDocument();
+      const rows = aliases(overallTable());
+      expect(rows).toHaveLength(5);
+      rows.forEach((alias) => seen.add(alias));
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+    }
+
+    expect(seen.size).toBe(20);
+    const podium = screen.getByRole('heading', { name: 'Победители' });
+    const before = (a: Node, b: Node): boolean => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    expect(before(podium, overallTable())).toBe(true);
+    expect(before(overallTable(), screen.getByRole('table', { name: /Качество/ }))).toBe(true);
+    const column = overallTable().closest('div');
+    expect(column).toContainElement(podium);
+    expect(column).not.toContainElement(screen.getByRole('table', { name: /Качество/ }));
   });
 
   // Red when only the notice is rendered.
