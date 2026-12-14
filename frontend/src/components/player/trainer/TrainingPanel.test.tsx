@@ -14,7 +14,7 @@ import { WorldProvider } from '@/context/WorldContext';
 import { getModelDiff } from '@/services/modelService';
 import { getPlayerSnapshot } from '@/services/participantService';
 import { PLAYER_QUEUE } from '@/services/realtimeClient';
-import { startTraining } from '@/services/trainingService';
+import { getTrainingJob, startTraining } from '@/services/trainingService';
 import { getShopCatalogue } from '@/services/walletService';
 import { fakeClients, lastFakeClient, resetFakeRealtime } from '@/test/fakes/fakeRealtime';
 import {
@@ -95,6 +95,8 @@ async function renderLive(server: { snapshot: PlayerSnapshot }): Promise<void> {
 
 beforeEach(() => {
   resetFakeRealtime();
+  // The curve of a finished job comes from this read (R1-04); the default has no episodes, so no chart.
+  vi.mocked(getTrainingJob).mockResolvedValue(aTrainingJob({ episodes: [] }));
   vi.mocked(getShopCatalogue).mockResolvedValue({ stage: 1, walletBalance: 100, items: [SMALL, BIG, SENSOR] });
 });
 
@@ -294,5 +296,50 @@ describe('TrainingPanel', () => {
     );
     expect(await screen.findByRole('region', { name: TRAINER_TEXTS.SUMMARY.HEADING })).toBeVisible();
     expect(screen.getByRole('button', { name: START })).toBeEnabled();
+  });
+
+  // Red when the chart of a finished job is not read from getTrainingJob, has no loading text, or a failed read hides the summary.
+  it('T132 TrainingPanel: a finished job requests getTrainingJob(id) once and draws the chart in the summary; loading text first; a failed read shows the summary without the chart; a job with 0 episodes requests nothing', async () => {
+    const done = aTrainingJob({ id: 'job-9', status: 'COMPLETED', completedEpisodes: 100, outputModelId: 'out' });
+    const episodes = Array.from({ length: 20 }, (_v, i) => ({ episodeNo: i + 1, totalReward: i, steps: 8, success: i > 9 }));
+    vi.mocked(getTrainingJob).mockResolvedValue({ ...done, episodes });
+    vi.mocked(getModelDiff).mockResolvedValue(aDiff());
+    const first = renderWithPlayer(<TrainingPanel />, { snapshot: aPlayerSnapshot({ lastTraining: done }) });
+
+    expect(screen.getByText(TRAINER_TEXTS.TRAINING.CHART_LOADING)).toBeVisible();
+    const summary = await screen.findByRole('region', { name: TRAINER_TEXTS.SUMMARY.HEADING });
+    expect(await within(summary).findByRole('img', { name: TRAINER_TEXTS.TRAINING.CHART_TITLE })).toBeVisible();
+    expect(screen.queryByText(TRAINER_TEXTS.TRAINING.CHART_LOADING)).not.toBeInTheDocument();
+    expect(getTrainingJob).toHaveBeenCalledTimes(1);
+    expect(getTrainingJob).toHaveBeenCalledWith('job-9');
+    first.unmount();
+
+    vi.mocked(getTrainingJob).mockRejectedValue(new Error('offline'));
+    renderWithPlayer(<TrainingPanel />, { snapshot: aPlayerSnapshot({ lastTraining: done }) });
+    const failed = await screen.findByRole('region', { name: TRAINER_TEXTS.SUMMARY.HEADING });
+    await waitFor(() => {
+      expect(screen.queryByText(TRAINER_TEXTS.TRAINING.CHART_LOADING)).not.toBeInTheDocument();
+    });
+    expect(within(failed).queryByRole('img', { name: TRAINER_TEXTS.TRAINING.CHART_TITLE })).not.toBeInTheDocument();
+    expect(failed).toHaveTextContent(TRAINING_STATUS_TEXTS.COMPLETED);
+  });
+
+  // Red when the job with no episodes still reads the curve.
+  it('T132 TrainingPanel: a job with 0 episodes requests nothing', async () => {
+    renderWithPlayer(<TrainingPanel />, { snapshot: aPlayerSnapshot({ lastTraining: aTrainingJob({ status: 'FAILED', completedEpisodes: 0, errorCode: 'INTERNAL' }) }) });
+
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(getTrainingJob).not.toHaveBeenCalled();
+  });
+
+  // Red when `comparable: false` reads as "weights did not change" in the training summary.
+  it('T134 TrainingPanel: the summary of a job whose diff is not comparable shows NOT_COMPARABLE, never "Веса не изменились"', async () => {
+    const done = aTrainingJob({ status: 'COMPLETED', completedEpisodes: 100, outputModelId: 'out' });
+    const snapshot = aPlayerSnapshot({ lastTraining: done });
+    vi.mocked(getModelDiff).mockResolvedValue(aDiff({ comparable: false, changedCount: 0, weights: [], biases: [], toModelId: snapshot.currentModel.id }));
+    renderWithPlayer(<TrainingPanel />, { snapshot });
+
+    expect(await screen.findByText(TRAINER_TEXTS.TRAINING.NOT_COMPARABLE)).toBeVisible();
+    expect(screen.queryByText(TRAINER_TEXTS.TRAINING.NOTHING_CHANGED)).not.toBeInTheDocument();
   });
 });

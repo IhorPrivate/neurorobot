@@ -8,6 +8,7 @@ import {
   buildOutcomeView,
   buildPackViews,
   buildProgressView,
+  curveFromEpisodes,
   buildStrategyViews,
   buildSummaryRows,
   diffSummaryText,
@@ -60,7 +61,7 @@ describe('trainingView', () => {
     const rows = buildSummaryRows({ meanReward: null, successRate: null, firstQuarterSuccessRate: null, lastQuarterSuccessRate: 0.75, meanSteps: null });
     expect(rows.map((r) => r.value)).toEqual([NO_DATA, '75 %', NO_DATA, NO_DATA]);
     expect(buildSummaryRows({ meanReward: 1, successRate: 0, firstQuarterSuccessRate: 0.2, lastQuarterSuccessRate: 0.6, meanSteps: 12.34 }).map((r) => r.value)).toEqual(['20 %', '60 %', '0 %', '12,3']);
-    const completed = buildOutcomeView(aTrainingJob({ status: 'COMPLETED', outputModelId: 'out', summary: { meanReward: 1, successRate: 0.5, firstQuarterSuccessRate: 0.2, lastQuarterSuccessRate: 0.6, meanSteps: 9 } }));
+    const completed = buildOutcomeView(aTrainingJob({ status: 'COMPLETED', completedEpisodes: 100, outputModelId: 'out', summary: { meanReward: 1, successRate: 0.5, firstQuarterSuccessRate: 0.2, lastQuarterSuccessRate: 0.6, meanSteps: 9 } }));
     expect(completed).toMatchObject({ statusText: TRAINING_STATUS_TEXTS.COMPLETED, problem: false, note: TRAINER_TEXTS.TRAINING.NO_GUARANTEE, noteText: TRAINER_TEXTS.TRAINING.NO_GUARANTEE_NOTE });
     expect(completed.rows).toHaveLength(4);
 
@@ -72,6 +73,7 @@ describe('trainingView', () => {
     expect(buildOutcomeView(aTrainingJob({ status: 'RUNNING' }))).toMatchObject({ problem: false, rows: [], note: null });
 
     expect(diffSummaryText(aDiff({ changedCount: 0 }))).toBe(TRAINER_TEXTS.TRAINING.NOTHING_CHANGED);
+    expect(diffSummaryText(aDiff({ comparable: false, changedCount: 0 }))).toBe(TRAINER_TEXTS.TRAINING.NOT_COMPARABLE);
     expect(diffSummaryText(aDiff({ changedCount: 4 }))).toBe(TRAINER_TEXTS.TRAINING.CHANGED(4));
   });
 
@@ -79,5 +81,29 @@ describe('trainingView', () => {
   it('T117 isUnfinishedStatus: QUEUED, RUNNING, PAUSED true; COMPLETED, FAILED, CANCELLED false', () => {
     expect((['QUEUED', 'RUNNING', 'PAUSED'] as const).map(isUnfinishedStatus)).toEqual([true, true, true]);
     expect((['COMPLETED', 'FAILED', 'CANCELLED'] as const).map(isUnfinishedStatus)).toEqual([false, false, false]);
+  });
+
+  // Red when the window is divided by the fixed 10 instead of its length, episodes are not sorted, or the last window is dropped.
+  it('T133 curveFromEpisodes: 25 unsorted episodes give 3 points (to 10, 20, 25) with mean reward and share of successes of each window; no episodes give []', () => {
+    const episodes = Array.from({ length: 25 }, (_v, i) => ({ episodeNo: i + 1, totalReward: i < 10 ? 1 : i < 20 ? 3 : 5, steps: 9, success: i % 2 === 0 && i >= 10 }));
+
+    const points = curveFromEpisodes([...episodes].reverse());
+
+    expect(points).toEqual([
+      { toEpisode: 10, meanReward: 1, successRate: 0 },
+      { toEpisode: 20, meanReward: 3, successRate: 0.5 },
+      { toEpisode: 25, meanReward: 5, successRate: 3 / 5 },
+    ]);
+    expect(curveFromEpisodes([])).toEqual([]);
+  });
+
+  // Red when a COMPLETED job that stopped before its episodes is told as a plain completion.
+  it('T146 buildOutcomeView: COMPLETED with completedEpisodes < requestedEpisodes gives STOPPED_EARLY(done, total)', () => {
+    const early = buildOutcomeView(aTrainingJob({ status: 'COMPLETED', completedEpisodes: 60, requestedEpisodes: 100, outputModelId: 'out' }));
+    const full = buildOutcomeView(aTrainingJob({ status: 'COMPLETED', completedEpisodes: 100, requestedEpisodes: 100, outputModelId: 'out' }));
+
+    expect(early.statusText).toBe(TRAINER_TEXTS.TRAINING.STOPPED_EARLY(60, 100));
+    expect(early.rows).toHaveLength(4);
+    expect(full.statusText).toBe(TRAINING_STATUS_TEXTS.COMPLETED);
   });
 });

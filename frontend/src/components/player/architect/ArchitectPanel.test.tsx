@@ -5,12 +5,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ARCHITECT_TEXTS as T } from '@/constants/architectTexts';
 import { NETWORK_TEXTS } from '@/constants/networkTexts';
-import { COMMAND_TEXTS, LOCK, PROBLEM_TEXTS } from '@/constants/playerTexts';
+import { COMMAND_TEXTS, LOCK, PROBLEM_TEXTS, SHELL_TEXTS } from '@/constants/playerTexts';
 import { PlayerProvider } from '@/context/PlayerContext';
-import { changeArchitecture } from '@/services/modelService';
+import { changeArchitecture, getDecisionTrace } from '@/services/modelService';
 import { getPlayerSnapshot } from '@/services/participantService';
 import { fakeClients, lastFakeClient, resetFakeRealtime } from '@/test/fakes/fakeRealtime';
 import { aModel, aPermissions, aPlayerSnapshot, aPlayerWorld, aProblem, renderWithPlayer } from '@/test/playerBuilders';
+import { aTrace } from '@/test/uiKitBuilders';
 import type { PlayerSnapshot } from '@/types';
 
 import { ArchitectPanel } from './ArchitectPanel';
@@ -127,5 +128,27 @@ describe('ArchitectPanel', () => {
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
     expect(screen.getByRole('button', { name: APPLY })).toBeDisabled();
     expect(screen.getByRole('button', { name: APPLY })).toHaveAccessibleDescription(T.ARCHITECT.CHOOSE);
+  });
+
+  // Red when the check's trace is not passed to the graph (no chosen action on it) or the scores use a decimal point.
+  it('T145 ArchitectPanel: after "Проверить" the graph marks the chosen action and the scores use a decimal comma', async () => {
+    const user = userEvent.setup();
+    const snapshot = aPlayerSnapshot();
+    const trace = aTrace(snapshot.currentModel.architecture, snapshot.currentModel.parameters);
+    const actionKeys = snapshot.currentModel.architecture.actionKeys;
+    vi.mocked(getDecisionTrace).mockResolvedValue({
+      ...trace,
+      actionScores: actionKeys.map((actionKey, i) => ({ actionKey, value: 0.5 - i * 0.25 })),
+      chosenAction: actionKeys[0] ?? '',
+    });
+    const { container } = renderWithPlayer(<ArchitectPanel />, { snapshot });
+    expect(container.querySelectorAll('circle[data-chosen="true"]')).toHaveLength(0);
+
+    await user.click(screen.getByRole('button', { name: SHELL_TEXTS.STATIC_CHECK.CHECK }));
+
+    expect(await screen.findByText('Ход 1: 0,50')).toBeVisible();
+    expect(screen.getByText('Ход 2: 0,25')).toBeVisible();
+    expect(container.querySelectorAll('circle[data-chosen="true"]')).toHaveLength(1);
+    expect(screen.getByText(NETWORK_TEXTS.CHOSEN)).toBeVisible();
   });
 });
