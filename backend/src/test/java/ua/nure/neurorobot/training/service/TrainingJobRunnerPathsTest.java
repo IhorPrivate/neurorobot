@@ -3,7 +3,9 @@ package ua.nure.neurorobot.training.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -24,11 +26,15 @@ import org.junit.jupiter.api.Test;
 import org.mockito.stubbing.Answer;
 import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.json.JsonMapper;
+import org.mockito.ArgumentCaptor;
+import ua.nure.neurorobot.ai.EpisodeSummary;
 import ua.nure.neurorobot.ai.LearningAlgorithm;
 import ua.nure.neurorobot.ai.ModelArchitecture;
 import ua.nure.neurorobot.ai.ModelParameters;
 import ua.nure.neurorobot.ai.ModelSnapshot;
 import ua.nure.neurorobot.ai.TrainingCheckpoint;
+import ua.nure.neurorobot.ai.TrainingListener;
+import ua.nure.neurorobot.training.dto.TrainingEpisodeDto;
 import ua.nure.neurorobot.models.service.ModelQuery;
 import ua.nure.neurorobot.realtime.service.RealtimePublisher;
 import ua.nure.neurorobot.sessions.service.SessionQuery;
@@ -231,5 +237,36 @@ class TrainingJobRunnerPathsTest {
         runner().run(claimed);
 
         verifyNoInteractions(finaliser);
+    }
+
+    @Test
+    @DisplayName("U41 the run listener keeps the episodes a checkpoint does not cover yet, and a refused write sets the stop")
+    void U41_listenerBuffer() {
+        // red when the buffer is cleared on every checkpoint: episode 2 would never be stored
+        when(store.writeCheckpoint(eq(jobId), any(TrainingCheckpoint.class), anyList(), anyLong())).thenReturn(true, true, false);
+        java.util.concurrent.atomic.AtomicBoolean stopAfterRefusal = new java.util.concurrent.atomic.AtomicBoolean();
+        trains(inv -> {
+            TrainingListener listener = inv.getArgument(7);
+            java.util.function.BooleanSupplier stop = inv.getArgument(8);
+            listener.onEpisode(new EpisodeSummary(1, 1.0, 5, true, 0.9));
+            listener.onEpisode(new EpisodeSummary(2, 2.0, 6, false, 0.8));
+            listener.onCheckpoint(checkpoint(1));
+            listener.onCheckpoint(checkpoint(2));
+            assertThat(stop.getAsBoolean()).isFalse();
+            listener.onEpisode(new EpisodeSummary(3, 3.0, 7, true, 0.7));
+            listener.onCheckpoint(checkpoint(3));
+            stopAfterRefusal.set(stop.getAsBoolean());
+            return checkpoint(3);
+        });
+
+        runner().run(claimed);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<TrainingEpisodeDto>> pending = (ArgumentCaptor<List<TrainingEpisodeDto>>) (ArgumentCaptor<?>) ArgumentCaptor.forClass(List.class);
+        verify(store, org.mockito.Mockito.times(3)).writeCheckpoint(eq(jobId), any(TrainingCheckpoint.class), pending.capture(), anyLong());
+        assertThat(pending.getAllValues().get(0)).extracting(TrainingEpisodeDto::episodeNo).containsExactly(1, 2);
+        assertThat(pending.getAllValues().get(1)).extracting(TrainingEpisodeDto::episodeNo).containsExactly(2);
+        assertThat(pending.getAllValues().get(2)).extracting(TrainingEpisodeDto::episodeNo).containsExactly(3);
+        assertThat(stopAfterRefusal.get()).isTrue();
     }
 }
