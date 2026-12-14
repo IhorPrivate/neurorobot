@@ -17,12 +17,12 @@ import { NotFoundPage } from '@/pages/NotFoundPage';
 import { problemText } from '@/utils/adminProblems';
 
 /** Header, connection banner and the page of the guarded tree; sends the teacher to the login after a later 401. */
-function AdminFrame({ onLogout }: { onLogout: () => Promise<void> }): ReactElement {
-  const { unauthorised, loginRedirect, username, links, banner, onLogout: logout } = useAdminFrame(onLogout);
+function AdminFrame({ onLogout, authError }: { onLogout: () => Promise<void>; authError: unknown }): ReactElement {
+  const { unauthorised, loginRedirect, username, links, banner, onLogout: logout, logoutError } = useAdminFrame(onLogout, authError);
   if (unauthorised) return <Navigate to={loginRedirect.to} replace state={{ from: loginRedirect.from }} />;
   return (
     <AppShell
-      header={<AdminHeader username={username} links={links} onLogout={logout} />}
+      header={<AdminHeader username={username} links={links} onLogout={logout} logoutError={logoutError} />}
       banner={<ConnectionBanner {...banner} />}
     >
       <Outlet />
@@ -53,7 +53,7 @@ function AdminGate(): ReactElement {
   }
   return (
     <AdminProvider admin={admin}>
-      <AdminFrame onLogout={logout} />
+      <AdminFrame onLogout={logout} authError={error} />
     </AdminProvider>
   );
 }

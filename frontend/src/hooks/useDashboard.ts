@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { ANALYTICS_REFRESH_MS } from '@/constants/admin';
 import type { AdminContextValue } from '@/context/AdminContext';
 import type { AdminScopeValue, AdminSignal } from '@/context/AdminScopeContext';
+import { noteSessionArrival } from '@/hooks/useLessonTimer';
 import type { SnapshotSyncOptions, SnapshotVersions } from '@/hooks/useSnapshotSync';
 import { toApiProblem } from '@/services/authService';
 import type { ApiProblem } from '@/services/httpClient';
@@ -42,11 +43,17 @@ function ownDashboard(dashboard: AdminDashboard | null, sessionId: string | null
  * @returns the value `AdminProvider` publishes, the sync options of the connection and `subscribe`
  */
 export function useDashboard(sessionId: string | null, admin: AdminMeResponse | null = null): UseDashboardResult {
-  const [state, dispatch] = useReducer(
+  const [state, reduce] = useReducer(
     (current: AdminState<ApiProblem>, action: AdminReducerAction<ApiProblem>) => reduceAdmin(current, action),
     admin,
     initialAdminState<ApiProblem>,
   );
+  /** Every action goes through here, so the arrival of each session object is recorded for the lesson clock. */
+  const dispatch = useCallback((action: AdminReducerAction<ApiProblem>): void => {
+    if (action.type === 'dashboard/loaded') noteSessionArrival(action.dashboard.session);
+    if (action.type === 'session/changed') noteSessionArrival(action.session);
+    reduce(action);
+  }, []);
   const listeners = useRef(new Set<Listener>());
   const analyticsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeId = useRef(sessionId);
@@ -94,7 +101,7 @@ export function useDashboard(sessionId: string | null, admin: AdminMeResponse | 
       }
       throw failure;
     }
-  }, [sessionId, emit]);
+  }, [sessionId, emit, dispatch]);
 
   const refresh = useCallback(async (): Promise<void> => {
     if (sessionId === null) return;
@@ -119,7 +126,7 @@ export function useDashboard(sessionId: string | null, admin: AdminMeResponse | 
         },
       );
     }, ANALYTICS_REFRESH_MS);
-  }, [sessionId]);
+  }, [sessionId, dispatch]);
 
   const sync = useMemo<SnapshotSyncOptions>(
     () => ({
@@ -135,7 +142,7 @@ export function useDashboard(sessionId: string | null, admin: AdminMeResponse | 
         emit({ kind: 'stepGap', attemptId });
       },
     }),
-    [load, emit, scheduleAnalytics],
+    [load, emit, scheduleAnalytics, dispatch],
   );
 
   const dashboard = ownDashboard(state.dashboard, sessionId);
@@ -150,6 +157,6 @@ export function useDashboard(sessionId: string | null, admin: AdminMeResponse | 
       sync,
       subscribe,
     }),
-    [state.admin, dashboard, state.loading, state.error, refresh, sync, subscribe],
+    [state.admin, dashboard, state.loading, state.error, dispatch, refresh, sync, subscribe],
   );
 }

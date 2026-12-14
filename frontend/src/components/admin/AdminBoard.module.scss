@@ -5,44 +5,29 @@
   gap: var(--space-4);
 
   @include m.mq(desktop) {
-    grid-template-columns: repeat(3, 1fr);
+    // `minmax(0, 1fr)`: a column may be narrower than the widest row of its table.
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: start;
   }
-}
 
-// Layout of the three admin pages (the ownership list of feature 14 has no page stylesheet).
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-4);
-}
+  // The one wrapper for foreign markup: the cells of the ui-kit `LeaderboardTable` (feature 05),
+  // as feature 15's `ScreenBoard` does. Cells stay on one line; place and score shrink to their
+  // content, player and robot take the rest (`max-width: 0` lets them end in an ellipsis instead of
+  // widening the table past its column).
+  th,
+  td {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
 
-.title {
-  margin: 0;
-  font-size: var(--font-size-xl);
-}
+  th:first-child,
+  th:last-child {
+    width: 1%;
+  }
 
-.who {
-  display: flex;
-  gap: var(--space-4);
-  align-items: center;
-}
-
-.meta {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-s);
-}
-
-.link {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  color: var(--color-accent);
-
-  @include m.touch-target;
-
-  &:focus-visible {
-    @include m.focus-ring;
+  td:nth-child(2),
+  td:nth-child(3) {
+    max-width: 0;
   }
 }

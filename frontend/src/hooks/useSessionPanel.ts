@@ -10,7 +10,7 @@ import { useLessonTimer } from '@/hooks/useLessonTimer';
 import { useSessionControl } from '@/hooks/useSessionControl';
 import { useWorlds } from '@/hooks/useWorlds';
 import type { AdminDashboard, SessionSnapshot, WorldSummaryDto } from '@/types';
-import { problemText } from '@/utils/adminProblems';
+import { isUnauthorised, problemText } from '@/utils/adminProblems';
 import { formatClock, lessonClock } from '@/utils/lessonClock';
 import { type ControlKind, controlStates } from '@/utils/sessionControls';
 
@@ -92,7 +92,7 @@ export interface ConfirmView {
 export type PanelView =
   | { kind: 'loading' }
   | { kind: 'error'; message: string; onRetry: (() => void) | null }
-  | { kind: 'none'; form: CreateFormView }
+  | { kind: 'none'; form: CreateFormView; notice: string | null }
   | { kind: 'ended'; status: string; leaderboardPath: string; form: CreateFormView }
   | {
       kind: 'live';
@@ -170,7 +170,7 @@ function shownKinds(session: SessionSnapshot): readonly ControlKind[] {
  */
 export function useSessionPanel(): UseSessionPanelResult {
   const { sessions, sessionId, screenLink, setScreenLink } = useAdminScope();
-  const { dashboard, error, refresh } = useAdminContext();
+  const { dashboard, error, refresh, dispatch } = useAdminContext();
   const { status } = useConnectionStatus();
   const { worlds, loading: worldsLoading } = useWorlds();
   const control = useSessionControl(sessionId ?? '');
@@ -198,6 +198,7 @@ export function useSessionPanel(): UseSessionPanelResult {
       },
       (failure: unknown) => {
         setCreateError(problemText(failure));
+        if (isUnauthorised(failure)) dispatch({ type: 'me/loaded', admin: null });
       },
     );
   };
@@ -213,7 +214,9 @@ export function useSessionPanel(): UseSessionPanelResult {
 
   if (sessions.loading) return { view: { kind: 'loading' } };
   if (sessions.error !== null && sessionId === null) return { view: { kind: 'error', message: problemText(sessions.error), onRetry: null } };
-  if (sessionId === null) return { view: { kind: 'none', form } };
+  // The newest session was cancelled (by the teacher or by expiry): say so above the form.
+  const notice = sessions.sessions[0]?.session.status === 'CANCELLED' ? P.STATUS_CANCELLED : null;
+  if (sessionId === null) return { view: { kind: 'none', form, notice } };
   if (dashboard === null) {
     if (error !== null) return { view: { kind: 'error', message: problemText(error), onRetry: () => void refresh() } };
     return { view: { kind: 'loading' } };
@@ -222,7 +225,7 @@ export function useSessionPanel(): UseSessionPanelResult {
   if (session.status === 'FINISHED') {
     return { view: { kind: 'ended', status: P.STATUS_FINISHED, leaderboardPath: ROUTES.ADMIN_LEADERBOARD, form } };
   }
-  if (session.status === 'CANCELLED') return { view: { kind: 'none', form } };
+  if (session.status === 'CANCELLED') return { view: { kind: 'none', form, notice: P.STATUS_CANCELLED } };
 
   const states = controlStates(session, status, control.pending);
   const run = (kind: ControlKind): void => {

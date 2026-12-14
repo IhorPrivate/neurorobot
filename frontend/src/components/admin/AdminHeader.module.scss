@@ -56,3 +56,12 @@
     @include m.focus-ring;
   }
 }
+
+.error {
+  flex-basis: 100%;
+  color: var(--color-negative);
+
+  &:empty {
+    display: none;
+  }
+}

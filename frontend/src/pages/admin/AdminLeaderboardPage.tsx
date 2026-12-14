@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { AdminBoard } from '@/components/admin/AdminBoard';
 import { useAdminLeaderboard } from '@/hooks/useAdminLeaderboard';
 
-import styles from '@/components/admin/AdminBoard.module.scss';
+import styles from './AdminPage.module.scss';
 
 /** `/admin/leaderboard`: the three tables of the session, preliminary until it is finished. */
 export function AdminLeaderboardPage(): ReactElement {

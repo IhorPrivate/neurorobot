@@ -31,6 +31,12 @@ export interface UseSessionControlResult {
 
 type CommandKind = 'start' | 'pause' | 'resume' | 'unlock' | 'finish' | 'cancel';
 
+/** A command id kept after a network error, with the version and body (its intent) it was sent with. */
+interface KeptCommand {
+  id: string;
+  intent: string;
+}
+
 /** Waits; the one place the retry delay is spent. */
 function pause(ms: number): Promise<void> {
   return new Promise((resolve) => {
@@ -41,7 +47,8 @@ function pause(ms: number): Promise<void> {
 /**
  * Teacher commands of one session. A command sends `commandId` and the dashboard's session
  * version; the id is kept after a network error (one automatic retry after
- * `COMMAND_RETRY_DELAY_MS`, and a later click sends the same id) and dropped after an answer.
+ * `COMMAND_RETRY_DELAY_MS`, and a later click with the same version and body sends the same id; a
+ * click with another version or body gets a new id) and dropped after an answer.
  * One command runs at a time; a call while one runs sends nothing. Each command rejects with its
  * final error after it was handled here (conflict: resync; 401: sign out).
  *
@@ -54,7 +61,7 @@ export function useSessionControl(sessionId: string): UseSessionControlResult {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ApiProblem | null>(null);
   const busy = useRef(false);
-  const commandIds = useRef(new Map<CommandKind, string>());
+  const commandIds = useRef(new Map<CommandKind, KeptCommand>());
 
   /** Runs `work` as the only running command; handles an answer with a problem code. */
   const guarded = async <T>(work: () => Promise<T>, onProblem?: (problem: ApiProblem) => Promise<void>): Promise<T> => {
@@ -84,10 +91,13 @@ export function useSessionControl(sessionId: string): UseSessionControlResult {
     if (busy.current || dashboard === null || sessionId === '') return;
     busy.current = true;
     const version = dashboard.session.version;
-    const commandId = commandIds.current.get(kind) ?? newCommandId();
-    commandIds.current.set(kind, commandId);
     const trimmed = message?.trim().slice(0, PAUSE_MESSAGE_MAX);
     const body = trimmed === undefined || trimmed === '' ? {} : { message: trimmed };
+    // The server answers a known id with another body by COMMAND_ID_REUSED: an id is reused only for the same version and body.
+    const intent = `${String(version)}|${body.message ?? ''}`;
+    const kept = commandIds.current.get(kind);
+    const commandId = kept?.intent === intent ? kept.id : newCommandId();
+    commandIds.current.set(kind, { id: commandId, intent });
     await guarded(
       async () => {
         let session: SessionSnapshot;

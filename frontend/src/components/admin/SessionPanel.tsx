@@ -38,6 +38,11 @@ export function SessionPanel(): ReactElement {
     case 'none':
       return (
         <section className={styles.panel}>
+          {view.notice === null ? null : (
+            <p className={styles.status} role="status" aria-live="polite">
+              {view.notice}
+            </p>
+          )}
           <CreateSessionForm {...view.form} />
         </section>
       );

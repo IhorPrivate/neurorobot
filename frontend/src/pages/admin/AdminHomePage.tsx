@@ -6,7 +6,7 @@ import { ParticipantTable } from '@/components/admin/ParticipantTable';
 import { SessionPanel } from '@/components/admin/SessionPanel';
 import { useAdminHome } from '@/hooks/useAdminHome';
 
-import styles from '@/components/admin/AdminBoard.module.scss';
+import styles from './AdminPage.module.scss';
 
 /** `/admin`: the session panel, and for a lobby, running or finished session the participant table, analytics and the leaderboard link. */
 export function AdminHomePage(): ReactElement {

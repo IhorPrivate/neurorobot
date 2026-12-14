@@ -81,7 +81,8 @@ export type UseInspectorPageResult =
         architecture: ModelArchitecture;
         parameters: ModelParameters;
         diff: ModelDiffResponse | null;
-        diffNote: string;
+        /** The note under a diff whose weights are highlighted; null without a diff or for a diff across architectures. */
+        diffNote: string | null;
         versionsTitle: string;
         currentLabel: string;
         compareLabel: string;
@@ -165,7 +166,7 @@ export function useInspectorPage(): UseInspectorPageResult {
       architecture: model.architecture,
       parameters: model.parameters,
       diff,
-      diffNote: T.DIFF_NOTE,
+      diffNote: diff?.comparable ? T.DIFF_NOTE : null,
       versionsTitle: T.VERSIONS,
       currentLabel: T.CURRENT,
       compareLabel: T.COMPARE,

@@ -18,7 +18,7 @@ export function InspectorModel({ model }: InspectorModelProps): ReactElement {
     <section className={styles.section} aria-label={model.title}>
       <h2 className={styles.title}>{model.title}</h2>
       <NetworkGraph architecture={model.architecture} parameters={model.parameters} title={model.graphTitle} diff={model.diff} />
-      {model.diff === null ? null : <p className={styles.note}>{model.diffNote}</p>}
+      {model.diffNote === null ? null : <p className={styles.note}>{model.diffNote}</p>}
       <h3 className={styles.subtitle}>{model.versionsTitle}</h3>
       {model.resetVisible ? (
         <button type="button" className={styles.button} onClick={model.onResetCompare}>

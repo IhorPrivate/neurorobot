@@ -23,5 +23,3 @@ src/context/AdminScopeContext.tsx
 src/routes/AdminRoutes.tsx
 src/pages/admin/*.tsx
 src/components/admin/*.tsx
-# AdminHeader: the `styles.link ?? ''` fallback (typed-optional CSS-module lookup) cannot be reached
-src/components/admin/AdminHeader.tsx branches=50

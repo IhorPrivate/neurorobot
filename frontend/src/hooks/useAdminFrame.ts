@@ -8,7 +8,7 @@ import { useAdminContext } from '@/context/AdminContext';
 import { useAdminScope } from '@/context/AdminScopeContext';
 import { useConnectionStatus } from '@/hooks/useConnectionStatus';
 import type { ConnectionBannerProps } from '@/types/network';
-import { isUnauthorised } from '@/utils/adminProblems';
+import { isUnauthorised, problemText } from '@/utils/adminProblems';
 
 /** One link of the header. */
 export interface AdminNavLink {
@@ -28,6 +28,8 @@ export interface UseAdminFrameResult {
   links: readonly AdminNavLink[];
   banner: ConnectionBannerProps;
   onLogout: () => void;
+  /** Why the last logout failed (not a 401), as text; null otherwise. */
+  logoutError: string | null;
 }
 
 const LINKS: readonly AdminNavLink[] = [
@@ -41,8 +43,9 @@ const LINKS: readonly AdminNavLink[] = [
  * session is set, no dashboard has arrived and the socket is not online.
  *
  * @param logout - ends the session of the teacher (the gate's `logout`)
+ * @param authError - the gate's error; with a teacher logged in it is the error of a failed logout
  */
-export function useAdminFrame(logout: () => Promise<void>): UseAdminFrameResult {
+export function useAdminFrame(logout: () => Promise<void>, authError: unknown = null): UseAdminFrameResult {
   const { admin, dashboard, refresh } = useAdminContext();
   const { sessions, sessionId } = useAdminScope();
   const { status, syncing, resync } = useConnectionStatus();
@@ -70,5 +73,6 @@ export function useAdminFrame(logout: () => Promise<void>): UseAdminFrameResult 
     links: LINKS,
     banner: { status, syncing, onRetry: () => void resync() },
     onLogout: () => void logout(),
+    logoutError: authError === null ? null : problemText(authError),
   };
 }

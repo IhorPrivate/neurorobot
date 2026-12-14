@@ -7,7 +7,7 @@ import { InspectorReplay } from '@/components/admin/InspectorReplay';
 import { RobotAvatar } from '@/components/robot/RobotAvatar';
 import { useInspectorPage } from '@/hooks/useInspectorPage';
 
-import styles from '@/components/admin/AdminBoard.module.scss';
+import styles from './AdminPage.module.scss';
 
 /** `/admin/participants/:participantId`: read-only model, versions, attempts, replay and the live attempt of one participant. */
 export function InspectorPage(): ReactElement {
