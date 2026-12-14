@@ -1,5 +1,5 @@
 import { ApiProblem } from '@/services/httpClient';
-import { aBoard, aSession, aStep, aState, anArchitecture, aScene, aWorld, someParameters } from '@/test/uiKitBuilders';
+import { aBoard, aSession, aStep, aState, anArchitecture, anEvent, aScene, aWorld, someParameters } from '@/test/uiKitBuilders';
 import type {
   AdminDashboard,
   AdminMeResponse,
@@ -8,6 +8,7 @@ import type {
   AttemptReplay,
   DashboardAnalyticsDto,
   DashboardParticipantDto,
+  EventOf,
   ModelDto,
   ModelVersionSummaryDto,
   ProblemCode,
@@ -271,4 +272,40 @@ export function aReplay(attempt: AttemptDto = anAttempt('a1'), overrides: Partia
  */
 export function aProblem(code: ProblemCode, status: number, extra: Partial<ProblemDetail> = {}): ApiProblem {
   return new ApiProblem({ type: `urn:neurorobot:problem:${code.toLowerCase()}`, title: code, status, code, ...extra });
+}
+
+/**
+ * `attempt.finished` of participant `alias` with a complete payload.
+ *
+ * @param version - session version of the envelope
+ * @param alias - participant alias
+ * @param data - payload fields to change
+ * @param id - fixed envelope id, to build a replacement with the same content
+ */
+export function aFinished(version: number, alias: string, data: Partial<EventOf<'attempt.finished'>['data']> = {}, id?: string): EventOf<'attempt.finished'> {
+  return anEvent(
+    'attempt.finished',
+    version,
+    {
+      participantId: participantIdOf(alias),
+      attempt: anAttempt('a1'),
+      stages: [aStageProgress(1, { attemptsUsed: 1 })],
+      scores: { stages: [], overallScore: 0, finalStanding: null },
+      ...data,
+    },
+    id,
+  );
+}
+
+/**
+ * `participant.status` of participant `alias` with a complete payload.
+ *
+ * @param version - session version of the envelope
+ * @param alias - participant alias
+ * @param change - what happened
+ * @param online - presence after the change
+ */
+export function aStatus(version: number, alias: string, change: EventOf<'participant.status'>['data']['change'], online = true): EventOf<'participant.status'> {
+  const row = aRow(alias);
+  return anEvent('participant.status', version, { participant: { ...row.participant, online, status: change === 'JOINED' ? 'JOINED' : row.participant.status }, stage: 1, stages: [aStageProgress(1)], change });
 }
