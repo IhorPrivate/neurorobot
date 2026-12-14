@@ -58,7 +58,10 @@ jobs:
           AWS_REGION: ${{ vars.AWS_REGION }}
       - name: Read the environment status
         id: status
-        run: echo "status=$(infra/scripts/env-status.sh "$CLUSTER")" >> "$GITHUB_OUTPUT"
+        # the assignment on its own line keeps the exit code of env-status.sh (inside echo it is lost)
+        run: |
+          status=$(infra/scripts/env-status.sh "$CLUSTER")
+          echo "status=$status" >> "$GITHUB_OUTPUT"
         env:
           CLUSTER: ${{ steps.names.outputs.cluster }}
       - name: Nothing to deploy

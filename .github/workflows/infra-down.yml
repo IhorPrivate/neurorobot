@@ -50,6 +50,7 @@ jobs:
     outputs:
       proceed: ${{ steps.decision.outputs.proceed }}
       status: ${{ steps.decision.outputs.status }}
+      cluster: ${{ steps.names.outputs.cluster }}
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
     steps:
@@ -114,29 +115,54 @@ jobs:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
           role-session-name: infra-down-${{ github.run_id }}
+      # check decided outside the concurrency group: an infra-up queued before this job may have extended the ttl
+      - name: Check the ttl again (schedule)
+        id: recheck
+        if: github.event_name == 'schedule'
+        env:
+          CLUSTER: ${{ needs.check.outputs.cluster }}
+        run: |
+          status=$(infra/scripts/env-status.sh "$CLUSTER")
+          infra/scripts/down-decision.sh "$GITHUB_EVENT_NAME" "$status" ""
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        if: steps.recheck.outputs.proceed != 'false'
         with:
           terraform_version: '~1.14.0'
           terraform_wrapper: false
       - name: Terraform init
         id: init
+        if: steps.recheck.outputs.proceed != 'false'
         run: >-
           terraform -chdir=infra/terraform/env init -input=false
           -backend-config="bucket=$TF_STATE_BUCKET" -backend-config="region=$AWS_REGION"
       - name: Read the Terraform outputs
         id: outputs
+        if: steps.recheck.outputs.proceed != 'false'
         run: terraform -chdir=infra/terraform/env output -json > "$RUNNER_TEMP/outputs.json"
       - name: Dump the database
         id: dump
+        if: steps.recheck.outputs.proceed != 'false'
         run: infra/scripts/db-dump.sh "$RUNNER_TEMP/outputs.json"
+      # A role session lasts one hour; the dump alone may take 30 minutes: a fresh session for destroy and the checks
+      - name: Assume the deploy role again
+        id: credentials-destroy
+        if: steps.recheck.outputs.proceed != 'false'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: infra-down-${{ github.run_id }}
       - name: Terraform destroy
         id: destroy
+        if: steps.recheck.outputs.proceed != 'false'
         run: terraform -chdir=infra/terraform/env destroy -auto-approve
       - name: Remove the task definitions
         id: cleanup
+        if: steps.recheck.outputs.proceed != 'false'
         run: infra/scripts/cleanup-task-defs.sh neurorobot-demo-backend neurorobot-demo-frontend
       - name: Check that nothing is left
         id: leftovers
+        if: steps.recheck.outputs.proceed != 'false'
         run: infra/scripts/leftovers.sh "$DOMAIN_NAME"
       - name: Summary
         if: ${{ !cancelled() }}
