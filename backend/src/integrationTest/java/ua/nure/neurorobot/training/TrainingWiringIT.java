@@ -48,8 +48,15 @@ class TrainingWiringIT extends AbstractTrainingIT {
         start(session);
         UUID jobId = startJobId(player, DEMO, EXPLORER);
         awaitStatus(jobId, "COMPLETED");
-        long workers = Thread.getAllStackTraces().keySet().stream().filter(t -> t.getName().startsWith("training-worker-")).count();
-        assertThat(workers).isBetween(1L, (long) pool.workers());
+        // other cached contexts keep workers of their own alive, so only the executor of this context's pool is counted
+        java.util.concurrent.ThreadPoolExecutor executor = (java.util.concurrent.ThreadPoolExecutor)
+                org.springframework.test.util.ReflectionTestUtils.getField(pool, "executor");
+        assertThat(executor).isNotNull();
+        assertThat(executor.getPoolSize()).isBetween(1, pool.workers());
+        assertThat(executor.getMaximumPoolSize()).isEqualTo(pool.workers());
+        Thread fromFactory = executor.getThreadFactory().newThread(() -> { });
+        assertThat(fromFactory.isVirtual()).isFalse();
+        assertThat(fromFactory.getName()).startsWith("training-worker-");
         assertThat(Thread.getAllStackTraces().keySet().stream().filter(t -> t.getName().startsWith("training-worker-"))
                 .noneMatch(Thread::isVirtual)).isTrue();
     }
