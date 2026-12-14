@@ -20,7 +20,7 @@ The socket only announces changes. The authoritative state is always REST:
 | Principal name | player: `participantId`; admin: `adminId`; screen: `screen:<sessionId>` |
 | Heart-beat | `10000,10000` (both directions, milliseconds) |
 | Broker | Spring simple in-memory broker, prefixes `/topic` and `/queue`, user prefix `/user`, publish order preserved (`setPreservePublishOrder(true)`) |
-| Inbound `SEND` | never accepted. Every command goes through REST. A `SEND` frame is answered with an `ERROR` frame and the connection is closed |
+| Inbound `SEND` | never accepted. Every command goes through REST. A `SEND` frame is answered with an `ERROR` frame when deliverable, then the connection is closed |
 | Frame limit | 64 KiB per message |
 | Token loss | when a cookie is revoked (logout, recovery on another device, screen token rotation, session purge) the server closes the socket of that principal |
 
@@ -42,7 +42,7 @@ Rules, checked on every `SUBSCRIBE` frame by an inbound channel interceptor:
   `admin_id` is this admin;
 - a screen may subscribe only to `/topic/session.{its sessionId}` and `/topic/screen.{its sessionId}`;
 - any other destination, including a literal `/user/{name}/...` path and wildcard patterns, is
-  refused: `ERROR` frame, then the connection is closed.
+  refused: an `ERROR` frame when deliverable, then the connection is closed.
 
 ## 3. Envelope
 

@@ -129,9 +129,14 @@ class SessionRealtimeIT extends SessionItSupport {
         assertThat(next(frames).headers().getFirst("event-type")).isEqualTo("it.after");
 
         StompTestClient stranger = connect(newAdmin());
-        stranger.subscribe("/topic/admin." + session.id());
+        BlockingQueue<Frame> refused = stranger.subscribe("/topic/admin." + session.id());
 
-        assertThat(stranger.awaitError(WAIT, TimeUnit.SECONDS)).as("ERROR frame").isNotNull();
+        // The ERROR frame is best effort (a write in flight can drop it): close and no delivery are guaranteed.
         assertThat(stranger.awaitClosed(WAIT, TimeUnit.SECONDS)).as("socket closed").isTrue();
+        var error = stranger.awaitError(1, TimeUnit.SECONDS);
+        if (error != null) {
+            assertThat(error.getFirst("message")).as("ERROR frame message").contains("Access denied");
+        }
+        assertThat(refused.poll(0, TimeUnit.SECONDS)).as("message delivered on the refused destination").isNull();
     }
 }

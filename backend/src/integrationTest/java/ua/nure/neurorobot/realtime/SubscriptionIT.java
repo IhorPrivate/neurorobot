@@ -17,7 +17,7 @@ import ua.nure.neurorobot.realtime.service.Audience;
 /** Rows I07 to I12 and I24: who may subscribe where, and what happens to a refused frame. */
 class SubscriptionIT extends AbstractRealtimeIT {
 
-    // I07: goes red when marked sockets are not closed (no close), or the own topic is refused.
+    // I07: goes red when marked sockets are not closed (no close), a message reaches the refused topic, or the own topic is refused.
     @Test
     void I07_player_receivesOnTheOwnSessionTopic_anotherSessionIsRefusedAndClosed() throws Exception {
         ParticipantPrincipal player = newParticipant();
@@ -29,26 +29,26 @@ class SubscriptionIT extends AbstractRealtimeIT {
 
         assertThat(next(frames).headers().getFirst("event-type")).isEqualTo(type);
 
-        client.subscribe("/topic/session." + UUID.randomUUID());
+        BlockingQueue<Frame> refused = client.subscribe("/topic/session." + UUID.randomUUID());
 
-        assertRefusedAndClosed(client);
+        assertRefusedAndClosed(client, refused);
     }
 
     // I08: goes red when the admin topic is allowed to players.
-    // The refused SUBSCRIBE must not be the first frame after CONNECTED: the live subscription first lets the server
-    // finish writing CONNECTED, otherwise the ERROR frame can be queued behind that write and dropped by the close.
+    // The ERROR frame is best effort (a write in flight can drop it); the close and the absence of a delivered
+    // message are guaranteed and asserted, the frame only when it arrived. Red also when the refused topic delivers.
     @Test
     void I08_player_onTheAdminTopicOfItsOwnSession_isRefusedAndClosed() throws Exception {
         ParticipantPrincipal player = newParticipant();
         StompTestClient client = connect(player);
         subscribe(client, player, "/topic/session." + player.sessionId());
 
-        client.subscribe("/topic/admin." + player.sessionId());
+        BlockingQueue<Frame> refused = client.subscribe("/topic/admin." + player.sessionId());
 
-        assertRefusedAndClosed(client);
+        assertRefusedAndClosed(client, refused);
     }
 
-    // I09: goes red when any /user/ prefix is accepted. Not the first frame after CONNECTED, see I08.
+    // I09: goes red when any /user/ prefix is accepted.
     @Test
     void I09_player_onALiteralUserPathOfAnotherUser_isRefusedAndClosed() throws Exception {
         ParticipantPrincipal player = newParticipant();
@@ -56,9 +56,9 @@ class SubscriptionIT extends AbstractRealtimeIT {
         StompTestClient client = connect(player);
         subscribe(client, player, "/topic/session." + player.sessionId());
 
-        client.subscribe("/user/" + other.participantId() + "/queue/player");
+        BlockingQueue<Frame> refused = client.subscribe("/user/" + other.participantId() + "/queue/player");
 
-        assertRefusedAndClosed(client);
+        assertRefusedAndClosed(client, refused);
     }
 
     // I10: goes red when the ownership check is skipped (the non-owner would be accepted).
@@ -80,9 +80,9 @@ class SubscriptionIT extends AbstractRealtimeIT {
         assertThat(next(admin).headers().getFirst("event-type")).isEqualTo(type);
 
         StompTestClient strangerClient = connect(stranger);
-        strangerClient.subscribe("/topic/admin." + sessionId);
+        BlockingQueue<Frame> refused = strangerClient.subscribe("/topic/admin." + sessionId);
 
-        assertRefusedAndClosed(strangerClient);
+        assertRefusedAndClosed(strangerClient, refused);
     }
 
     // I11: goes red when SCREEN is treated like ADMIN (the admin topic would be accepted).
@@ -98,9 +98,9 @@ class SubscriptionIT extends AbstractRealtimeIT {
 
         assertThat(next(frames).headers().getFirst("event-type")).isEqualTo(type);
 
-        client.subscribe("/topic/admin." + sessionId);
+        BlockingQueue<Frame> refused = client.subscribe("/topic/admin." + sessionId);
 
-        assertRefusedAndClosed(client);
+        assertRefusedAndClosed(client, refused);
     }
 
     // I12: goes red when SEND frames pass (the second subscriber would receive the text).
@@ -116,7 +116,7 @@ class SubscriptionIT extends AbstractRealtimeIT {
 
         senderClient.send(topic, "hello everybody");
 
-        assertRefusedAndClosed(senderClient);
+        assertRefusedAndClosed(senderClient, null);
         assertNothing(heard);
     }
 
@@ -128,8 +128,8 @@ class SubscriptionIT extends AbstractRealtimeIT {
         when(access.isAdminOfSession(any(), any())).thenThrow(new IllegalStateException("not implemented"));
         StompTestClient client = connect(admin);
 
-        client.subscribe("/topic/admin." + sessionId);
+        BlockingQueue<Frame> refused = client.subscribe("/topic/admin." + sessionId);
 
-        assertRefusedAndClosed(client);
+        assertRefusedAndClosed(client, refused);
     }
 }
