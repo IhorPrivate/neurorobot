@@ -153,7 +153,7 @@ class TickProcessorTest {
     }
 
     @Test
-    @DisplayName("T18 a missing or settled attempt and a missing session stop the run and write nothing")
+    @DisplayName("T18 a missing or settled attempt stops the run and writes nothing")
     void tick_whenTheAttemptOrSessionIsGone_stopsTheRun() {
         // red when an ABORTED attempt is ticked (the runner would be called)
         attempt.setStatus(AttemptStatus.ABORTED);
@@ -165,19 +165,20 @@ class TickProcessorTest {
         when(attempts.findById(attemptId)).thenReturn(Optional.empty());
         assertThat(processor.tick(target, model)).isEqualTo(TickOutcome.STOPPED);
 
-        when(sessions.lockForPlayerCommand(sessionId)).thenThrow(new ApiException(ProblemCode.SESSION_NOT_FOUND, "gone"));
-        assertThat(processor.tick(target, model)).isEqualTo(TickOutcome.STOPPED);
-
         verifyNoInteractions(runner, entityManager, realtime, settlement);
         verify(attempts, never()).saveAndFlush(any());
     }
 
     @Test
-    @DisplayName("T61 another failure of the session lock is not swallowed")
+    @DisplayName("T61 every failure of the session lock, SESSION_NOT_FOUND included, leaves the transaction as the exception")
     void tick_whenTheLockFailsForAnotherReason_rethrows() {
-        // red when every ApiException of the lock is turned into STOPPED
-        when(sessions.lockForPlayerCommand(sessionId)).thenThrow(new ApiException(ProblemCode.SESSION_FINISHED, "over"));
+        // red when the lock failure is caught inside the transaction (it would be marked rollback-only and fail at commit)
+        for (ProblemCode code : new ProblemCode[] {ProblemCode.SESSION_FINISHED, ProblemCode.SESSION_NOT_FOUND}) {
+            org.mockito.Mockito.doThrow(new ApiException(code, "x")).when(sessions).lockForPlayerCommand(sessionId);
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> processor.tick(target, model)).isInstanceOf(ApiException.class);
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> processor.tick(target, model))
+                    .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo(code));
+        }
+        verifyNoInteractions(runner, entityManager, realtime, settlement);
     }
 }

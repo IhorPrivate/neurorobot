@@ -25,6 +25,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import ua.nure.neurorobot.ai.ModelSnapshot;
 import ua.nure.neurorobot.attempts.config.AttemptsProperties;
+import ua.nure.neurorobot.infra.error.ApiException;
+import ua.nure.neurorobot.infra.error.ProblemCode;
 import ua.nure.neurorobot.attempts.dto.AttemptStatus;
 import ua.nure.neurorobot.attempts.model.Attempt;
 import ua.nure.neurorobot.attempts.repository.AttemptRepository;
@@ -328,6 +330,26 @@ class AttemptTickerTest {
 
         await("the later resume still runs", () -> ticksOf(new TickTarget(row.getId(), pupil, good, model.id(), FAST)) >= 2);
         assertThat(ticker.liveRuns()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("T68 a tick that fails with SESSION_NOT_FOUND or PARTICIPANT_NOT_FOUND parks the run at once: no retry, no failure count")
+    void tick_whenSessionOrParticipantIsGone_parksTheRunQuietly() throws Exception {
+        // red when the exception is counted as a failed tick (the run would be retried and ticked three times)
+        for (ProblemCode code : new ProblemCode[] {ProblemCode.SESSION_NOT_FOUND, ProblemCode.PARTICIPANT_NOT_FOUND}) {
+            TickTarget gone = target(UUID.randomUUID());
+            org.mockito.Mockito.doAnswer(invocation -> {
+                TickTarget t = invocation.getArgument(0);
+                ticks.computeIfAbsent(t.attemptId(), id -> new AtomicInteger()).incrementAndGet();
+                throw new ApiException(code, "gone");
+            }).when(processor).tick(any(TickTarget.class), any(ModelSnapshot.class));
+
+            ticker.start(gone);
+
+            await(code + " parks the run", () -> ticker.liveRuns() == 0 && ticksOf(gone) >= 1);
+            assertThat(quietFor(250, () -> ticksOf(gone) != 1)).as(code + " is not retried").isTrue();
+            assertThat(ticksOf(gone)).isEqualTo(1);
+        }
     }
 
     @Test
