@@ -132,14 +132,19 @@ public abstract class AttemptItSupport extends AbstractIT {
     }
 
     @AfterEach
-    void cleanUp() {
+    void cleanUp() throws Exception {
         clients.forEach(StompTestClient::close);
         clients.clear();
-        for (Admin admin : admins) {
-            jdbc.update("DELETE FROM game_sessions WHERE admin_id = ?", admin.id());
-            jdbc.update("DELETE FROM admin_accounts WHERE id = ?", admin.id());
+        try {
+            // a run that still ticks must see its rows until it has stopped on its own
+            await("the runs of the test to stop", () -> ticker.liveRuns() == 0);
+        } finally {
+            for (Admin admin : admins) {
+                jdbc.update("DELETE FROM game_sessions WHERE admin_id = ?", admin.id());
+                jdbc.update("DELETE FROM admin_accounts WHERE id = ?", admin.id());
+            }
+            admins.clear();
         }
-        admins.clear();
     }
 
     // ---- waiting
