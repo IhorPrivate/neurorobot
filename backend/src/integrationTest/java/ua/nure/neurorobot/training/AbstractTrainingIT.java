@@ -55,6 +55,9 @@ public abstract class AbstractTrainingIT extends TrainingItSupport {
     protected RealtimePublisher publisher;
 
     @Autowired
+    protected ua.nure.neurorobot.training.service.TrainingQuery query;
+
+    @Autowired
     protected JobStore jobStore;
 
     @Autowired

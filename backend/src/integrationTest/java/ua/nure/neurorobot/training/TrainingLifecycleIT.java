@@ -16,7 +16,7 @@ class TrainingLifecycleIT extends AbstractTrainingIT {
 
     // red when output_model_id is not set, the parent is wrong, the current model is not moved or the version is not bumped
     @Test
-    @DisplayName("I07 COMPLETED: TRAINED version with parent = input, current = output, parameters = last checkpoint, version + 1, snapshot shows lastTraining")
+    @DisplayName("I07 COMPLETED: TRAINED version with parent = input, current = output, parameters = last checkpoint, version + 1, TrainingQuery shows lastFinished")
     void I07_completed() throws Exception {
         Sess session = newSession();
         Player player = join(session, "Ada");
@@ -26,8 +26,8 @@ class TrainingLifecycleIT extends AbstractTrainingIT {
         await("the job is held", () -> hold.arrivals() >= 1);
         UUID input = (UUID) jobRow(jobId).get("input_model_id");
         long versionRunning = stateVersionInDb(player);
-        Json running = snapshot(player);
-        assertThat(running.get("activeTraining").get("id").uuid()).isEqualTo(jobId);
+        assertThat(activeJob(player)).isEqualTo(jobId);
+        assertThat(query.active(player.id()).orElseThrow().id()).isEqualTo(jobId);
 
         hold.letAll();
         awaitStatus(jobId, "COMPLETED");
@@ -44,12 +44,11 @@ class TrainingLifecycleIT extends AbstractTrainingIT {
         assertThat(stateVersionInDb(player)).isEqualTo(versionRunning + 1);
         assertSameValues(outputParameters(jobId, player), jobRepository.findById(jobId).orElseThrow().getCheckpoint().parameters());
 
-        Json after = snapshot(player);
-        assertThat(after.get("activeTraining").isNull()).isTrue();
-        assertThat(after.get("lastTraining").get("id").uuid()).isEqualTo(jobId);
-        assertThat(after.get("lastTraining").get("status").text()).isEqualTo("COMPLETED");
-        assertThat(after.get("lastTraining").get("outputModelId").uuid()).isEqualTo(output);
-        assertThat(after.get("currentModel").get("id").uuid()).isEqualTo(output);
+        assertThat(query.active(player.id())).isEmpty();
+        var last = query.lastFinished(player.id()).orElseThrow();
+        assertThat(last.id()).isEqualTo(jobId);
+        assertThat(last.status().name()).isEqualTo("COMPLETED");
+        assertThat(last.outputModelId()).isEqualTo(output);
     }
 
     // red when training.finished is published before appendTrained, the versions differ, a journal row is missing or a payload carries weights

@@ -302,15 +302,9 @@ public abstract class TrainingItSupport extends AbstractIT {
         return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
 
-    /** The player's snapshot (200). */
-    protected Json snapshot(Player player) throws IOException, InterruptedException {
-        HttpResponse<String> response = playerGet(player, "/api/v1/player/me/snapshot");
-        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
-        return json(response.body());
-    }
-
-    protected long version(Player player) throws IOException, InterruptedException {
-        return snapshot(player).get("version").number();
+    /** The participant state version, read from the database: the snapshot route needs ScoreQuery of feature 12 (501 for now). */
+    protected long version(Player player) {
+        return stateVersionInDb(player);
     }
 
     protected static String trainBody(UUID commandId, long version, String packKey, String strategy) {
