@@ -14,7 +14,6 @@ class TrainingQueryIT extends AbstractTrainingIT {
     @Test
     @DisplayName("I20 TrainingQuery: active while running, lastFinished and lastStrategy after; strategyCounts count every job, completedJobs only COMPLETED")
     void I20_queries() throws Exception {
-        // the snapshot and dashboard routes answer 501 until ScoreQuery exists (feature 12): the query port is read directly
         Sess session = newSession();
         Player ada = join(session, "Ada");
         Player bob = join(session, "Bob");
@@ -28,6 +27,10 @@ class TrainingQueryIT extends AbstractTrainingIT {
         assertThat(running.status().name()).isEqualTo("RUNNING");
         assertThat(query.lastFinished(ada.id())).isEmpty();
         assertThat(query.lastStrategy(ada.id()).orElseThrow().name()).isEqualTo("EXPLORER");
+        Json runningSnap = snapshot(ada);
+        assertThat(runningSnap.get("activeTraining").get("id").uuid()).as(runningSnap.toString()).isEqualTo(adaJob);
+        assertThat(runningSnap.get("activeTraining").get("status").text()).isEqualTo("RUNNING");
+        assertThat(runningSnap.get("lastTraining").isNull()).isTrue();
 
         hold.letAll();
         awaitStatus(adaJob, "COMPLETED");
@@ -48,6 +51,39 @@ class TrainingQueryIT extends AbstractTrainingIT {
         assertThat(counts.get(ua.nure.neurorobot.worlds.sdk.TrainingStrategy.EXPLORER)).isEqualTo(2);
         assertThat(counts.getOrDefault(ua.nure.neurorobot.worlds.sdk.TrainingStrategy.CAUTIOUS, 0)).isZero();
         assertThat(query.completedJobs(session.id())).isEqualTo(1);
+
+        // the same facts through the routes of feature 12
+        Json adaSnap = snapshot(ada);
+        assertThat(adaSnap.get("activeTraining").isNull()).as(adaSnap.toString()).isTrue();
+        assertThat(adaSnap.get("lastTraining").get("id").uuid()).isEqualTo(adaJob);
+        assertThat(adaSnap.get("lastTraining").get("status").text()).isEqualTo("COMPLETED");
+        Json bobSnap = snapshot(bob);
+        assertThat(bobSnap.get("lastTraining").get("id").uuid()).isEqualTo(bobJob);
+        assertThat(bobSnap.get("lastTraining").get("status").text()).isEqualTo("FAILED");
+        HttpResponse<String> dash = adminGet(admin, SESSIONS + "/" + session.id() + "/dashboard");
+        assertThat(dash.statusCode()).as(dash.body()).isEqualTo(200);
+        Json analytics = json(dash.body()).get("analytics");
+        assertThat(analytics.get("trainingJobsCompleted").number()).as(analytics.toString()).isEqualTo(1);
+        assertThat(analytics.get("strategyCounts").get("EXPLORER").number()).isEqualTo(2);
+        assertThat(analytics.get("strategyCounts").get("CAUTIOUS").number()).isZero();
+        Json participants = json(dash.body()).get("participants");
+        int seen = 0;
+        for (int i = 0; i < participants.size(); i++) {
+            Json p = participants.at(i);
+            if (p.get("participant").get("participantId").uuid().equals(ada.id())
+                    || p.get("participant").get("participantId").uuid().equals(bob.id())) {
+                assertThat(p.get("activeTrainingJobId").isNull()).as(p.toString()).isTrue();
+                assertThat(p.get("lastStrategy").text()).isEqualTo("EXPLORER");
+                seen++;
+            }
+        }
+        assertThat(seen).isEqualTo(2);
+    }
+
+    private Json snapshot(Player player) throws Exception {
+        HttpResponse<String> response = playerGet(player, "/api/v1/player/me/snapshot");
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        return json(response.body());
     }
 
     // red when the participant filter is dropped from the lookup: Bob reads Ada's job

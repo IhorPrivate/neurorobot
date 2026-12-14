@@ -13,9 +13,9 @@ import ua.nure.neurorobot.simulation.ReferenceModels;
 class AttemptReconnectIT extends AttemptItSupport {
 
     @Test
-    @DisplayName("T51 without a socket: the attempt list shows the run with the stored step count, afterwards a complete replay; the same start command again is a 201 replay")
+    @DisplayName("T51 without a socket: the attempt list and the snapshot (activeAttempt.stepNo) show the run with the stored step count, afterwards a complete replay; the same start command again is a 201 replay")
     void reconnect_overRestOnly_seesTheRunAndTheReplayOfTheStart() throws Exception {
-        // red when the list reports step count 0 for a running attempt (it would not match the stored steps)
+        // red when the list or the snapshot reports step count 0 for a running attempt (it would not match the stored steps)
         Lesson lesson = newLesson();
         Player pupil = join(lesson, "Pupil1", ReferenceModels.ref());
         startSession(lesson);
@@ -36,9 +36,23 @@ class AttemptReconnectIT extends AttemptItSupport {
         assertThat(running.path("status").asString()).isIn("RUNNING", "SUCCESS");
         assertThat(running.path("steps").asInt()).isBetween(low, high).isGreaterThanOrEqualTo(3);
 
+        int snapshotLow = stepCount(attemptId);
+        HttpResponse<String> snapshot = playerGet(pupil, PLAYER + "/me/snapshot");
+        int snapshotHigh = stepCount(attemptId);
+        assertThat(snapshot.statusCode()).as(snapshot.body()).isEqualTo(200);
+        JsonNode active = tree(snapshot).path("activeAttempt");
+        if (active.isNull()) {
+            // the run ended between the two reads
+            assertThat(statusOf(attemptId)).isEqualTo("SUCCESS");
+        } else {
+            assertThat(active.path("id").asString()).isEqualTo(attemptId.toString());
+            assertThat(active.path("stepNo").asInt()).isBetween(snapshotLow, snapshotHigh).isGreaterThanOrEqualTo(3);
+        }
+
         awaitStatus(attemptId, "SUCCESS");
 
         assertThat(activeAttemptId(pupil.id())).isNull();
+        assertThat(tree(playerGet(pupil, PLAYER + "/me/snapshot")).path("activeAttempt").isNull()).isTrue();
         JsonNode replay = tree(playerGet(pupil, PLAYER + "/attempts/" + attemptId + "/replay"));
         assertThat(replay.path("steps").size()).isEqualTo(9);
         assertThat(replay.path("attempt").path("status").asString()).isEqualTo("SUCCESS");

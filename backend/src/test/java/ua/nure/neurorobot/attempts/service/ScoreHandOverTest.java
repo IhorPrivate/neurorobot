@@ -6,7 +6,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -20,7 +19,7 @@ import ua.nure.neurorobot.scores.service.ScoreQuery;
 import ua.nure.neurorobot.scores.service.ScoreService;
 import ua.nure.neurorobot.scores.service.SettledAttempt;
 
-/** Row T25: settlement goes on while the module scores is a stub, and only then. */
+/** Row T27 (was T25): the seam to the module scores delegates, and a failure of scores is never swallowed. */
 class ScoreHandOverTest {
 
     private final ScoreService scoreService = mock(ScoreService.class);
@@ -34,36 +33,30 @@ class ScoreHandOverTest {
     }
 
     @Test
-    @DisplayName("T25 a stub (UnsupportedOperationException) gives the fallback best, empty scores and no best ids; real answers pass; other failures propagate")
-    void handOver_whenScoresIsAStub_fallsBackAndOtherwisePassesThrough() {
-        // red when RuntimeException is caught instead of UnsupportedOperationException (the IllegalStateException is swallowed)
-        when(scoreService.updateBest(any())).thenThrow(new UnsupportedOperationException("skeleton"));
-        when(scoreQuery.playerScores(participantId)).thenThrow(new UnsupportedOperationException("skeleton"));
-        when(scoreQuery.stageScores(participantId)).thenReturn(List.of());
-
-        assertThat(handOver.updateBest(settled(), true)).isEqualTo(new BestScoreUpdate(true, false, false));
-        assertThat(handOver.updateBest(settled(), false)).isEqualTo(new BestScoreUpdate(false, false, false));
-        PlayerScoresDto scores = handOver.playerScores(participantId);
-        assertThat(scores.stages()).isEmpty();
-        assertThat(scores.overallScore()).isEqualByComparingTo("0.000");
-        assertThat(scores.overallScore().scale()).isEqualTo(3);
-        assertThat(scores.finalStanding()).isNull();
-        assertThat(handOver.bestAttemptIds(participantId)).isEmpty();
-
+    @DisplayName("T27 the hand-over delegates to scores; an UnsupportedOperationException or an IllegalStateException of scores propagates")
+    void handOver_delegates_andNeverSwallowsAFailureOfScores() {
+        // red when the catch of UnsupportedOperationException or of RuntimeException is restored (the failure becomes a fallback)
         BestScoreUpdate real = new BestScoreUpdate(false, true, true);
         PlayerScoresDto realScores = new PlayerScoresDto(List.of(), new BigDecimal("42.000"), null);
         UUID bestId = UUID.randomUUID();
-        doReturn(real).when(scoreService).updateBest(any());
+        SettledAttempt attempt = settled();
+        doReturn(real).when(scoreService).updateBest(attempt);
         doReturn(realScores).when(scoreQuery).playerScores(participantId);
         doReturn(List.of(new StageScoreDto(1, bestId, 2, new BigDecimal("90.000"), new BigDecimal("90.000"),
                 new BigDecimal("90.000"), 9))).when(scoreQuery).stageScores(participantId);
-        assertThat(handOver.updateBest(settled(), true)).isSameAs(real);
+
+        assertThat(handOver.updateBest(attempt)).isSameAs(real);
         assertThat(handOver.playerScores(participantId)).isSameAs(realScores);
         assertThat(handOver.bestAttemptIds(participantId)).containsExactly(bestId);
 
+        doThrow(new UnsupportedOperationException("not implemented")).when(scoreService).updateBest(any());
+        doThrow(new UnsupportedOperationException("not implemented")).when(scoreQuery).playerScores(participantId);
+        assertThatThrownBy(() -> handOver.updateBest(settled())).isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> handOver.playerScores(participantId)).isInstanceOf(UnsupportedOperationException.class);
+
         doThrow(new IllegalStateException("broken")).when(scoreService).updateBest(any());
         doThrow(new IllegalStateException("broken")).when(scoreQuery).playerScores(participantId);
-        assertThatThrownBy(() -> handOver.updateBest(settled(), true)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> handOver.updateBest(settled())).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> handOver.playerScores(participantId)).isInstanceOf(IllegalStateException.class);
     }
 }
