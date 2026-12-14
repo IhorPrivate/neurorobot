@@ -63,6 +63,9 @@ describe('useAdminLoginPage', () => {
     expect(hook.result.current.form.pending).toBe(false);
 
     vi.mocked(adminLogin).mockResolvedValueOnce(aMe());
+    // The password is cleared after a failed login: it is typed again.
+    expect(hook.result.current.form.password).toBe('');
+    fill(hook, 'teacher', 'long-enough-password');
     await act(() => { hook.result.current.form.onSubmit(submit()); return Promise.resolve(); });
     await waitFor(() => { expect(hook.result.current.redirectTo).toBe('/admin/leaderboard'); });
   });
