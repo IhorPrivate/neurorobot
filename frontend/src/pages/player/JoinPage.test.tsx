@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { PROBLEM_TEXTS, SHELL_TEXTS } from '@/constants/playerTexts';
+import { COMMAND_TEXTS, PROBLEM_TEXTS, SHELL_TEXTS } from '@/constants/playerTexts';
 import { joinSession, lookupSessionByCode } from '@/services/participantService';
 import { aProblem } from '@/test/playerBuilders';
 import type { SessionLookupResponse } from '@/types';
@@ -160,5 +160,96 @@ describe('JoinPage', () => {
 
     await user.click(screen.getByRole('button', { name: SHELL_TEXTS.RECOVERY.START }));
     expect(await screen.findByText('Игровая страница')).toBeVisible();
+  });
+
+  // Red when every lookup error is shown: a flaky network would tell the pupil that the code is wrong.
+  it('T93 a code the lookup refuses (SESSION_NOT_FOUND) shows its text at the code field; a failed lookup without an answer shows nothing', async () => {
+    vi.mocked(lookupSessionByCode).mockRejectedValueOnce(aProblem(404, 'SESSION_NOT_FOUND'));
+    const first = renderJoin();
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(T.CODE)).toHaveAccessibleDescription(PROBLEM_TEXTS.SESSION_NOT_FOUND);
+    });
+    first.unmount();
+
+    vi.mocked(lookupSessionByCode).mockRejectedValueOnce(new Error('Network Error'));
+    renderJoin();
+    await waitFor(() => {
+      expect(lookupSessionByCode).toHaveBeenCalledTimes(2);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByLabelText(T.CODE)).toHaveAccessibleDescription(T.CODE_HINT);
+  });
+
+  // Red when the `cancelled` check is dropped: the answer for the old code would overwrite the new one.
+  it('T94 a lookup that answers after the code changed is ignored', async () => {
+    const user = userEvent.setup();
+    const resolvers: Array<(value: SessionLookupResponse) => void> = [];
+    vi.mocked(lookupSessionByCode).mockImplementation(() => new Promise((resolve) => { resolvers.push(resolve); }));
+    renderJoin('/player/join');
+    await user.type(screen.getByLabelText(T.CODE), 'ABCD23');
+    await user.clear(screen.getByLabelText(T.CODE));
+    await user.type(screen.getByLabelText(T.CODE), 'WXYZ23');
+    await waitFor(() => {
+      expect(resolvers).toHaveLength(2);
+    });
+
+    resolvers[1]?.({ ...LOOKUP, worldTitle: 'Новый мир' });
+    expect(await screen.findByText(/Новый мир/)).toBeVisible();
+    resolvers[0]?.({ ...LOOKUP, worldTitle: 'Старый мир' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(screen.queryByText(/Старый мир/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Новый мир/)).toBeVisible();
+  });
+
+  // Red when a session that is not joinable still gets the join request.
+  it('T96 an incomplete code and a session that is not joinable show their texts and send no join', async () => {
+    const user = userEvent.setup();
+    const first = renderJoin('/player/join');
+    await fillAndJoin(user);
+    expect(screen.getByLabelText(T.CODE)).toHaveAccessibleDescription(T.CODE_INVALID);
+    first.unmount();
+
+    vi.mocked(lookupSessionByCode).mockResolvedValue({ ...LOOKUP, joinable: false });
+    renderJoin();
+    await waitFor(() => {
+      expect(screen.getByLabelText(T.CODE)).toHaveAccessibleDescription(T.NOT_JOINABLE);
+    });
+    await fillAndJoin(user);
+
+    expect(screen.getByLabelText(T.CODE)).toHaveAccessibleDescription(T.NOT_JOINABLE);
+    expect(joinSession).not.toHaveBeenCalled();
+  });
+
+  // Red when a network failure shows nothing: the pupil would not know whether the join happened.
+  it('T97 a network error after the resends shows the network text as an alert', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(joinSession).mockRejectedValue(new Error('Network Error'));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderJoin();
+    await screen.findByText(/4 из 30/);
+
+    await fillAndJoin(user);
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(COMMAND_TEXTS.NETWORK);
+    expect(joinSession).toHaveBeenCalledTimes(3);
+  });
+
+  // Red when the session's `avatarOptions` are ignored: a pupil could pick a colour the session does not offer.
+  it('T98 the customizer offers only the avatar options of the session, all of them when the lists are empty', async () => {
+    vi.mocked(lookupSessionByCode).mockResolvedValue({ ...LOOKUP, avatarOptions: { bodyColors: ['TEAL', 'CORAL'], eyeStyles: ['ROUND'], details: ['NONE'] } });
+    const first = renderJoin();
+    await screen.findByText(/4 из 30/);
+
+    expect(screen.getAllByRole('radio').map((r) => r.getAttribute('value'))).toEqual(['TEAL', 'CORAL', 'ROUND', 'NONE']);
+    first.unmount();
+
+    vi.mocked(lookupSessionByCode).mockResolvedValue({ ...LOOKUP, avatarOptions: { bodyColors: [], eyeStyles: [], details: [] } });
+    renderJoin();
+    await waitFor(() => {
+      expect(screen.getAllByRole('radio')).toHaveLength(14);
+    });
   });
 });

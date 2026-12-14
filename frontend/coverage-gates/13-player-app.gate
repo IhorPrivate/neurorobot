@@ -21,7 +21,8 @@ src/hooks/usePlayer*.ts
 src/hooks/useJoinSession.ts
 src/hooks/useJoinPage.ts
 src/hooks/useRecover.ts
-src/hooks/useRecoverPage.ts
+# alias and robotName branches of joinErrorTexts are unreachable: the recover endpoint never returns ALIAS_* or robot-name errors
+src/hooks/useRecoverPage.ts branches=88
 src/hooks/useReady.ts
 src/hooks/useStageComplete.ts
 src/hooks/useStageCompleteControl.ts

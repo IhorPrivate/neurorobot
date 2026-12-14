@@ -32,8 +32,10 @@ describe('selectPlayerScreen', () => {
     expect(selectPlayerScreen(at({ paused: true, status: 'LOBBY' }, 0)).paused).toBe(false);
     expect(selectPlayerScreen(at({ paused: true, status: 'FINISHED' }, 3)).paused).toBe(false);
     expect(selectPlayerScreen(at({ paused: false }, 1)).paused).toBe(false);
+  });
 
-    // "I finished the level" is offered only for an OPEN stage with an attempt and a participant not yet WAITING
+  // Red when the `attemptsUsed >= 1` test is dropped: the control would show before the first attempt.
+  it('T81 canCompleteStage holds only for an OPEN stage with at least one attempt and a participant not WAITING', () => {
     const attempted = aPlayerSnapshot({ stages: [aStageProgress(1, { attemptsUsed: 1 }), aStageProgress(2)] });
     expect(canCompleteStage(attempted)).toBe(true);
     expect(canCompleteStage(aPlayerSnapshot())).toBe(false);

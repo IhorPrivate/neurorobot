@@ -123,4 +123,60 @@ describe('usePlayerSync', () => {
       expect(stepNumbers()).toEqual([1, 2, 3]);
     });
   });
+
+  // Red when a failed replay or model read rejects: the sync (or an unhandled rejection) would fail the whole page.
+  it('T88 an attempt.step beyond the live steps loads the replay, one in order does not; a failed replay or model read never fails the sync or the event', async () => {
+    const live = { attemptId: 'a7', stageNo: 1, attemptNo: 1, tickIntervalMs: 400, steps: [aStep({ stepNo: 1 })], state: aState(), result: null };
+    vi.mocked(getAttemptReplay).mockResolvedValue(replayOf('a7', 4));
+    const { result } = renderHook(() => usePlayerSync(player(aPlayerSnapshot(), live)));
+    const stepEvent = (stepNo: number) => anEvent('attempt.step', 6, { attemptId: 'a7', step: aStep({ stepNo }) });
+
+    result.current.sync?.applyEvent(stepEvent(2));
+    expect(getAttemptReplay).not.toHaveBeenCalled();
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    result.current.sync?.applyEvent(stepEvent(4));
+    await waitFor(() => {
+      expect(getAttemptReplay).toHaveBeenCalledWith('a7');
+    });
+    const other = renderHook(() => usePlayerSync(player(aPlayerSnapshot(), live)));
+    other.result.current.sync?.applyEvent(anEvent('attempt.step', 6, { attemptId: 'another', step: aStep({ stepNo: 3 }) }));
+    await waitFor(() => {
+      expect(getAttemptReplay).toHaveBeenCalledWith('another');
+    });
+
+    vi.mocked(getAttemptReplay).mockRejectedValue(new Error('Network Error'));
+    vi.mocked(getModel).mockRejectedValue(new Error('Network Error'));
+    vi.mocked(getPlayerSnapshot).mockResolvedValue(aPlayerSnapshot({ version: 12, activeAttempt: { id: 'a7', stageNo: 1, attemptNo: 1, modelId: 'm', stepNo: 3, state: aState() } }));
+    const plain = renderHook(() => usePlayerSync(player(aPlayerSnapshot())));
+    await expect(plain.result.current.sync?.fetchSnapshot()).resolves.toMatchObject({ stateVersion: 12 });
+    plain.result.current.sync?.onStepGap?.('a7');
+    plain.result.current.sync?.applyEvent(anEvent('model.updated', 6, { modelId: 'newer', stateVersion: 13 }));
+    await waitFor(() => {
+      expect(getModel).toHaveBeenCalled();
+    });
+    expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'state/patched' }));
+  });
+
+  // Red when a null action is dispatched for an event that is not for a player.
+  it('T89 participant.status and leaderboard.updated dispatch nothing; a step gap without a snapshot dispatches nothing', async () => {
+    const { result } = renderHook(() => usePlayerSync(player(aPlayerSnapshot())));
+
+    result.current.sync?.applyEvent(anEvent('participant.status', 6));
+    result.current.sync?.applyEvent(anEvent('leaderboard.updated', 6));
+    expect(dispatch).not.toHaveBeenCalled();
+
+    vi.mocked(getAttemptReplay).mockResolvedValue(replayOf('a7', 2));
+    const early = renderHook(() => usePlayerSync({ ...player(null), snapshot: null }));
+    // the sync object exists only with a session; take the one of a loaded player, then lose the snapshot
+    const loaded = renderHook(({ value }) => usePlayerSync(value), { initialProps: { value: player(aPlayerSnapshot()) } });
+    const sync = loaded.result.current.sync;
+    loaded.rerender({ value: player(null) });
+    sync?.onStepGap?.('a7');
+    await waitFor(() => {
+      expect(getAttemptReplay).toHaveBeenCalledWith('a7');
+    });
+    await Promise.resolve();
+    expect(early.result.current.sync).toBeUndefined();
+    expect(dispatch).not.toHaveBeenCalled();
+  });
 });

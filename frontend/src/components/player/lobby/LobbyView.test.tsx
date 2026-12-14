@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { SHELL_TEXTS } from '@/constants/playerTexts';
+import { LOCK, SHELL_TEXTS } from '@/constants/playerTexts';
 import { setReady } from '@/services/participantService';
 import { aPlayerSnapshot, renderWithPlayer } from '@/test/playerBuilders';
 
@@ -41,5 +41,16 @@ describe('LobbyView', () => {
       expect(setReady).toHaveBeenCalledTimes(1);
     });
     expect(vi.mocked(setReady).mock.calls[0]?.[0]).toMatchObject({ ready: false, expectedStateVersion: 7 });
+  });
+
+  // Red when the lock is ignored: a pupil who is offline could press and get a silent failure.
+  it('T104 while locked the toggle is disabled with the lock text; without a snapshot nothing is drawn', () => {
+    const locked = renderWithPlayer(<LobbyView />, { connection: { status: 'offline' } });
+    expect(screen.getByRole('button', { name: T.READY })).toBeDisabled();
+    expect(screen.getByText(LOCK.OFFLINE)).toBeVisible();
+    locked.unmount();
+
+    const empty = renderWithPlayer(<LobbyView />, { snapshot: null });
+    expect(empty.container).toBeEmptyDOMElement();
   });
 });

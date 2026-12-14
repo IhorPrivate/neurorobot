@@ -20,8 +20,10 @@ describe('playerGuards', () => {
     expect(disabledReason(open, { allowed: false, reason: null })).toBe(LOCK.LOADING);
     expect(disabledReason({ locked: true, reason: null }, denied)).toBe(LOCK.LOADING);
     expect(Object.values(ALL_DENIED).every((p) => !p.allowed && p.reason === null)).toBe(true);
+  });
 
-    // isPaused holds only for a paused ACTIVE session
+  // Red when the session status is ignored: a FINISHED session would keep the pause overlay.
+  it('T82 isPaused holds only for a paused ACTIVE session', () => {
     const snapshot = (status: 'ACTIVE' | 'FINISHED', paused: boolean) => aPlayerSnapshot({ session: { ...aSession(5), status, paused } });
 
     expect(isPaused(snapshot('ACTIVE', true))).toBe(true);

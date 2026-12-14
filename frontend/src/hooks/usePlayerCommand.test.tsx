@@ -176,4 +176,52 @@ describe('usePlayerCommand', () => {
     });
     expect(hook().error).toBeNull();
   });
+
+  // Red when `finish` sets state after unmount: React would warn and a dead page would be updated.
+  it('T84 a command that finishes after unmount sets no state and shows no warning', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let finish: (reply: Reply) => void = () => undefined;
+    send.mockImplementation(() => new Promise<Reply>((resolve) => { finish = resolve; }));
+    const { hook, unmount } = mount();
+    let running: Promise<Reply | null> = Promise.resolve(null);
+    act(() => {
+      running = hook().run('go');
+    });
+
+    unmount();
+    await act(async () => {
+      finish({ stateVersion: 8 });
+      await running;
+    });
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  // Red when a cancelled request is retried like a network error.
+  it('T85 a cancelled request is not retried and shows no text', async () => {
+    send.mockRejectedValue(Object.assign(new Error('canceled'), { name: 'CanceledError' }));
+    const { hook } = mount();
+
+    await act(async () => {
+      await hook().run('go');
+    });
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(hook().message).toBeNull();
+    expect(hook().error).toBeNull();
+    expect(hook().pending).toBe(false);
+  });
+
+  // Red when the missing delay becomes 0 seconds in the text.
+  it('T86 a 429 without retryAfterSeconds names 1 second', async () => {
+    send.mockRejectedValue(aProblem(429, 'RATE_LIMITED'));
+    const { hook } = mount();
+
+    await act(async () => {
+      await hook().run('go');
+    });
+
+    expect(hook().message).toBe(COMMAND_TEXTS.RATE_LIMITED(1));
+  });
 });

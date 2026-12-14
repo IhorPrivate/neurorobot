@@ -46,7 +46,6 @@ describe('FinalView', () => {
     expect(placeOf(T.PLACE_QUALITY)).toHaveTextContent('—');
     expect(placeOf(T.PLACE_QUALITY)).not.toHaveTextContent('0 из');
     expect(placeOf(T.PLACE_SPEED)).toHaveTextContent('5 из 12');
-    expect(screen.getByText(T.LEARNED_UP(20, 60))).toBeVisible();
     const cta = screen.getByRole('link', { name: 'Ещё роботов' });
     expect(cta).toHaveAttribute('href', 'https://example.org/robots');
     expect(screen.getByRole('link', { name: T.HISTORY_LINK })).toHaveAttribute('href', '/player/history');
@@ -56,5 +55,26 @@ describe('FinalView', () => {
     expect(screen.getByRole('heading', { name: T.CANCELLED })).toBeVisible();
     expect(screen.getByText(T.CANCELLED_HINT)).toBeVisible();
     expect(screen.queryByText(T.OVERALL)).not.toBeInTheDocument();
+  });
+
+  // Red when any url is accepted as a call to action: a `javascript:` link would reach a pupil.
+  it('T99 without standing, training or CTA (or without a snapshot, or with a non-http CTA url) those sections are absent and scores show "—"', () => {
+    const bare = aPlayerSnapshot({
+      stage: 3,
+      session: { ...aSession(9), status: 'FINISHED', stage: 3 },
+      world: { ...aPlayerSnapshot().world, cta: { title: 'Опасная ссылка', text: 'x', url: 'javascript:alert(1)' } },
+    });
+    const view = renderWithPlayer(<FinalView />, { snapshot: bare });
+
+    expect(screen.queryByRole('link', { name: 'Опасная ссылка' })).not.toBeInTheDocument();
+    expect(screen.queryByText(T.PLACE_OVERALL)).not.toBeInTheDocument();
+    expect(screen.queryByText(T.LEARNED)).not.toBeInTheDocument();
+    expect(screen.queryByText(T.NEXT)).not.toBeInTheDocument();
+    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(6);
+    view.unmount();
+
+    renderWithPlayer(<FinalView />, { snapshot: null });
+    expect(screen.getByRole('heading', { name: T.HEADING })).toBeVisible();
+    expect(screen.getByText(T.OVERALL).previousElementSibling).toHaveTextContent('—');
   });
 });

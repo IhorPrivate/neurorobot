@@ -74,4 +74,30 @@ describe('usePlayerSnapshot', () => {
     expect(getPlayerSnapshot).toHaveBeenCalledTimes(1);
     expect(unauthorised.result.current.error?.status).toBe(401);
   });
+
+  // Red when the `alive` checks are dropped: a fetch ending after unmount would set state, and a failure would schedule a retry.
+  it('T87 a fetch that ends after unmount sets nothing; a failure after unmount schedules no retry', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let settle: { ok: (s: ReturnType<typeof aPlayerSnapshot>) => void; fail: (e: Error) => void } = { ok: () => undefined, fail: () => undefined };
+    vi.mocked(getPlayerSnapshot).mockImplementation(() => new Promise((ok, fail) => { settle = { ok, fail }; }));
+    const first = renderHook(() => usePlayerSnapshot());
+    await tick(10);
+    first.unmount();
+    await act(async () => {
+      settle.ok(aPlayerSnapshot());
+      await Promise.resolve();
+    });
+
+    const second = renderHook(() => usePlayerSnapshot());
+    await tick(10);
+    second.unmount();
+    await act(async () => {
+      settle.fail(new Error('Network Error'));
+      await Promise.resolve();
+    });
+    await tick(20_000);
+
+    expect(getPlayerSnapshot).toHaveBeenCalledTimes(2);
+    expect(errors).not.toHaveBeenCalled();
+  });
 });

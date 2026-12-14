@@ -192,4 +192,47 @@ describe('playerReducer', () => {
     expect(eventToAction(anEvent('participant.status', 8))).toBeNull();
     expect(eventToAction(anEvent('leaderboard.updated', 8))).toBeNull();
   });
+
+  // Red when `session/changed` replaces more than the session (balance and model would be lost).
+  it('T78 session/changed replaces only the session of a loaded snapshot and does nothing without one; reset empties the state', () => {
+    const state = run([loaded(aPlayerSnapshot())]);
+    const session = { ...aSession(9), paused: true };
+
+    const after = run([{ type: 'session/changed', session }], state);
+
+    expect(after.snapshot?.session).toEqual(session);
+    expect(after.snapshot?.walletBalance).toBe(100);
+    expect(run([{ type: 'session/changed', session }])).toBe(INITIAL_PLAYER_STATE);
+    expect(run([{ type: 'reset' }], state)).toEqual(INITIAL_PLAYER_STATE);
+  });
+
+  // Red when the `snapshot === null` guard of `onFinished` is dropped (it would throw on the first event).
+  it('T79 attempt/step, attempt/finished and training/finished before any snapshot change nothing harmful; a finished training is still kept live', () => {
+    expect(run([step(1)])).toBe(INITIAL_PLAYER_STATE);
+    expect(run([{ type: 'attempt/finished', data: finishedData() }])).toBe(INITIAL_PLAYER_STATE);
+    const job = aTrainingJob({ status: 'COMPLETED' });
+
+    const after = run([{ type: 'training/finished', data: { participantId: 'p1', stateVersion: 9, job, refundedAmount: 0, walletBalance: 70 } }]);
+
+    expect(after.snapshot).toBeNull();
+    expect(after.liveTraining).toMatchObject({ jobId: job.id, status: 'COMPLETED' });
+  });
+
+  // Red when any finished event sets the result of the live attempt, whatever its id.
+  it('T80 a finished event of another attempt puts no result on the live attempt; a stage missing from stages keeps attemptsUsed; a stage without a level uses 500 ms; another job starts an empty curve; a gap step without a live attempt opens an empty one; a reload keeps a finished live training and drops a running one', () => {
+    const live = run([loaded(running(1, { attemptsUsed: 2 })), step(1)]);
+    const other = run([{ type: 'attempt/finished', data: finishedData({ attempt: anAttempt({ id: 'other' }), stages: [aStageProgress(2)] }) }], live);
+    expect(other.liveAttempt?.result ?? null).toBeNull();
+    expect(other.snapshot?.attemptsUsed).toBe(2);
+
+    expect(run([step(1, 'a9', 3)], run([loaded(aPlayerSnapshot())])).liveAttempt?.tickIntervalMs).toBe(500);
+    expect(run([step(5, 'a8')], run([loaded(aPlayerSnapshot())])).liveAttempt).toMatchObject({ attemptId: 'a8', steps: [] });
+
+    const training = run([loaded(aPlayerSnapshot({ activeTraining: aTrainingJob({ id: 'j1' }) })), { type: 'training/progress', data: progressData() }]);
+    const done = run([{ type: 'training/finished', data: { participantId: 'p1', stateVersion: 9, job: aTrainingJob({ id: 'j2', status: 'FAILED' }), refundedAmount: 30, walletBalance: 130 } }], training);
+    expect(done.liveTraining).toMatchObject({ jobId: 'j2', curve: [] });
+
+    expect(run([loaded(aPlayerSnapshot())], done).liveTraining?.jobId).toBe('j2');
+    expect(run([loaded(aPlayerSnapshot())], training).liveTraining).toBeNull();
+  });
 });

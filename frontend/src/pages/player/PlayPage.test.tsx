@@ -11,8 +11,8 @@ import { listModelVersions } from '@/services/modelService';
 import { getPlayerSnapshot } from '@/services/participantService';
 import { getShopCatalogue, getWalletHistory } from '@/services/walletService';
 import { lastFakeClient, resetFakeRealtime } from '@/test/fakes/fakeRealtime';
-import { aPlayerSnapshot, aStageProgress, renderPlayerApp } from '@/test/playerBuilders';
-import { aSession, anEvent } from '@/test/uiKitBuilders';
+import { aPlayerSnapshot, aStageProgress, aTrainingJob, renderPlayerApp } from '@/test/playerBuilders';
+import { aSession, aState, anEvent } from '@/test/uiKitBuilders';
 import type { PlayerSnapshot, SessionSnapshot } from '@/types';
 
 vi.mock('@/services/participantService');
@@ -163,5 +163,71 @@ describe('PlayPage', () => {
     expect(await screen.findByRole('heading', { level: 1, name: server.participant.robotName })).toBeVisible();
     expect(getPlayerSnapshot).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('heading', { name: SHELL_TEXTS.LOAD_FAILED })).not.toBeInTheDocument();
+  });
+
+  // Red when FINISHED is mapped to the lobby, or the Brain tab shows the same panel at both levels.
+  it("T105 a LOBBY session shows the lobby, a FINISHED one the final view, the Brain tab shows the Architect's panel at stage 1 and the Trainer's at stage 2", async () => {
+    const user = userEvent.setup();
+    server = aPlayerSnapshot({ stage: 0, session: { ...aSession(5), status: 'LOBBY', stage: 0 }, participant: { ...server.participant, status: 'JOINED' } });
+    const lobby = renderPlayerApp('/player/play');
+    expect(await screen.findByRole('heading', { name: SHELL_TEXTS.LOBBY.WAITING })).toBeVisible();
+    lobby.unmount();
+
+    server = aPlayerSnapshot({ stage: 3, session: { ...aSession(9), status: 'FINISHED', stage: 3 } });
+    const final = renderPlayerApp('/player/play');
+    expect(await screen.findByRole('heading', { name: SHELL_TEXTS.FINAL.HEADING })).toBeVisible();
+    final.unmount();
+
+    server = aPlayerSnapshot();
+    const architect = renderPlayerApp('/player/play');
+    await user.click(await screen.findByRole('tab', { name: 'Мозг' }));
+    expect(await screen.findByRole('heading', { name: ARCHITECT_TEXTS.ARCHITECT.TITLE })).toBeVisible();
+    architect.unmount();
+
+    server = aPlayerSnapshot({ stage: 2, session: { ...aSession(6), stage: 2 }, stages: [aStageProgress(1, { status: 'CLOSED' }), aStageProgress(2)] });
+    renderPlayerApp('/player/play');
+    await user.click(await screen.findByRole('tab', { name: 'Мозг' }));
+    expect(await screen.findByRole('heading', { name: TRAINER_TEXTS.LAB.HEADING })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: ARCHITECT_TEXTS.ARCHITECT.TITLE })).not.toBeInTheDocument();
+  });
+
+  // Red when the banner retry is not wired: "Повторить" would do nothing while the connection is lost.
+  it('T106 "Повторить" of the connection banner resyncs; the header robot shows the thinking state while a run has no step and the training state while training', async () => {
+    const user = userEvent.setup();
+    const connected = renderPlayerApp('/player/play');
+    await screen.findByRole('button', { name: START });
+    const client = await goOnline();
+    act(() => {
+      client.setStatus('offline');
+    });
+    await user.click(await screen.findByRole('button', { name: NETWORK_TEXTS.RETRY }));
+    await waitFor(() => {
+      expect(getPlayerSnapshot).toHaveBeenCalledTimes(3);
+    });
+    connected.unmount();
+    resetFakeRealtime();
+
+    server = aPlayerSnapshot({ activeAttempt: { id: 'a1', stageNo: 1, attemptNo: 1, modelId: 'm1', stepNo: 0, state: aState() } });
+    const thinking = renderPlayerApp('/player/play');
+    expect(await screen.findByRole('img', { name: /Робик: Думает/ })).toBeVisible();
+    thinking.unmount();
+
+    server = aPlayerSnapshot({ activeTraining: aTrainingJob({ status: 'RUNNING' }) });
+    renderPlayerApp('/player/play');
+    expect(await screen.findByRole('img', { name: /Робик: Учится/ })).toBeVisible();
+  });
+
+  // Red when the error view disappears after a retry that fails again.
+  it('T107 a failed load keeps the retry button after the second failure', async () => {
+    const user = userEvent.setup();
+    vi.mocked(getPlayerSnapshot).mockRejectedValue(new Error('Network Error'));
+    renderPlayerApp('/player/play');
+    await user.click(await screen.findByRole('button', { name: SHELL_TEXTS.RETRY }));
+
+    await waitFor(() => {
+      expect(getPlayerSnapshot).toHaveBeenCalledTimes(2);
+    });
+    expect(await screen.findByRole('button', { name: SHELL_TEXTS.RETRY })).toBeVisible();
+    expect(screen.getByRole('heading', { name: SHELL_TEXTS.LOAD_FAILED })).toBeVisible();
   });
 });

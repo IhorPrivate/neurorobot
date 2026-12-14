@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { getDecisionTrace, type TraceQuery } from '@/services/modelService';
@@ -40,5 +40,37 @@ describe('useDecisionTrace', () => {
     expect(result.current.trace).toBeNull();
     expect(getDecisionTrace).toHaveBeenCalledTimes(2);
     expect(getDecisionTrace).toHaveBeenLastCalledWith({ attemptId: 'a1', stepNo: 3 });
+  });
+
+  // Red when the `cancelled` checks are dropped: a late answer of the old query would replace the new one.
+  it('T109a an answer or a failure that arrives after the query changed or after unmount is ignored', async () => {
+    const answers: Array<{ ok: (t: ReturnType<typeof aTrace>) => void; fail: (e: Error) => void }> = [];
+    vi.mocked(getDecisionTrace).mockImplementation(() => new Promise((ok, fail) => { answers.push({ ok, fail }); }));
+    const { result, rerender, unmount } = renderHook(({ query }: { query: TraceQuery | null }) => useDecisionTrace(query), {
+      initialProps: { query: { observation: [1, 0] } as TraceQuery | null },
+    });
+    rerender({ query: { observation: [0, 1] } });
+    const fresh = aTrace(anArchitecture([2, 2]));
+
+    await act(async () => {
+      answers[1]?.ok(fresh);
+      answers[0]?.ok(aTrace(anArchitecture([3, 3])));
+      await Promise.resolve();
+    });
+    expect(result.current.trace).toBe(fresh);
+
+    rerender({ query: { observation: [1, 1] } });
+    rerender({ query: { observation: [0, 0] } });
+    await act(async () => {
+      answers[2]?.fail(new Error('late'));
+      await Promise.resolve();
+    });
+    expect(result.current.loading).toBe(true);
+    unmount();
+    await act(async () => {
+      answers[3]?.ok(fresh);
+      await Promise.resolve();
+    });
+    expect(getDecisionTrace).toHaveBeenCalledTimes(4);
   });
 });

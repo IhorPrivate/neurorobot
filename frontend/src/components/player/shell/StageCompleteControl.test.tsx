@@ -2,10 +2,11 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SHELL_TEXTS } from '@/constants/playerTexts';
+import { LOCK, PROBLEM_TEXTS, SHELL_TEXTS } from '@/constants/playerTexts';
 import { listAttempts } from '@/services/attemptService';
 import { completeStage, getPlayerSnapshot } from '@/services/participantService';
-import { aPlayerSnapshot, aStageProgress, renderPlayerApp, renderWithPlayer } from '@/test/playerBuilders';
+import { useStageComplete } from '@/hooks/useStageComplete';
+import { aPlayerSnapshot, aProblem, aStageProgress, aTrainingJob, renderPlayerApp, renderWithPlayer } from '@/test/playerBuilders';
 import { resetFakeRealtime } from '@/test/fakes/fakeRealtime';
 import type { PlayerSnapshot } from '@/types';
 
@@ -75,5 +76,43 @@ describe('StageCompleteControl', () => {
     await waitFor(() => {
       expect(getPlayerSnapshot).toHaveBeenCalledTimes(2);
     });
+  });
+
+  // Red when `activeAttempt` is ignored: the pupil could end the level under a running robot.
+  it('T102 a running attempt or training disables the control with its text, the lock gives the lock text, "Ещё поиграю" returns to the first step, a refused command shows its message; without a snapshot complete sends nothing', async () => {
+    const user = userEvent.setup();
+    const running = { id: 'a1', stageNo: 1, attemptNo: 2, modelId: 'm1', stepNo: 0, state: { tick: 0, ended: false, data: {} } };
+    const a = renderWithPlayer(<StageCompleteControl />, { snapshot: { ...attempted(), activeAttempt: running } });
+    expect(screen.getByRole('button', { name: T.ASK })).toBeDisabled();
+    expect(screen.getByText(PROBLEM_TEXTS.ATTEMPT_RUNNING)).toBeVisible();
+    a.unmount();
+    const b = renderWithPlayer(<StageCompleteControl />, { snapshot: { ...attempted(), activeTraining: aTrainingJob() } });
+    expect(screen.getByText(PROBLEM_TEXTS.TRAINING_ACTIVE)).toBeVisible();
+    b.unmount();
+    const c = renderWithPlayer(<StageCompleteControl />, { snapshot: attempted(), connection: { status: 'offline' } });
+    expect(screen.getByRole('button', { name: T.ASK })).toBeDisabled();
+    expect(screen.getByText(LOCK.OFFLINE)).toBeVisible();
+    c.unmount();
+
+    vi.mocked(completeStage).mockRejectedValue(aProblem(409, 'ILLEGAL_TRANSITION'));
+    renderWithPlayer(<StageCompleteControl />, { snapshot: attempted() });
+    await user.click(screen.getByRole('button', { name: T.ASK }));
+    await user.click(screen.getByRole('button', { name: T.CANCEL }));
+    expect(screen.getByRole('button', { name: T.ASK })).toBeVisible();
+    expect(screen.queryByText(T.WARNING)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: T.ASK }));
+    await user.click(screen.getByRole('button', { name: T.CONFIRM }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(PROBLEM_TEXTS.ILLEGAL_TRANSITION);
+
+    vi.mocked(completeStage).mockClear();
+    function Probe() {
+      const { complete } = useStageComplete();
+      return <button type="button" onClick={() => void complete()}>go</button>;
+    }
+    renderWithPlayer(<Probe />, { snapshot: null });
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'go' }));
+
+    expect(completeStage).not.toHaveBeenCalled();
   });
 });
