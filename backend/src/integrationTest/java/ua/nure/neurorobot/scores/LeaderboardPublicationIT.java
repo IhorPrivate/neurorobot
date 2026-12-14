@@ -178,10 +178,17 @@ class LeaderboardPublicationIT extends ScoresItSupport {
         assertThat(screen.next(1200)).as("pause and resume publish no table").isNull();
         assertThat(leaderboardVersionInDb(session.id())).isEqualTo(version);
 
+        // the cancel may close the screen's socket, so the frame alone could not show a flush that ran: the journal
+        // row (written by announce) and the teacher's board are read as well
+        Feed board = adminFeed(session);
+        quiet(board);
+        int liveRows = liveJournalRows(session.id());
         win(pupil, 1, 1, "80.000", "70.000", "75.000", 12);
         run(session.id(), "cancel", versionInDb(session.id()));
 
         assertThat(screen.next(1500)).as("no frame for a cancelled session").isNull();
+        assertThat(board.next(100)).as("no frame on the teacher's board").isNull();
+        assertThat(liveJournalRows(session.id())).as("no live table announced for a cancelled session").isEqualTo(liveRows);
         assertThat(leaderboardVersionInDb(session.id())).isEqualTo(version);
     }
 
