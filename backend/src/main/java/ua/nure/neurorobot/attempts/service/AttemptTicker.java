@@ -24,6 +24,8 @@ import ua.nure.neurorobot.attempts.dto.AttemptStatus;
 import ua.nure.neurorobot.attempts.model.Attempt;
 import ua.nure.neurorobot.attempts.repository.AttemptRepository;
 import ua.nure.neurorobot.events.api.SessionPaused;
+import ua.nure.neurorobot.infra.error.ApiException;
+import ua.nure.neurorobot.infra.error.ProblemCode;
 import ua.nure.neurorobot.events.api.SessionResumed;
 import ua.nure.neurorobot.models.service.ModelQuery;
 import ua.nure.neurorobot.participants.service.ParticipantDirectory;
@@ -124,6 +126,13 @@ public class AttemptTicker {
         } catch (ObjectOptimisticLockingFailureException e) {
             LOG.debug("Attempt {} was changed by another writer; its run is parked", run.target.attemptId());
             park(run);
+        } catch (ApiException e) {
+            if (e.code() == ProblemCode.SESSION_NOT_FOUND || e.code() == ProblemCode.PARTICIPANT_NOT_FOUND) {
+                LOG.debug("The session or participant of attempt {} is gone; its run is parked", run.target.attemptId());
+                park(run);
+            } else {
+                fail(run, e);
+            }
         } catch (Throwable e) {
             fail(run, e);
         }

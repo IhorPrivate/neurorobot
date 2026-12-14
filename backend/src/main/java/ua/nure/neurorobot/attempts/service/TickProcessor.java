@@ -10,8 +10,6 @@ import ua.nure.neurorobot.attempts.dto.AttemptStatus;
 import ua.nure.neurorobot.attempts.model.Attempt;
 import ua.nure.neurorobot.attempts.model.AttemptStep;
 import ua.nure.neurorobot.attempts.repository.AttemptRepository;
-import ua.nure.neurorobot.infra.error.ApiException;
-import ua.nure.neurorobot.infra.error.ProblemCode;
 import ua.nure.neurorobot.sessions.service.SessionClock;
 import ua.nure.neurorobot.sessions.service.SessionQuery;
 import ua.nure.neurorobot.sessions.service.SessionState;
@@ -58,18 +56,13 @@ public class TickProcessor {
      * @param target the run
      * @param model  the model version frozen for the attempt
      * @return what the ticker does next
+     * @throws ua.nure.neurorobot.infra.error.ApiException SESSION_NOT_FOUND when the session is gone
      */
     @Transactional
     public TickOutcome tick(TickTarget target, ModelSnapshot model) {
-        SessionState state;
-        try {
-            state = sessions.lockForPlayerCommand(target.sessionId());
-        } catch (ApiException e) {
-            if (e.code() == ProblemCode.SESSION_NOT_FOUND) {
-                return TickOutcome.STOPPED;
-            }
-            throw e;
-        }
+        // A missing session throws SESSION_NOT_FOUND out of this transaction (the session query marks it rollback-only,
+        // so catching it here would only turn the commit into UnexpectedRollbackException); AttemptTicker treats it as STOPPED.
+        SessionState state = sessions.lockForPlayerCommand(target.sessionId());
         Optional<Attempt> found = attempts.findById(target.attemptId());
         if (found.isEmpty() || found.get().getStatus() != AttemptStatus.RUNNING) {
             return TickOutcome.STOPPED;
