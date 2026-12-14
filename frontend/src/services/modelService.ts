@@ -1,4 +1,3 @@
-import { FEATURE } from '@/constants/features';
 import type {
   ArchitectureRequest,
   DecisionTraceResponse,
@@ -9,12 +8,11 @@ import type {
   RollbackRequest,
   WeightsPatchRequest,
 } from '@/types';
-import { notImplemented } from '@/utils/notImplemented';
+import { ensureCsrf, http } from '@/services/httpClient';
 
 /*
  * Module `models`: the participant's own model, its versions, edits, diff and decision trace.
- * Stubs of the skeleton: signatures are frozen (docs/architecture.md f.1), bodies belong to
- * feature/13-player-app. Every function returns the response body; a non-2xx answer rejects with
+ * Signatures are frozen (docs/architecture.md f.1). Every function returns the response body; a non-2xx answer rejects with
  * `ApiProblem`. Mutations await `ensureCsrf()` first. Paths are relative to /api/v1.
  */
 
@@ -30,7 +28,7 @@ export type TraceQuery =
  * @param modelId - an own version; the current model when omitted
  */
 export function getModel(modelId?: string): Promise<ModelDto> {
-  return notImplemented(FEATURE.PLAYER_APP, modelId);
+  return http.get<ModelDto>('/player/model', { params: { modelId } }).then((r) => r.data);
 }
 
 /**
@@ -38,7 +36,7 @@ export function getModel(modelId?: string): Promise<ModelDto> {
  * Version history of the participant's model (newest first), for comparison and rollback.
  */
 export function listModelVersions(): Promise<ModelHistoryResponse> {
-  return notImplemented(FEATURE.PLAYER_APP);
+  return http.get<ModelHistoryResponse>('/player/model/versions').then((r) => r.data);
 }
 
 /**
@@ -47,8 +45,9 @@ export function listModelVersions(): Promise<ModelHistoryResponse> {
  *
  * @param body - complete command with `commandId` and `expectedStateVersion`
  */
-export function changeArchitecture(body: ArchitectureRequest): Promise<ModelCommandResponse> {
-  return notImplemented(FEATURE.PLAYER_APP, body);
+export async function changeArchitecture(body: ArchitectureRequest): Promise<ModelCommandResponse> {
+  await ensureCsrf();
+  return (await http.put<ModelCommandResponse>('/player/model/architecture', body)).data;
 }
 
 /**
@@ -57,8 +56,9 @@ export function changeArchitecture(body: ArchitectureRequest): Promise<ModelComm
  *
  * @param body - complete command with `commandId` and `expectedStateVersion`
  */
-export function patchWeights(body: WeightsPatchRequest): Promise<ModelCommandResponse> {
-  return notImplemented(FEATURE.PLAYER_APP, body);
+export async function patchWeights(body: WeightsPatchRequest): Promise<ModelCommandResponse> {
+  await ensureCsrf();
+  return (await http.patch<ModelCommandResponse>('/player/model/weights', body)).data;
 }
 
 /**
@@ -67,8 +67,9 @@ export function patchWeights(body: WeightsPatchRequest): Promise<ModelCommandRes
  *
  * @param body - complete command with `commandId` and `expectedStateVersion`
  */
-export function rollbackModel(body: RollbackRequest): Promise<ModelCommandResponse> {
-  return notImplemented(FEATURE.PLAYER_APP, body);
+export async function rollbackModel(body: RollbackRequest): Promise<ModelCommandResponse> {
+  await ensureCsrf();
+  return (await http.post<ModelCommandResponse>('/player/model/rollback', body)).data;
 }
 
 /**
@@ -78,7 +79,7 @@ export function rollbackModel(body: RollbackRequest): Promise<ModelCommandRespon
  * @param params - version ids; `to` defaults to the current model, `from` to the parent of `to`
  */
 export function getModelDiff(params?: { from?: string; to?: string }): Promise<ModelDiffResponse> {
-  return notImplemented(FEATURE.PLAYER_APP, params);
+  return http.get<ModelDiffResponse>('/player/model/diff', { params }).then((r) => r.data);
 }
 
 /**
@@ -88,5 +89,9 @@ export function getModelDiff(params?: { from?: string; to?: string }): Promise<M
  * @param query - a free observation, or a recorded step of an own attempt
  */
 export function getDecisionTrace(query: TraceQuery): Promise<DecisionTraceResponse> {
-  return notImplemented(FEATURE.PLAYER_APP, query);
+  const params =
+    'attemptId' in query
+      ? { attemptId: query.attemptId, stepNo: query.stepNo }
+      : { observation: query.observation.join(','), modelId: query.modelId };
+  return http.get<DecisionTraceResponse>('/player/model/trace', { params }).then((r) => r.data);
 }

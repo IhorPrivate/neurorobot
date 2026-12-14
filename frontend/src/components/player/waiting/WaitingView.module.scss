@@ -1,0 +1,45 @@
+@use '@/styles/mixins' as m;
+
+.waiting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--font-size-xl);
+}
+
+.sub {
+  margin: 0;
+  font-size: var(--font-size-m);
+}
+
+.wait {
+  margin: 0;
+  font-weight: var(--font-weight-bold);
+}
+
+.help {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.link {
+  @include m.touch-target;
+
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-accent);
+
+  &:focus-visible {
+    @include m.focus-ring;
+  }
+}

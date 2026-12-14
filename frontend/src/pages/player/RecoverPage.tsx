@@ -1,9 +1,21 @@
 import type { ReactElement } from 'react';
 
-import { PagePlaceholder } from '@/components/PagePlaceholder/PagePlaceholder';
-import { FEATURE } from '@/constants/features';
+import { AppShell } from '@/components/layout/AppShell';
+import { RecoverForm } from '@/components/player/join/RecoverForm';
+import { SHELL_TEXTS } from '@/constants/playerTexts';
+import { useRecoverPage } from '@/hooks/useRecoverPage';
 
-/** `/player/recover`: session code and recovery code form. Placeholder until feature/13-player-app. */
+import styles from './RecoverPage.module.scss';
+
+/** `/player/recover`: session code and recovery code form. */
 export function RecoverPage(): ReactElement {
-  return <PagePlaceholder title="Return to a session" owner={FEATURE.PLAYER_APP} />;
+  const vm = useRecoverPage();
+  return (
+    <AppShell>
+      <div className={styles.page}>
+        <h1 className={styles.title}>{SHELL_TEXTS.RECOVER.HEADING}</h1>
+        <RecoverForm {...vm} />
+      </div>
+    </AppShell>
+  );
 }

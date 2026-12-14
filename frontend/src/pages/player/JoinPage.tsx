@@ -1,9 +1,35 @@
 import type { ReactElement } from 'react';
 
-import { PagePlaceholder } from '@/components/PagePlaceholder/PagePlaceholder';
-import { FEATURE } from '@/constants/features';
+import { AppShell } from '@/components/layout/AppShell';
+import { PrimaryButton } from '@/components/layout/PrimaryButton';
+import { JoinForm } from '@/components/player/join/JoinForm';
+import { RecoveryCodeNotice } from '@/components/player/join/RecoveryCodeNotice';
+import { SHELL_TEXTS } from '@/constants/playerTexts';
+import { useJoinPage } from '@/hooks/useJoinPage';
 
-/** `/player/join` (`?code=`): join form, robot customizer, recovery code after joining. Placeholder until feature/13-player-app. */
+import styles from './JoinPage.module.scss';
+
+/** `/player/join` (`?code=`): join form, robot customizer, then the recovery code once. */
 export function JoinPage(): ReactElement {
-  return <PagePlaceholder title="Join a session" owner={FEATURE.PLAYER_APP} />;
+  const vm = useJoinPage();
+  return (
+    <AppShell>
+      <div className={styles.page}>
+        {vm.step === 'recovery' && vm.recoveryCode !== null ? (
+          <RecoveryCodeNotice recoveryCode={vm.recoveryCode} onStart={vm.start} />
+        ) : (
+          <>
+            <h1 className={styles.title}>{SHELL_TEXTS.JOIN.HEADING}</h1>
+            {vm.continueLine === null ? null : (
+              <section className={styles.continue} aria-label={SHELL_TEXTS.JOIN.CONTINUE}>
+                <p className={styles.continueLine}>{vm.continueLine}</p>
+                <PrimaryButton onClick={vm.start}>{SHELL_TEXTS.JOIN.CONTINUE}</PrimaryButton>
+              </section>
+            )}
+            <JoinForm {...vm} />
+          </>
+        )}
+      </div>
+    </AppShell>
+  );
 }
