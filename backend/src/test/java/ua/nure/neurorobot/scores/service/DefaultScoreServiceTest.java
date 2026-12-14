@@ -183,9 +183,13 @@ class DefaultScoreServiceTest {
         LeaderboardView frozen = ScoresTestData.view(id, 9, true, 3, List.of(ScoresTestData.overallRow(1, participantId, "Ann", 3, "88.000")),
                 List.of(), List.of());
         when(store.finalLeaderboard(id)).thenReturn(Optional.of(json.writeValueAsString(frozen)));
-        when(assembler.build(any(), anyLong(), anyBoolean(), anyInt())).thenAnswer(invocation ->
-                ScoresTestData.view(invocation.getArgument(0), invocation.getArgument(1), invocation.getArgument(2),
-                        invocation.getArgument(3), List.of(), List.of(), List.of()));
+        when(assembler.build(any(), anyLong(), anyBoolean(), anyInt())).thenAnswer(invocation -> {
+            UUID built = invocation.getArgument(0);
+            long version = invocation.getArgument(1);
+            boolean finalTable = invocation.getArgument(2);
+            int stage = invocation.getArgument(3);
+            return ScoresTestData.view(built, version, finalTable, stage, List.of(), List.of(), List.of());
+        });
 
         LeaderboardView returned = service.sessionLeaderboard(id);
 

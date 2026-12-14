@@ -16,7 +16,8 @@ import ua.nure.neurorobot.sessions.service.SessionLeaderboardStore;
 
 /**
  * Rows I15 to I17: listeners that run inside the transaction of a command, as the later features will, see what they
- * rely on: the flushed version, the rollback of a failing listener, and the final table of the finishing transaction.
+ * rely on: the flushed version, the rollback of a failing listener, and the final table of the finishing transaction
+ * (I17 is row T31 of feature 12: the real table that scores stores, no longer a hook's stub).
  */
 @Import(SessionHooksItConfig.class)
 class SessionHooksIT extends SessionItSupport {
@@ -75,40 +76,44 @@ class SessionHooksIT extends SessionItSupport {
         assertThat(retried.headers().firstValue("Idempotent-Replay")).as("a real execution, not a replay").isEmpty();
     }
 
-    // red when: the final table is lost or overwritten (the stale entity writes leaderboard_version and final_leaderboard
-    // back: updatable = false removed), a second store passes, or the leaderboard version does not count up
+    // red when: the final table is not the real one (no "final": true), a second store passes, the leaderboard version does not
+    // count up from the value read before, or the stale entity writes leaderboard_version and final_leaderboard back
+    // (updatable = false removed). Row T31 of feature 12 (was I17 with a hook that stored a stub table)
     @Test
-    void I17_listenerOnSessionFinished_storesTheFinalTableOnce_staleEntityCannotOverwriteLeaderboardFacts() throws Exception {
+    void I17_T31_finishStoresTheRealFinalTableOnce_staleEntityCannotOverwriteLeaderboardFacts() throws Exception {
         Created session = newSession();
         run(session.id(), "start", 0);
-        SessionHooksItConfig.STORE_ON_FINISH.add(session.id());
-        try {
-            run(session.id(), "finish", 1);
-        } finally {
-            SessionHooksItConfig.STORE_ON_FINISH.remove(session.id());
-        }
+        run(session.id(), "finish", 1);
 
         String stored = jdbc.queryForObject("SELECT CAST(final_leaderboard AS text) FROM game_sessions WHERE id = ?",
                 String.class, session.id());
         assertThat(stored).isNotNull();
-        assertThat(json(stored).get("t").number()).isEqualTo(1);
+        Json table = json(stored);
+        assertThat(table.get("final").bool()).isTrue();
+        assertThat(table.get("preliminary").bool()).isFalse();
+        assertThat(table.get("sessionId").text()).isEqualTo(session.id().toString());
+        long frozen = table.get("version").number();
+        assertThat(jdbc.queryForObject("SELECT leaderboard_version FROM game_sessions WHERE id = ?", Long.class, session.id()))
+                .as("the stored table carries the version of the counter").isEqualTo(frozen);
         assertThat(store.finalLeaderboard(session.id())).isPresent();
-        assertThat(json(store.finalLeaderboard(session.id()).orElseThrow()).get("t").number()).isEqualTo(1);
         assertThatThrownBy(() -> store.storeFinalLeaderboard(session.id(), "{\"t\":2}")).isInstanceOf(IllegalStateException.class);
-        assertThat(json(store.finalLeaderboard(session.id()).orElseThrow()).get("t").number()).as("stored once").isEqualTo(1);
+        assertThat(json(store.finalLeaderboard(session.id()).orElseThrow()).get("version").number()).as("stored once").isEqualTo(frozen);
+        assertThat(json(store.finalLeaderboard(session.id()).orElseThrow()).has("t")).isFalse();
 
-        assertThat(store.nextLeaderboardVersion(session.id())).isEqualTo(1L);
-        assertThat(store.nextLeaderboardVersion(session.id())).isEqualTo(2L);
+        long before = jdbc.queryForObject("SELECT leaderboard_version FROM game_sessions WHERE id = ?", Long.class, session.id());
+        assertThat(store.nextLeaderboardVersion(session.id())).isEqualTo(before + 1);
+        assertThat(store.nextLeaderboardVersion(session.id())).isEqualTo(before + 2);
 
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             GameSession entity = sessions.findById(session.id()).orElseThrow();
-            assertThat(store.nextLeaderboardVersion(session.id())).isEqualTo(3L);
+            assertThat(store.nextLeaderboardVersion(session.id())).isEqualTo(before + 3);
             entity.setExpiresAt(entity.getExpiresAt().plusSeconds(1));
         });
 
         assertThat(jdbc.queryForObject("SELECT leaderboard_version FROM game_sessions WHERE id = ?", Long.class, session.id()))
-                .as("a stale entity flushed after the native increment").isEqualTo(3L);
+                .as("a stale entity flushed after the native increment").isEqualTo(before + 3);
         assertThat(jdbc.queryForObject("SELECT final_leaderboard IS NOT NULL FROM game_sessions WHERE id = ?", Boolean.class, session.id()))
                 .isTrue();
+        assertThat(json(store.finalLeaderboard(session.id()).orElseThrow()).get("version").number()).isEqualTo(frozen);
     }
 }
