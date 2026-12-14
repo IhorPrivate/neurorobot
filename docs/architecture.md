@@ -1406,6 +1406,9 @@ public interface SessionQuery {
 /** Storage of leaderboard facts that live in game_sessions; used by {@code scores} only. */
 public interface SessionLeaderboardStore {
 
+    /** Current leaderboard_version. @throws ApiException SESSION_NOT_FOUND */
+    long leaderboardVersion(UUID sessionId);
+
     /** Increments and returns {@code leaderboard_version}. */
     long nextLeaderboardVersion(UUID sessionId);
 
