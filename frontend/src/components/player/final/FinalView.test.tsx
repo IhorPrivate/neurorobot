@@ -57,6 +57,19 @@ describe('FinalView', () => {
     expect(screen.queryByText(T.OVERALL)).not.toBeInTheDocument();
   });
 
+  // Red when a medal or winner text is added for places 1 to 3: a pupil without a success would be told a prize place.
+  it('FT-13 a shared third place with a zero score shows "3 из 20" and no medal or winner wording', () => {
+    const snapshot = aPlayerSnapshot({
+      stage: 3,
+      session: { ...aSession(9), status: 'FINISHED', stage: 3 },
+      scores: { stages: [], overallScore: 0, finalStanding: { participantCount: 20, overallPosition: 3, qualityPosition: 3, speedPosition: 3 } },
+    });
+    renderWithPlayer(<FinalView />, { snapshot });
+
+    expect(placeOf(T.PLACE_OVERALL)).toHaveTextContent('3 из 20');
+    expect(document.body).not.toHaveTextContent(/медал|победител|призёр|поздравля|🥉|🏆/i);
+  });
+
   // Red when any url is accepted as a call to action: a `javascript:` link would reach a pupil.
   it('T99 without standing, training or CTA (or without a snapshot, or with a non-http CTA url) those sections are absent and scores show "—"', () => {
     const bare = aPlayerSnapshot({

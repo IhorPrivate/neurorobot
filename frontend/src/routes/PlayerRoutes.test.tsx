@@ -24,8 +24,8 @@ beforeEach(() => {
 });
 
 describe('PlayerRoutes', () => {
-  // Red when every route is wrapped in `PlayerProvider`: join and recovery would fetch a snapshot and get a 401.
-  it('T38 /player/join reads the snapshot once and opens no socket; /player/recover requests none', async () => {
+  // Red when every route is wrapped in `PlayerProvider` (a socket opens), or when the recovery page reads the snapshot twice or not at all (FF-1).
+  it('T38 /player/join reads the snapshot once and opens no socket; /player/recover reads it once and opens no socket', async () => {
     const join = renderPlayerApp('/player/join');
     expect(await screen.findByRole('heading', { level: 1, name: SHELL_TEXTS.JOIN.HEADING })).toBeVisible();
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -38,7 +38,7 @@ describe('PlayerRoutes', () => {
     expect(await screen.findByRole('heading', { level: 1, name: SHELL_TEXTS.RECOVER.HEADING })).toBeVisible();
 
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(getPlayerSnapshot).not.toHaveBeenCalled();
+    expect(getPlayerSnapshot).toHaveBeenCalledTimes(1);
     expect(fakeClients).toHaveLength(0);
   });
 

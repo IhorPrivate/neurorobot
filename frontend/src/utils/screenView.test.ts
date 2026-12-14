@@ -100,4 +100,14 @@ describe('screenView', () => {
     expect(pick([1, 1, 1, 1, 1, 1, 1], 6)).toHaveLength(6);
     expect(pick([], 6)).toEqual([]);
   });
+
+  // Red when `completedStages > 0` is dropped: pupils without a success share a place of 1 to 3 and fill the podium with 0.000.
+  it('FT-10 winners leaves out pupils without a successful stage, whatever their place', () => {
+    const template = aBoardRow(1, 'X', 1);
+    const row = (position: number, completedStages: number, i: number) => ({ ...template, position, completedStages, participantId: `p${String(i)}` });
+    const two = [row(1, 2, 0), row(2, 18, 1), ...Array.from({ length: 18 }, (_v, i) => row(3, 0, i + 2))];
+    expect(winners({ ...aBoard(), overall: two }, 6).map((r) => r.participantId)).toEqual(['p0', 'p1']);
+    const none = Array.from({ length: 20 }, (_v, i) => row(1, 0, i));
+    expect(winners({ ...aBoard(), overall: none }, 6)).toEqual([]);
+  });
 });

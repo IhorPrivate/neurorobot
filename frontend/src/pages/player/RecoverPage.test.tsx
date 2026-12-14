@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PROBLEM_TEXTS, SHELL_TEXTS } from '@/constants/playerTexts';
 import { getPlayerSnapshot, recoverParticipant } from '@/services/participantService';
-import { aProblem } from '@/test/playerBuilders';
+import { aPlayerSnapshot, aProblem } from '@/test/playerBuilders';
 import { COMMAND_TEXTS } from '@/constants/playerTexts';
 
 import { RecoverPage } from './RecoverPage';
@@ -121,5 +121,25 @@ describe('RecoverPage', () => {
     finish({ participantId: 'p1', sessionId: 's1', stateVersion: 3 });
     expect(await screen.findByText('Игровая страница')).toBeVisible();
     expect(recoverParticipant).toHaveBeenCalledTimes(1);
+  });
+
+  // Red when a 401 is accepted because a snapshot answers (the old rule): a wrong code would open the cookie's own game.
+  it('FT-5 a wrong code with a live cookie shows the refusal and stays; a right one then goes to /player/play', async () => {
+    const user = userEvent.setup();
+    vi.mocked(getPlayerSnapshot).mockReset().mockResolvedValue(aPlayerSnapshot());
+    vi.mocked(recoverParticipant).mockRejectedValueOnce(aProblem(401, 'RECOVERY_FAILED')).mockResolvedValueOnce({ participantId: 'p1', sessionId: 's1', stateVersion: 3 });
+    renderRecover();
+    await user.type(screen.getByLabelText(T.CODE), 'ABCD23');
+    await user.type(screen.getByLabelText(T.RECOVERY_CODE), 'KMNP2345');
+
+    await user.click(screen.getByRole('button', { name: T.SUBMIT }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(PROBLEM_TEXTS.RECOVERY_FAILED);
+    expect(screen.getByRole('heading', { level: 1, name: T.HEADING })).toBeVisible();
+    expect(screen.queryByText('Игровая страница')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: T.SUBMIT }));
+
+    expect(await screen.findByText('Игровая страница')).toBeVisible();
   });
 });
