@@ -56,6 +56,7 @@ export function useAdminAuth(): UseAdminAuthResult {
   }, []);
 
   const logout = useCallback(async (): Promise<void> => {
+    setError(null);
     try {
       await adminLogout();
     } catch (failure) {
