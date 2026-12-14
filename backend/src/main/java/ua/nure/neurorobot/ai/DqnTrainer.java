@@ -73,6 +73,13 @@ public final class DqnTrainer implements LearningAlgorithm {
             done = 0;
         } else {
             arch = resumeFrom.architecture();
+            if (resumeFrom.completedEpisodes() < 0 || resumeFrom.completedEpisodes() > config.episodes()) {
+                throw new IllegalArgumentException("checkpoint completedEpisodes is outside 0.." + config.episodes());
+            }
+            DenseModelValidator validator = new DenseModelValidator();
+            validator.validateDimensions(arch, resumeFrom.parameters());
+            validator.validateFinite(resumeFrom.parameters());
+            validator.validateRanges(resumeFrom.parameters(), config.parameterClip());
             checkKeys(world, arch);
             online = NetworkParams.of(arch, resumeFrom.parameters());
             DecodedTrainerState st = TrainerStateCodec.decode(resumeFrom.trainerState(), arch);
@@ -131,6 +138,9 @@ public final class DqnTrainer implements LearningAlgorithm {
                     target = online.copy();
                 }
                 total += r;
+                if (!Double.isFinite(total)) {
+                    throw new ArithmeticException("non-finite episode reward");
+                }
                 steps++;
                 state = res.nextState();
                 success = res.success();
@@ -183,6 +193,11 @@ public final class DqnTrainer implements LearningAlgorithm {
         for (String k : arch.actionKeys()) {
             if (!actions.contains(k)) {
                 throw new IllegalArgumentException("unknown action key " + k);
+            }
+        }
+        for (String k : actions) {
+            if (!arch.actionKeys().contains(k)) {
+                throw new IllegalArgumentException("model lacks the manifest action " + k);
             }
         }
     }

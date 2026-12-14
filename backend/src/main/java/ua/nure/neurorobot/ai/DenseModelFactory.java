@@ -57,6 +57,11 @@ public class DenseModelFactory implements ModelFactory {
         if (!to.observationKeys().containsAll(from.observationKeys())) {
             throw new IllegalArgumentException("the new architecture drops an observation key");
         }
+        requireKeys("observation", to.observationKeys());
+        List<String> keptOrder = to.observationKeys().stream().filter(from.observationKeys()::contains).toList();
+        if (!keptOrder.equals(from.observationKeys())) {
+            throw new IllegalArgumentException("the old observation keys changed their relative order");
+        }
         if (!from.actionKeys().equals(to.actionKeys())) {
             throw new IllegalArgumentException("action keys differ");
         }
