@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -78,6 +79,7 @@ public class Attempt {
     @Column(name = "current_state", nullable = false)
     private EnvironmentState currentState;
 
+    @Version
     @Column(name = "state_version", nullable = false)
     private int stateVersion;
 
