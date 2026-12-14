@@ -353,6 +353,24 @@ class AttemptTickerTest {
     }
 
     @Test
+    @DisplayName("T70 an ApiException with any other code is a failed tick: retried, parked after three in a row")
+    void tick_whenAnotherApiExceptionIsThrown_countsAsAFailedTick() throws Exception {
+        // red when every ApiException parks the run at once (it would tick once, not three times)
+        TickTarget failing = target(UUID.randomUUID());
+        org.mockito.Mockito.doAnswer(invocation -> {
+            TickTarget t = invocation.getArgument(0);
+            ticks.computeIfAbsent(t.attemptId(), id -> new AtomicInteger()).incrementAndGet();
+            throw new ApiException(ProblemCode.SESSION_FINISHED, "over");
+        }).when(processor).tick(any(TickTarget.class), any(ModelSnapshot.class));
+
+        ticker.start(failing);
+
+        await("three failed ticks", () -> ticksOf(failing) >= 3 && ticker.liveRuns() == 0);
+        assertThat(quietFor(250, () -> ticksOf(failing) != 3)).as("parked after the third").isTrue();
+        assertThat(ticksOf(failing)).isEqualTo(3);
+    }
+
+    @Test
     @DisplayName("T64 onReady resumes like resumeRunning; a start after stop schedules nothing and a resume after stop is ignored")
     void onReadyAndStop_behaveAsDocumented() throws Exception {
         // red when onReady does not call resumeRunning
