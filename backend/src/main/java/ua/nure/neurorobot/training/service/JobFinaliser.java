@@ -170,6 +170,8 @@ public class JobFinaliser {
         job.setErrorCode(errorCode);
         job.setOutputModelId(outputModelId);
         job.setFinishedAt(clock.instant());
+        // a final job is never resumed; its trainer state (about 150 to 200 KB) would only be loaded by every read
+        job.setCheckpoint(null);
         jobs.save(job);
         state.setActiveTraining(ctx.participantId(), null);
         events.publishEvent(new TrainingFinished(ctx.sessionId(), ctx.participantId(), jobId, status.name(),

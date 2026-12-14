@@ -156,6 +156,7 @@ public class TrainingJobRunner {
         TrainError error = TrainError.NONE;
         TrainingCheckpoint result = null;
         ProgressThrottle throttle = null;
+        AtomicBoolean gone = new AtomicBoolean(false);
         try {
             Optional<LearningAlgorithm> algorithm = algorithms.stream()
                     .filter(candidate -> candidate.key().equals(config.algorithmKey())).findFirst();
@@ -172,7 +173,6 @@ public class TrainingJobRunner {
                     world.manifest().trainingLimits().progressEveryEpisodes(), properties.progressMinIntervalMs(),
                     () -> nanoTime.getAsLong() / 1_000_000L, earlier,
                     ProgressThrottle.epsilonAfter(config.training(), earlier.size()));
-            AtomicBoolean gone = new AtomicBoolean(false);
             TrainingConfig limited = JobConfigs.withTimeLimit(config.training(), remaining);
             long begin = nanoTime.getAsLong();
             RunListener listener = new RunListener(claimed, throttle, config.spentMs(), begin, gone);
@@ -191,6 +191,11 @@ public class TrainingJobRunner {
         }
 
         StopReason stop = flags.take(jobId);
+        if (gone.get()) {
+            // a refused checkpoint: the row was changed by someone else (cancelled, or requeued by another task
+            // during a rollout) and belongs to them; settling it here would end a job that continues elsewhere
+            return;
+        }
         int completed = result != null ? result.completedEpisodes() : job.getCompletedEpisodes();
         if (error == TrainError.NONE && completed < job.getRequestedEpisodes()
                 && (stop == StopReason.PAUSE || stop == StopReason.SHUTDOWN)) {
@@ -245,8 +250,14 @@ public class TrainingJobRunner {
         public void onEpisode(EpisodeSummary summary) {
             TrainingEpisodeDto episode = TrainingJobMapper.episode(summary);
             pending.add(episode);
+            if (gone.get()) {
+                return;
+            }
             Optional<TrainingProgressData> due = throttle.offer(episode, summary.epsilon());
-            due.ifPresent(data -> publisher.publishAfterCommit(ProgressThrottle.message(claimed.sessionId(), data)));
+            // atomic with the stop flag: no episode progress after a stop was requested, so none can follow the
+            // job's training.finished (sent after commit, after the flag is raised) or its PAUSED status
+            due.ifPresent(data -> flags.runUnlessRequested(claimed.jobId(),
+                    () -> publisher.publishAfterCommit(ProgressThrottle.message(claimed.sessionId(), data))));
         }
 
         @Override

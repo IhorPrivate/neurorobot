@@ -38,6 +38,27 @@ public class StopFlags {
     }
 
     /**
+     * Runs an action of the job's worker only while no stop request is stored for the job, atomically with the
+     * request: a {@link #request} for the same job waits until an action in flight has returned, and an action never
+     * starts after a request was stored. The action must not touch these flags.
+     *
+     * @param jobId  the job
+     * @param action what the worker publishes
+     * @return true when the action ran
+     */
+    public boolean runUnlessRequested(UUID jobId, Runnable action) {
+        boolean[] ran = {false};
+        flags.compute(jobId, (id, current) -> {
+            if (current == null) {
+                action.run();
+                ran[0] = true;
+            }
+            return current;
+        });
+        return ran[0];
+    }
+
+    /**
      * Reads and removes the request.
      *
      * @param jobId the job
