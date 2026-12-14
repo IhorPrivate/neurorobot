@@ -67,7 +67,8 @@ class LeaderboardPublicationIT extends ScoresItSupport {
 
         JsonNode frame = screen.next(1500);
 
-        assertThat(frame).as("one frame within 1.5 s").isNotNull();
+        assertThat(frame).as("one frame within 1.5 s; version in the database moved by "
+                + (leaderboardVersionInDb(session.id()) - before)).isNotNull();
         JsonNode data = frame.path("data");
         assertThat(data.path("version").asLong()).isEqualTo(before + 1);
         assertThat(data.path("overall").size()).isEqualTo(11);

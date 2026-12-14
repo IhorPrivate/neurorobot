@@ -131,7 +131,8 @@ class BestScoreIT extends ScoresItSupport {
         assertRow(racing.get(1), 2, racingStrong.attemptId(), 2, "70.000", "70.000", "75.000", 25);
 
         JsonNode firstFrame = screen.next(2000);
-        assertThat(firstFrame).as("a frame within 2 s of the settles").isNotNull();
+        assertThat(firstFrame).as("a frame within 2 s of the settles; version in the database moved by "
+                + (leaderboardVersionInDb(session.id()) - before)).isNotNull();
         assertThat(firstFrame.path("data").path("overall").size()).isEqualTo(20);
         List<JsonNode> frames = new ArrayList<>();
         frames.add(firstFrame);
