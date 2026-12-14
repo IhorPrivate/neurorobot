@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["playwright.config.ts", "fixtures", "pages", "tests"]
+  "include": ["playwright.config.ts", "eslint.config.js", "fixtures", "pages", "support", "tests"]
 }
