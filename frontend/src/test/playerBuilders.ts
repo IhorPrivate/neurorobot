@@ -156,7 +156,7 @@ export function anAttempt(overrides: Partial<AttemptDto> = {}): AttemptDto {
  * @param overrides - fields to change
  */
 export function aTrainingJob(overrides: Partial<TrainingJobDto> = {}): TrainingJobDto {
-  return {
+  const job: TrainingJobDto = {
     id: '33333333-3333-4333-8333-333333333333',
     stageNo: 2,
     packKey: 'pack-100',
@@ -174,6 +174,11 @@ export function aTrainingJob(overrides: Partial<TrainingJobDto> = {}): TrainingJ
     summary: { meanReward: null, successRate: null, firstQuarterSuccessRate: null, lastQuarterSuccessRate: null, meanSteps: null },
     ...overrides,
   };
+  // a plain completion ran every requested episode; override both to build a stopped-early job
+  if (job.status === 'COMPLETED' && overrides.completedEpisodes === undefined) {
+    return { ...job, completedEpisodes: job.requestedEpisodes };
+  }
+  return job;
 }
 
 /**
