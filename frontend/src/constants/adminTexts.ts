@@ -27,6 +27,7 @@ export const ADMIN_TEXTS = {
     DURATION: 'Длительность: 30 минут',
     NO_WORLDS: 'Нет доступных миров',
     LOADING_WORLDS: 'Загружаем миры…',
+    WORLDS_FAILED: 'Не удалось загрузить миры. Обновите страницу.',
     LEVELS: (names: readonly string[]): string => `Уровни: ${names.join(', ')}`,
     STATUS_LOBBY: 'Сбор класса',
     STATUS_ACTIVE: (stageName: string): string => `Идёт: ${stageName}`,
