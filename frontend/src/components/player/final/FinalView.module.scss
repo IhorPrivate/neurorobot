@@ -1,0 +1,73 @@
+@use '@/styles/mixins' as m;
+
+.final {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--font-size-xl);
+}
+
+.sub {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-m);
+}
+
+.text {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.stages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.places {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.place {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+
+  dd {
+    margin: 0;
+    font-weight: var(--font-weight-bold);
+  }
+}
+
+.cta {
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border-radius: var(--radius-m);
+}
+
+.link {
+  @include m.touch-target;
+
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-accent);
+
+  &:focus-visible {
+    @include m.focus-ring;
+  }
+}

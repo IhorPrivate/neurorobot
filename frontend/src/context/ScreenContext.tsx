@@ -1,5 +1,7 @@
-import { createContext, type ReactElement, type ReactNode, useContext } from 'react';
+import { createContext, type ReactElement, type ReactNode, useContext, useMemo } from 'react';
 
+import { ConnectionProvider } from '@/context/ConnectionContext';
+import { useScreenBoard } from '@/hooks/useScreenBoard';
 import type { ApiProblem } from '@/services/httpClient';
 import type { LeaderboardView, ScreenSessionResponse } from '@/types';
 
@@ -15,27 +17,36 @@ export interface ScreenContextValue {
 /** The context itself, for providers and for tests that supply their own value. */
 export const ScreenContext = createContext<ScreenContextValue | null>(null);
 
-/** Value before the token was exchanged. */
-const INITIAL: ScreenContextValue = {
-  screen: null,
-  leaderboard: null,
-  authorised: false,
-  error: null,
-};
-
 /** Props of `ScreenProvider`. */
 export interface ScreenProviderProps {
+  /** Id of the session shown; the provider is remounted (`key`) when it changes. */
+  sessionId: string;
   children: ReactNode;
 }
 
 /**
- * Publishes the projector's state to the `/screen` tree. Placeholder of the skeleton: it
- * publishes the empty state; feature/15-screen-app publishes `useScreenBoard(sessionId)` instead.
+ * Publishes the projector's state to the `/screen` tree. The socket of the role `screen` is
+ * opened only while the token is accepted; a refused or lost access leaves the idle connection.
  *
- * @param props - the subtree
+ * @param props - the session id and the subtree
  */
-export function ScreenProvider({ children }: ScreenProviderProps): ReactElement {
-  return <ScreenContext value={INITIAL}>{children}</ScreenContext>;
+export function ScreenProvider({ sessionId, children }: ScreenProviderProps): ReactElement {
+  const { screen, leaderboard, authorised, error, destinations, sync } = useScreenBoard(sessionId);
+  const value = useMemo<ScreenContextValue>(
+    () => ({ screen, leaderboard, authorised, error }),
+    [screen, leaderboard, authorised, error],
+  );
+  return (
+    <ScreenContext value={value}>
+      {authorised ? (
+        <ConnectionProvider role="screen" destinations={destinations} sync={sync}>
+          {children}
+        </ConnectionProvider>
+      ) : (
+        <ConnectionProvider>{children}</ConnectionProvider>
+      )}
+    </ScreenContext>
+  );
 }
 
 /**

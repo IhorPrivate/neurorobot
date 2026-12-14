@@ -1,0 +1,29 @@
+.notice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  align-items: center;
+  text-align: center;
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--font-size-xl);
+}
+
+.code {
+  margin: 0;
+  padding: var(--space-3) var(--space-5);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-2xl);
+  letter-spacing: 0.1em;
+  background: var(--color-surface);
+  border: 2px solid var(--color-accent);
+  border-radius: var(--radius-m);
+  user-select: all;
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-text-muted);
+}

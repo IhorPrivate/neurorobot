@@ -1,4 +1,3 @@
-import { FEATURE } from '@/constants/features';
 import type {
   HeartbeatResponse,
   JoinRequest,
@@ -11,12 +10,11 @@ import type {
   SessionLookupResponse,
   StageCompleteRequest,
 } from '@/types';
-import { notImplemented } from '@/utils/notImplemented';
+import { ensureCsrf, http } from '@/services/httpClient';
 
 /*
  * Module `participants`: session lookup, join, recovery, snapshot, readiness, presence.
- * Stubs of the skeleton: signatures are frozen (docs/architecture.md f.1), bodies belong to
- * feature/13-player-app. Every function returns the response body; a non-2xx answer rejects with
+ * Signatures are frozen (docs/architecture.md f.1). Every function returns the response body; a non-2xx answer rejects with
  * `ApiProblem`. Mutations await `ensureCsrf()` first. Paths are relative to /api/v1.
  */
 
@@ -27,7 +25,7 @@ import { notImplemented } from '@/utils/notImplemented';
  * @param code - session code typed by the pupil or read from the QR link
  */
 export function lookupSessionByCode(code: string): Promise<SessionLookupResponse> {
-  return notImplemented(FEATURE.PLAYER_APP, code);
+  return http.get<SessionLookupResponse>(`/sessions/by-code/${encodeURIComponent(code)}`).then((r) => r.data);
 }
 
 /**
@@ -36,8 +34,9 @@ export function lookupSessionByCode(code: string): Promise<SessionLookupResponse
  *
  * @param body - command with `commandId` only (no state exists yet), session code, alias, robot name and avatar
  */
-export function joinSession(body: JoinRequest): Promise<JoinResponse> {
-  return notImplemented(FEATURE.PLAYER_APP, body);
+export async function joinSession(body: JoinRequest): Promise<JoinResponse> {
+  await ensureCsrf();
+  return (await http.post<JoinResponse>('/join', body)).data;
 }
 
 /**
@@ -46,8 +45,9 @@ export function joinSession(body: JoinRequest): Promise<JoinResponse> {
  *
  * @param body - session code and recovery code
  */
-export function recoverParticipant(body: RecoverRequest): Promise<RecoverResponse> {
-  return notImplemented(FEATURE.PLAYER_APP, body);
+export async function recoverParticipant(body: RecoverRequest): Promise<RecoverResponse> {
+  await ensureCsrf();
+  return (await http.post<RecoverResponse>('/recover', body)).data;
 }
 
 /**
@@ -55,7 +55,7 @@ export function recoverParticipant(body: RecoverRequest): Promise<RecoverRespons
  * Full authoritative state of the participant, for first load, reconnect and event gaps.
  */
 export function getPlayerSnapshot(): Promise<PlayerSnapshot> {
-  return notImplemented(FEATURE.PLAYER_APP);
+  return http.get<PlayerSnapshot>('/player/me/snapshot').then((r) => r.data);
 }
 
 /**
@@ -64,16 +64,18 @@ export function getPlayerSnapshot(): Promise<PlayerSnapshot> {
  *
  * @param body - complete command with `commandId` and `expectedStateVersion`
  */
-export function setReady(body: ReadyRequest): Promise<ParticipantCommandResponse> {
-  return notImplemented(FEATURE.PLAYER_APP, body);
+export async function setReady(body: ReadyRequest): Promise<ParticipantCommandResponse> {
+  await ensureCsrf();
+  return (await http.post<ParticipantCommandResponse>('/player/ready', body)).data;
 }
 
 /**
  * `POST /player/heartbeat` (operation `heartbeat`).
  * Presence signal every 15 s; also returns the current versions so that a client with a dead socket notices a gap.
  */
-export function sendHeartbeat(): Promise<HeartbeatResponse> {
-  return notImplemented(FEATURE.PLAYER_APP);
+export async function sendHeartbeat(): Promise<HeartbeatResponse> {
+  await ensureCsrf();
+  return (await http.post<HeartbeatResponse>('/player/heartbeat')).data;
 }
 
 /**
@@ -82,6 +84,7 @@ export function sendHeartbeat(): Promise<HeartbeatResponse> {
  *
  * @param body - complete command with `commandId` and `expectedStateVersion`
  */
-export function completeStage(body: StageCompleteRequest): Promise<ParticipantCommandResponse> {
-  return notImplemented(FEATURE.PLAYER_APP, body);
+export async function completeStage(body: StageCompleteRequest): Promise<ParticipantCommandResponse> {
+  await ensureCsrf();
+  return (await http.post<ParticipantCommandResponse>('/player/stage/complete', body)).data;
 }
