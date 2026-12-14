@@ -1,0 +1,8 @@
+# feature 12 scores
+ua.nure.neurorobot.scores.service.*
+ua.nure.neurorobot.scores.controller.LeaderboardController
+!ua.nure.neurorobot.scores.service.StageBest
+!ua.nure.neurorobot.scores.service.Contender
+!ua.nure.neurorobot.scores.service.Ranked
+!ua.nure.neurorobot.scores.service.SettledAttempt
+!ua.nure.neurorobot.scores.service.BestScoreUpdate
