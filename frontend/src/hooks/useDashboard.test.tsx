@@ -1,9 +1,10 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AdminSignal } from '@/context/AdminScopeContext';
 import { getAdminDashboard } from '@/services/sessionService';
 import { aDashboard, aFinished, anAnalytics, aMe, aProblem, aRow, aSessionOf, aStatus, participantIdOf } from '@/test/adminBuilders';
+import { deferred } from '@/test/renderAdmin';
 import { aBoard, aStep, anEvent } from '@/test/uiKitBuilders';
 
 import { useDashboard } from './useDashboard';
@@ -16,7 +17,7 @@ afterEach(() => {
 
 const loadedHook = async (dashboard = aDashboard({ session: aSessionOf(5), leaderboard: aBoard({ version: 3 }) })) => {
   vi.mocked(getAdminDashboard).mockResolvedValueOnce(dashboard);
-  const hook = renderHook(({ id }: { id: string | null }) => useDashboard(id, aMe()), { initialProps: { id: 's1' as string | null } });
+  const hook = renderHook(({ id }: { id: string | null }) => useDashboard(id, aMe()), { initialProps: { id: 's1' } });
   await act(async () => { await hook.result.current.sync.fetchSnapshot(); });
   return hook;
 };
@@ -67,9 +68,9 @@ describe('useDashboard snapshot', () => {
   });
 
   it('T23d an answer for a session that is no longer shown is dropped', async () => {
-    const late = Promise.withResolvers<ReturnType<typeof aDashboard>>();
+    const late = deferred<ReturnType<typeof aDashboard>>();
     vi.mocked(getAdminDashboard).mockReturnValueOnce(late.promise);
-    const hook = renderHook(({ id }: { id: string | null }) => useDashboard(id, aMe()), { initialProps: { id: 's1' as string | null } });
+    const hook = renderHook(({ id }: { id: string | null }) => useDashboard(id, aMe()), { initialProps: { id: 's1' } });
     let pending!: Promise<unknown>;
     act(() => { pending = hook.result.current.sync.fetchSnapshot(); });
     hook.rerender({ id: 's2' });
@@ -77,7 +78,7 @@ describe('useDashboard snapshot', () => {
     await act(async () => { await pending; });
     expect(hook.result.current.dashboard).toBeNull();
 
-    const failing = Promise.withResolvers<never>();
+    const failing = deferred<never>();
     vi.mocked(getAdminDashboard).mockReturnValueOnce(failing.promise);
     hook.rerender({ id: 's1' });
     let second!: Promise<unknown>;
@@ -173,7 +174,7 @@ describe('useDashboard events', () => {
 
     const second = await loadedHook();
     vi.mocked(getAdminDashboard).mockClear();
-    const late = Promise.withResolvers<ReturnType<typeof aDashboard>>();
+    const late = deferred<ReturnType<typeof aDashboard>>();
     vi.mocked(getAdminDashboard).mockReturnValueOnce(late.promise);
     act(() => { second.result.current.sync.applyEvent(aStatus(6, 'Anna', 'ONLINE')); });
     await act(async () => { await vi.advanceTimersByTimeAsync(3000); });

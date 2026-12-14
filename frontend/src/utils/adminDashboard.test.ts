@@ -50,7 +50,7 @@ describe('reduceAdmin', () => {
     expect(failed.error).toBeInstanceOf(Error);
     expect(failed.dashboard).toBe(state.dashboard);
 
-    const analytics = { ...state.dashboard!.analytics, attemptsTotal: 7 };
+    const analytics = { ...aDashboard().analytics, attemptsTotal: 7 };
     const next = reduceAdmin(state, { type: 'analytics/loaded', analytics });
     expect(next.dashboard?.analytics.attemptsTotal).toBe(7);
     expect(next.dashboard?.participants).toBe(state.dashboard?.participants);

@@ -1,10 +1,12 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ADMIN_BOARD_TEXTS } from '@/constants/adminBoardTexts';
 import { aDashboard, aFinished, aRow, aSessionOf, aStageProgress, aStatus, participantIdOf } from '@/test/adminBuilders';
 import { resetFakeRealtime } from '@/test/fakes/fakeRealtime';
-import { openAdmin } from '@/test/renderAdmin';
+import { WorldProvider } from '@/context/WorldContext';
+import { adminWrapper, anAdminContext, openAdmin } from '@/test/renderAdmin';
+import { ParticipantTable } from './ParticipantTable';
 
 vi.mock('@/services/realtimeClient', async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>();
@@ -91,5 +93,27 @@ describe('ParticipantTable', () => {
     await act(async () => { await Promise.resolve(); });
     expect((await rowOf('Anna')).textContent).toBe(before);
     expect(await rowOf('Anna')).toHaveTextContent('1 из 3');
+  });
+});
+
+describe('ParticipantTable edge states', () => {
+  // Red when a missing dashboard breaks the table (`undefined.map`).
+  it('T52c shows «Лобби» for a participant of stage 0 and the empty text when the context has no dashboard', async () => {
+    await openAdmin(aDashboard({ session: SESSION, participants: [aRow('Anna', { stage: 0, stages: [] })] }));
+    const row = await rowOf('Anna');
+    expect(row).toHaveTextContent(T.LOBBY);
+    expect(row).toHaveTextContent(T.NONE);
+  });
+
+  it('T52d without a dashboard the table renders the empty text', () => {
+    const Wrapper = adminWrapper({ context: anAdminContext({ dashboard: null }) });
+    render(
+      <Wrapper>
+        <WorldProvider>
+          <ParticipantTable />
+        </WorldProvider>
+      </Wrapper>,
+    );
+    expect(screen.getByText(T.EMPTY)).toBeInTheDocument();
   });
 });

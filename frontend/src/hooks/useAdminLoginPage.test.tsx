@@ -58,12 +58,12 @@ describe('useAdminLoginPage', () => {
     expect(hook.result.current.redirectTo).toBeNull();
     vi.mocked(adminLogin).mockRejectedValueOnce(aProblem('INVALID_CREDENTIALS', 401));
     fill(hook, 'teacher', 'long-enough-password');
-    await act(async () => { hook.result.current.form.onSubmit(submit()); });
+    await act(() => { hook.result.current.form.onSubmit(submit()); return Promise.resolve(); });
     await waitFor(() => { expect(hook.result.current.form.error).toBe(ADMIN_TEXTS.PROBLEM.INVALID_CREDENTIALS); });
     expect(hook.result.current.form.pending).toBe(false);
 
     vi.mocked(adminLogin).mockResolvedValueOnce(aMe());
-    await act(async () => { hook.result.current.form.onSubmit(submit()); });
+    await act(() => { hook.result.current.form.onSubmit(submit()); return Promise.resolve(); });
     await waitFor(() => { expect(hook.result.current.redirectTo).toBe('/admin/leaderboard'); });
   });
 

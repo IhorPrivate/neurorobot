@@ -1,10 +1,11 @@
-import { screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ADMIN_BOARD_TEXTS } from '@/constants/adminBoardTexts';
 import { aDashboard, anAnalytics, aRow, aSessionOf } from '@/test/adminBuilders';
 import { resetFakeRealtime } from '@/test/fakes/fakeRealtime';
-import { openAdmin } from '@/test/renderAdmin';
+import { adminWrapper, anAdminContext, openAdmin } from '@/test/renderAdmin';
+import { AnalyticsPanel } from './AnalyticsPanel';
 
 vi.mock('@/services/realtimeClient', async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>();
@@ -48,5 +49,18 @@ describe('AnalyticsPanel', () => {
     expect(within(panel).getByText(T.EMPTY)).toBeInTheDocument();
     expect(valueOf(panel, T.ATTEMPTS_TOTAL)).toBe('0');
     expect(valueOf(panel, ADMIN_BOARD_TEXTS.STRATEGY.EXPLORER)).toBe('0');
+  });
+});
+
+describe('AnalyticsPanel before load', () => {
+  // Red when the panel is drawn with zero counts for a null dashboard.
+  it('T55c draws nothing while the context has no dashboard', () => {
+    const Wrapper = adminWrapper({ context: anAdminContext({ dashboard: null }) });
+    const { container } = render(
+      <Wrapper>
+        <AnalyticsPanel />
+      </Wrapper>,
+    );
+    expect(container).toBeEmptyDOMElement();
   });
 });

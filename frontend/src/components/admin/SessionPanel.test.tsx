@@ -18,7 +18,7 @@ import {
 import { listWorlds } from '@/services/worldService';
 import { aDashboard, aMe, aProblem, aSessionOf, aSummary, aWorldSummary } from '@/test/adminBuilders';
 import { lastFakeClient, resetFakeRealtime } from '@/test/fakes/fakeRealtime';
-import { renderAdmin } from '@/test/renderAdmin';
+import { deferred, renderAdmin } from '@/test/renderAdmin';
 import { anEvent } from '@/test/uiKitBuilders';
 
 vi.mock('@/services/realtimeClient', async (importOriginal) => {
@@ -289,7 +289,7 @@ describe('SessionPanel states', () => {
 
   it('T49d the pause message field is trimmed in the field only; an empty pause is sent without a message; a running command disables the buttons', async () => {
     const user = userEvent.setup();
-    const slow = Promise.withResolvers<ReturnType<typeof aSessionOf>>();
+    const slow = deferred<ReturnType<typeof aSessionOf>>();
     vi.mocked(pauseSession).mockReturnValueOnce(slow.promise);
     await openSession(ACTIVE);
     await user.click(button(ADMIN_TEXTS.CONTROLS.PAUSE));

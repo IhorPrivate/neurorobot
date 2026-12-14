@@ -49,8 +49,8 @@ describe('InspectorPage view', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Anna' })).toBeInTheDocument();
     expect(screen.getByText(T.READ_ONLY)).toBeInTheDocument();
     const graph = await screen.findByLabelText(T.GRAPH_TITLE);
-    expect(within(graph as unknown as HTMLElement).queryAllByRole('button')).toHaveLength(0);
-    expect(within(graph as unknown as HTMLElement).getAllByText('Датчик 1').length).toBeGreaterThan(0);
+    expect(within(graph).queryAllByRole('button')).toHaveLength(0);
+    expect(within(graph).getAllByText('Датчик 1').length).toBeGreaterThan(0);
     expect(within(screen.getByRole('list')).getByText(T.REVISION(1))).toBeInTheDocument();
     expect(screen.getByText(T.CURRENT)).toBeInTheDocument();
     const attempts = screen.getByRole('table', { name: T.ATTEMPTS });
@@ -100,6 +100,23 @@ describe('InspectorPage view', () => {
   });
 });
 
+describe('InspectorPage empty states', () => {
+  // Red when the empty-attempts row is dropped.
+  it('T56f with no attempts it shows the empty-attempts text', async () => {
+    vi.mocked(inspectAttempts).mockResolvedValue({ items: [] });
+    await openAdmin(dashboard(), PATH);
+    expect(await screen.findByText(T.NO_ATTEMPTS)).toBeInTheDocument();
+  });
+
+  // Red when the note is shown for a null diff.
+  it('T57c while the diff is loading the changed-weights note is not shown', async () => {
+    vi.mocked(inspectModelDiff).mockReturnValue(new Promise(() => undefined));
+    await openAdmin(dashboard(), PATH);
+    await screen.findByLabelText(T.GRAPH_TITLE);
+    expect(screen.queryByText(T.DIFF_NOTE)).not.toBeInTheDocument();
+  });
+});
+
 describe('InspectorPage replay and diff', () => {
   // Red when `seek` is ignored: the step label would not move.
   it('T57 «Повтор» shows the map and controls; seeking changes the step label', async () => {
@@ -107,7 +124,8 @@ describe('InspectorPage replay and diff', () => {
     await openAdmin(dashboard(), PATH);
     const attempts = await screen.findByRole('table', { name: T.ATTEMPTS });
 
-    await user.click(within(attempts).getAllByRole('button', { name: T.REPLAY })[0] as HTMLElement);
+    const bestRow = within(attempts).getByText(T.BEST).closest('tr');
+    await user.click(within(bestRow ?? attempts).getByRole('button', { name: T.REPLAY }));
 
     expect(await screen.findByRole('region', { name: T.REPLAY_TITLE })).toBeInTheDocument();
     expect(screen.getByLabelText(T.REPLAY_MAP)).toBeInTheDocument();
