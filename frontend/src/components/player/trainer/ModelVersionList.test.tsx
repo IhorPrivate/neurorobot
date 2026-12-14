@@ -11,7 +11,7 @@ import { WorldProvider } from '@/context/WorldContext';
 import { MODEL_ORIGIN_TEXTS, PROBLEM_TEXTS } from '@/constants/playerTexts';
 import { TRAINER_TEXTS } from '@/constants/trainerTexts';
 import { getModelDiff, listModelVersions, rollbackModel } from '@/services/modelService';
-import { aModel, aPlayerSnapshot, aProblem, renderWithPlayer } from '@/test/playerBuilders';
+import { aModel, aPermissions, aPlayerSnapshot, aProblem, renderWithPlayer } from '@/test/playerBuilders';
 import { aDiff } from '@/test/uiKitBuilders';
 import type { ModelDiffResponse, ModelVersionSummaryDto, PlayerSnapshot } from '@/types';
 
@@ -186,5 +186,34 @@ describe('ModelVersionList', () => {
 
     expect(listModelVersions).not.toHaveBeenCalled();
     expect(screen.getByText(TRAINER_TEXTS.VERSIONS.EMPTY)).toBeVisible();
+  });
+
+  // Red when `comparable: false` reads as "weights did not change".
+  it('T134 ModelVersionList: "Сравнить" with a comparable: false answer shows NOT_COMPARABLE and never "Веса не изменились"', async () => {
+    const user = userEvent.setup();
+    vi.mocked(getModelDiff).mockResolvedValue(aDiff({ comparable: false, changedCount: 0, weights: [], biases: [], fromModelId: 'v2', toModelId: 'v3' }));
+    renderWithPlayer(<ModelVersionList />, { snapshot: aPlayerSnapshot({ currentModel: CURRENT }) });
+    await screen.findByText(TRAINER_TEXTS.VERSIONS.REVISION(2));
+
+    await user.click(within(row(TRAINER_TEXTS.VERSIONS.REVISION(2))).getByRole('button', { name: TRAINER_TEXTS.VERSIONS.COMPARE }));
+
+    expect(await screen.findByText(TRAINER_TEXTS.TRAINING.NOT_COMPARABLE)).toBeVisible();
+    expect(screen.queryByText(TRAINER_TEXTS.TRAINING.NOTHING_CHANGED)).not.toBeInTheDocument();
+  });
+
+  // Red when rollback is gated by canEditWeights instead of canEditArchitecture.
+  it('T141 ModelVersionList: rollback off with the text of a denied canEditArchitecture; on when only canEditWeights is denied', async () => {
+    const architectureDenied = aPermissions({ canEditArchitecture: { allowed: false, reason: 'TRAINING_ACTIVE' } });
+    const first = renderWithPlayer(<ModelVersionList />, { snapshot: aPlayerSnapshot({ currentModel: CURRENT, permissions: architectureDenied }) });
+    await screen.findByText(TRAINER_TEXTS.VERSIONS.REVISION(2));
+    const off = within(row(TRAINER_TEXTS.VERSIONS.REVISION(2))).getByRole('button', { name: TRAINER_TEXTS.VERSIONS.ROLLBACK });
+    expect(off).toBeDisabled();
+    expect(off).toHaveAccessibleDescription(PROBLEM_TEXTS.TRAINING_ACTIVE);
+    first.unmount();
+
+    const weightsDenied = aPermissions({ canEditWeights: { allowed: false, reason: 'WEIGHT_NOT_EDITABLE' } });
+    renderWithPlayer(<ModelVersionList />, { snapshot: aPlayerSnapshot({ currentModel: CURRENT, permissions: weightsDenied }) });
+    await screen.findByText(TRAINER_TEXTS.VERSIONS.REVISION(2));
+    expect(within(row(TRAINER_TEXTS.VERSIONS.REVISION(2))).getByRole('button', { name: TRAINER_TEXTS.VERSIONS.ROLLBACK })).toBeEnabled();
   });
 });

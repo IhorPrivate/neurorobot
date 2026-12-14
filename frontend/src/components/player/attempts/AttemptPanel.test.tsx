@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -17,6 +18,17 @@ import { aScene, aState, aStep, anEvent } from '@/test/uiKitBuilders';
 import type { AttemptReplay, PlayerSnapshot } from '@/types';
 
 import { AttemptPanel } from './AttemptPanel';
+import { AttemptStartAction } from './AttemptStartAction';
+
+/** The map panel and its start button, which the page keeps in the action slot (R1-09). */
+function Both(): ReactElement {
+  return (
+    <>
+      <AttemptPanel />
+      <AttemptStartAction />
+    </>
+  );
+}
 
 vi.mock('@/services/attemptService');
 vi.mock('@/services/participantService');
@@ -62,7 +74,7 @@ async function renderLive(server: { snapshot: PlayerSnapshot }): Promise<ReturnT
   const view = render(
     <MemoryRouter initialEntries={['/player/play']}>
       <PlayerProvider>
-        <AttemptPanel />
+        <Both />
       </PlayerProvider>
     </MemoryRouter>,
   );
@@ -87,7 +99,7 @@ beforeEach(() => {
 describe('AttemptPanel', () => {
   // Red when the rules use fixed numbers (12/6/3) instead of the world's penalties and weights.
   it('T51 AttemptPanel: before the first attempt the scoring rules show the world\'s penalties and the 50/50 weights', () => {
-    renderWithPlayer(<AttemptPanel />);
+    renderWithPlayer(<Both />);
 
     const rules = screen.getByText(T.RULES.TITLE).closest('details');
     expect(rules).toHaveAttribute('open');
@@ -158,7 +170,7 @@ describe('AttemptPanel', () => {
   it('T53 AttemptPanel: start disabled with the permission text (ATTEMPT_LIMIT_REACHED) and with LOCK.PAUSED', async () => {
     const user = userEvent.setup();
     const denied = aPlayerSnapshot({ permissions: aPermissions({ canStartAttempt: { allowed: false, reason: 'ATTEMPT_LIMIT_REACHED' } }) });
-    const first = renderWithPlayer(<AttemptPanel />, { snapshot: denied });
+    const first = renderWithPlayer(<Both />, { snapshot: denied });
     const button = screen.getByRole('button', { name: START });
     expect(button).toBeDisabled();
     expect(button).toHaveAccessibleDescription(PROBLEM_TEXTS.ATTEMPT_LIMIT_REACHED);
@@ -167,7 +179,7 @@ describe('AttemptPanel', () => {
 
     const base = aPlayerSnapshot();
     const paused = aPlayerSnapshot({ session: { ...base.session, paused: true, pauseMessage: 'Перерыв' } });
-    renderWithPlayer(<AttemptPanel />, { snapshot: paused });
+    renderWithPlayer(<Both />, { snapshot: paused });
     const pausedButton = screen.getByRole('button', { name: START });
     expect(pausedButton).toBeDisabled();
     expect(pausedButton).toHaveAccessibleDescription(LOCK.PAUSED);
@@ -197,7 +209,7 @@ describe('AttemptPanel', () => {
       items: [anAttempt({ id: 'old', attemptNo: 1, combinedScore: 10 }), anAttempt({ id: 'new', attemptNo: 2, combinedScore: 90, qualityScore: 95, speedScore: 85 })],
     });
 
-    renderWithPlayer(<AttemptPanel />, { snapshot: aPlayerSnapshot({ attemptsUsed: 2, activeAttempt: null }) });
+    renderWithPlayer(<Both />, { snapshot: aPlayerSnapshot({ attemptsUsed: 2, activeAttempt: null }) });
 
     const card = await screen.findByRole('region', { name: T.ATTEMPT.NUMBER(2) });
     expect(card).toHaveTextContent(`90,0${T.RESULT.SCORE}`);
@@ -205,20 +217,55 @@ describe('AttemptPanel', () => {
     expect(screen.getByText(T.RULES.TITLE).closest('details')).not.toHaveAttribute('open');
   });
 
+  // Red when aria-live goes back onto the step line (a screen reader would read every step) or the result sits outside the one polite region.
+  it('T144 AttemptPanel: the step line is not a live region; the result card sits inside the only aria-live="polite" region', async () => {
+    const active = { id: 'a1', stageNo: 1, attemptNo: 1, modelId: RUNNING_ATTEMPT.modelId, stepNo: 2, state: stepTo(2).state };
+    const server = { snapshot: aPlayerSnapshot({ activeAttempt: active }) };
+    vi.mocked(getAttemptReplay).mockResolvedValue(replayOf(2));
+    await renderLive(server);
+
+    const step = await screen.findByText(new RegExp(`^${T.ATTEMPT.STEP(2)}`));
+    expect(step.closest('[aria-live]')).toBeNull();
+
+    const finished = anAttempt({ id: 'a1', status: 'SUCCESS', qualityScore: 80, speedScore: 60, combinedScore: 70, coinsEarned: 40, best: true });
+    vi.mocked(listAttempts).mockResolvedValue({ items: [finished] });
+    server.snapshot = aPlayerSnapshot({ version: 9, attemptsUsed: 1, activeAttempt: null });
+    act(() => {
+      lastFakeClient().emit(
+        PLAYER_QUEUE,
+        anEvent('attempt.finished', 5, {
+          participantId: server.snapshot.participantId,
+          stateVersion: 9,
+          attempt: finished,
+          newBest: true,
+          coinsEarned: 40,
+          walletBalance: 140,
+          stages: [aStageProgress(1, { attemptsUsed: 1 }), aStageProgress(2)],
+          scores: { stages: [], overallScore: 35, finalStanding: null },
+        }),
+      );
+    });
+
+    const card = await screen.findByRole('region', { name: T.ATTEMPT.NUMBER(1) });
+    const region = card.closest('[aria-live="polite"]');
+    expect(region).not.toBeNull();
+    expect(region).toHaveAttribute('aria-live', 'polite');
+  });
+
   // Red when a missing snapshot or level still draws rules or a map, or start works with no attempts left.
   it('T120 AttemptPanel: without a snapshot or level there are no rules and no map (NO_LEVEL); with no attempts left start is off with NO_ATTEMPTS_LEFT', () => {
-    const none = renderWithPlayer(<AttemptPanel />, { snapshot: null });
+    const none = renderWithPlayer(<Both />, { snapshot: null });
     expect(screen.getByText(T.ATTEMPT.NO_LEVEL)).toBeVisible();
     expect(screen.queryByText(T.RULES.TITLE)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: START })).toBeDisabled();
     none.unmount();
 
-    const levelless = renderWithPlayer(<AttemptPanel />, { snapshot: aPlayerSnapshot({ world: aPlayerWorld({ levels: [] }) }) });
+    const levelless = renderWithPlayer(<Both />, { snapshot: aPlayerSnapshot({ world: aPlayerWorld({ levels: [] }) }) });
     expect(screen.queryByText(T.RULES.TITLE)).not.toBeInTheDocument();
     levelless.unmount();
 
     const spent = aPlayerSnapshot({ attemptsUsed: 3, stages: [aStageProgress(1, { attemptsUsed: 3 }), aStageProgress(2)] });
-    renderWithPlayer(<AttemptPanel />, { snapshot: spent });
+    renderWithPlayer(<Both />, { snapshot: spent });
     expect(screen.getByRole('button', { name: START })).toBeDisabled();
     expect(screen.getByRole('button', { name: START })).toHaveAccessibleDescription(T.ATTEMPT.NO_ATTEMPTS_LEFT);
   });
