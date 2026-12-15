@@ -15,6 +15,7 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import ua.nure.neurorobot.auth.config.AuthProperties;
 import ua.nure.neurorobot.sessions.SessionItSupport;
 
 /**
