@@ -281,7 +281,7 @@ test.describe('projector fit', { tag: '@page' }, () => {
               await expect(nomination.getByRole('columnheader', { name: 'Робот' })).toHaveCount(0);
               const cut = await nomination.evaluate((element) => {
                 const cells = [...element.querySelectorAll('tbody tr td:nth-child(2)')];
-                return { count: cells.length, cut: cells.filter((c) => c.scrollWidth > c.clientWidth + 0.5).length, long: cells.every((c) => (c.textContent ?? '').length === 20) };
+                return { count: cells.length, cut: cells.filter((c) => c.scrollWidth > c.clientWidth + 0.5).length, long: cells.every((c) => c.textContent.length === 20) };
               });
               expect(cut).toEqual({ count: 5, cut: 0, long: true });
             }
