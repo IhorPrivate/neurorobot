@@ -67,8 +67,9 @@ class AliasPolicyTest {
         assertRejected("Барсуки сука", "alias");
         assertRejected("Дебатыебать", "robotName");
         assertRejected("xShitx", "alias");
+        // LS-2t: "Підрах" is refused (only "підраху" is an allowed stem); red when the stem is reverted to "+підрах"
         // BT-7: case forms of the listed word are refused, none of them is an allowed stem
-        for (String listed : new String[] {"Підри", "Підра", "Підру", "Підром", "Підр", "Підрів"}) {
+        for (String listed : new String[] {"Підри", "Підра", "Підру", "Підром", "Підр", "Підрів", "Підрах"}) {
             assertRejected(listed, "alias");
             assertRejected(listed, "robotName");
         }

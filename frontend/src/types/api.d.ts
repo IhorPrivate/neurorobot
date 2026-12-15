@@ -279,7 +279,7 @@ export interface paths {
         };
         /**
          * Public lookup for the join screen. Is this code valid and joinable, and which avatar options exist.
-         * @description Limited to 30 requests per minute per client address.
+         * @description Limited to 90 requests per minute per client address.
          */
         get: operations["lookupSessionByCode"];
         put?: never;
@@ -322,7 +322,7 @@ export interface paths {
          *     module) and the start budget (through the wallet module) in one transaction. Late joining is
          *     allowed while the session is ACTIVE. The recovery code is shown once. A retry with the same
          *     `commandId` and alias returns the same participant with a fresh token and a fresh recovery code.
-         *     Limited to 10 requests per minute per client address.
+         *     Limited to 40 requests per minute per client address.
          */
         post: operations["joinSession"];
         delete?: never;
@@ -342,7 +342,7 @@ export interface paths {
         put?: never;
         /**
          * Returns to an existing participant with the personal recovery code. Rotates the token.
-         * @description The previous cookie stops working. The recovery code itself stays valid. Limited to 5 requests per minute per client address.
+         * @description The previous cookie stops working. The recovery code itself stays valid. Limited to 40 requests per minute per client address.
          */
         post: operations["recoverParticipant"];
         delete?: never;
