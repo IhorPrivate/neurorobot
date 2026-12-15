@@ -43,6 +43,12 @@ public interface TrainingJobRepository extends JpaRepository<TrainingJob, UUID> 
             + "where j.status = ua.nure.neurorobot.training.dto.TrainingJobStatus.QUEUED order by j.createdAt asc, j.id asc")
     List<QueuedJobRef> findQueuedInOrder();
 
+    /** Ids of the participants' jobs with one of the statuses, in claim order: {@code created_at}, then id. */
+    @Query("select j.id from TrainingJob j where j.participantId in :participantIds and j.status in :statuses "
+            + "order by j.createdAt asc, j.id asc")
+    List<UUID> findIdsInClaimOrder(@Param("participantIds") Collection<UUID> participantIds,
+                                   @Param("statuses") Collection<TrainingJobStatus> statuses);
+
     /** Jobs started per strategy by the given participants. */
     @Query("select new ua.nure.neurorobot.training.repository.StrategyCount(j.strategy, count(j)) from TrainingJob j "
             + "where j.participantId in :participantIds group by j.strategy")

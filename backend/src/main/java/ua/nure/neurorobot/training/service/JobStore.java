@@ -40,6 +40,9 @@ public class JobStore {
 
     private static final Logger LOG = LoggerFactory.getLogger(JobStore.class);
 
+    /** Jobs that wait for a worker: queued, or paused and put back to the queue when the pause ends. */
+    private static final List<TrainingJobStatus> WAITING = List.of(TrainingJobStatus.QUEUED, TrainingJobStatus.PAUSED);
+
     private final TrainingJobRepository jobs;
     private final TrainingEpisodeSummaryRepository episodes;
     private final ParticipantDirectory directory;
@@ -115,6 +118,9 @@ public class JobStore {
         boolean sessionOpen = session.status() == SessionStatus.ACTIVE;
         boolean stageOpen = job.getStageNo() == session.stage();
         if (sessionOpen && stageOpen && !sessionClock.canAdvance(session)) {
+            return Optional.empty();
+        }
+        if (sessionOpen && stageOpen && !firstInLine(sessionId, job.getId())) {
             return Optional.empty();
         }
         boolean runnable = sessionOpen && stageOpen;
@@ -272,6 +278,20 @@ public class JobStore {
             }
         }
         return requeued;
+    }
+
+    /**
+     * Whether no older job of the session waits before this one. A PAUSED job counts: after a resume it returns to
+     * QUEUED only in {@link #requeuePaused}, after the resume committed (architecture c.6), and a younger QUEUED job
+     * must not overtake it in that gap. Called under the session lock, so a resume that is not committed yet is not seen.
+     */
+    private boolean firstInLine(UUID sessionId, UUID jobId) {
+        List<UUID> participantIds = directory.idsBySession(sessionId);
+        if (participantIds.isEmpty()) {
+            return true;
+        }
+        List<UUID> waiting = jobs.findIdsInClaimOrder(participantIds, WAITING);
+        return waiting.isEmpty() || waiting.get(0).equals(jobId);
     }
 
     private Optional<TrainingJob> lockFresh(UUID jobId) {
