@@ -1,9 +1,7 @@
-import { devices, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { devices, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
-import { expectStatus, newCommandId, send, teacherCredentials } from '../../fixtures/api';
-import { REF_DIRECT } from '../../fixtures/models';
+import { teacherCredentials } from '../../fixtures/api';
 import { expect, test } from '../../fixtures/roles';
-import type { PlayerSnapshot } from '../../fixtures/types';
 import { AdminHomePage } from '../../pages/AdminHomePage';
 import { AdminLoginPage } from '../../pages/AdminLoginPage';
 import { JoinPage } from '../../pages/JoinPage';
@@ -24,21 +22,6 @@ function pathOf(href: string | null): string {
   if (href === null) throw new Error('the link has no href');
   const url = new URL(href);
   return `${url.pathname}${url.search}${url.hash}`;
-}
-
-/** Sets every weight and bias of an architecture-`[]` reference model with the cookies of a browser context's request. */
-async function setReferenceModel(request: APIRequestContext): Promise<void> {
-  const snapshot = expectStatus(await send<PlayerSnapshot>(request, 'GET', '/player/me/snapshot'), 200, 'snapshot');
-  const keys = snapshot.currentModel.architecture.observationKeys;
-  const changes: Record<string, unknown>[] = [];
-  REF_DIRECT.weights.forEach((row, to) => {
-    keys.forEach((key, from) => {
-      changes.push({ layer: 0, to, from, value: row[REF_DIRECT.observationKeys.findIndex((own) => own === key)] ?? 0 });
-    });
-  });
-  const biasChanges = REF_DIRECT.biases.map((value, index) => ({ layer: 0, index, value }));
-  const body = { commandId: newCommandId(), expectedStateVersion: snapshot.version, changes, biasChanges };
-  expectStatus(await send(request, 'PATCH', '/player/model/weights', { body }), 200, 'set the reference model');
 }
 
 /** A new context and page of a device. */
@@ -63,7 +46,7 @@ test.describe('E01 the whole walk-through in English', () => {
     'E01 teacher, pupil and projector in English: join, start, scored run with a decimal point, pause, projector link with lang=en',
     { tag: ['@stack', '@acceptance', '@lang'] },
     async ({ browser, session }) => {
-      test.setTimeout(180_000);
+      test.setTimeout(240_000);
       const contexts: BrowserContext[] = [];
       try {
         const teacher = await openPage(browser, contexts, devices['Desktop Chrome']);
@@ -101,8 +84,11 @@ test.describe('E01 the whole walk-through in English', () => {
         });
 
         await test.step('«Start scored run»: the score has one decimal and a point, no comma between digits on the page', async () => {
-          await setReferenceModel(pupil.context().request);
-          await pupil.reload();
+          // level 1 allows no weight editing: the demo pack (free) trains the model through the page, then the run ends in a score
+          await play.openTab('Мозок');
+          await play.startTraining().click();
+          await expect(play.trainingStatus('Training is complete')).toBeVisible({ timeout: WAIT.job });
+          await play.openTab('Карта');
           await play.startAttempt().click();
           await expect(play.resultCard()).toBeVisible({ timeout: WAIT.level1Run });
           await expect(play.resultCard().getByText(/^\d+\.\d$/).last()).toBeVisible();

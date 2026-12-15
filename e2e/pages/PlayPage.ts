@@ -11,6 +11,7 @@ const EN = {
   balance: 'Development points',
   start: /^Start scored run/,
   paused: 'Paused',
+  train: 'Start training',
 } as const;
 
 /**
@@ -211,7 +212,7 @@ export class PlayPage {
 
   /** The button «Почати навчання». */
   startTraining(): Locator {
-    return this.page.getByRole('button', { name: 'Почати навчання' });
+    return this.page.getByRole('button', { name: this.lang === 'en' ? EN.train : 'Почати навчання' });
   }
 
   /** The training status line («Триває навчання», «Навчання завершено», ...). */
