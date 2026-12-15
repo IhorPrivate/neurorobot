@@ -175,6 +175,15 @@ describe('ScreenPage', () => {
     expect(aliases(await screen.findByRole('table', { name: /Загальний рейтинг/ }))).toEqual(['P1', 'P2', 'P3']);
   });
 
+  // Red when `{lead}` is dropped from the `board === null` branch of ScreenBoard: the notice is gone with the board.
+  it('FC-02 cancelled with a failed leaderboard request still shows the notice and no table', async () => {
+    await mount(aScreenSession('CANCELLED'), null);
+
+    expect(await screen.findByText('Вчитель скасував заняття')).toBeInTheDocument();
+    expect(await screen.findByText('Поки що немає результатів')).toBeInTheDocument();
+    expect(screen.queryAllByRole('table')).toHaveLength(0);
+  });
+
   // Red when the session id, the token or a participant id is printed.
   it.each([
     ['lobby', () => aScreenSession('LOBBY'), () => null],
