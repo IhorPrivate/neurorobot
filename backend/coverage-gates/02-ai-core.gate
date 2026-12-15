@@ -1,0 +1,10 @@
+# feature/02-ai-core: logic classes of the ai module (records and port interfaces are not gated)
+ua.nure.neurorobot.ai.SeededRandom
+ua.nure.neurorobot.ai.NetworkParams
+ua.nure.neurorobot.ai.DenseNetwork
+ua.nure.neurorobot.ai.DenseModelFactory
+ua.nure.neurorobot.ai.DenseModelValidator
+ua.nure.neurorobot.ai.ReplayBuffer
+ua.nure.neurorobot.ai.DqnUpdate
+ua.nure.neurorobot.ai.TrainerStateCodec
+ua.nure.neurorobot.ai.DqnTrainer

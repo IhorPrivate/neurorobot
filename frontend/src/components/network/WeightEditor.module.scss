@@ -1,0 +1,114 @@
+@use '@/styles/mixins' as m;
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.title {
+  font-size: var(--font-size-l);
+}
+
+.value {
+  font-size: var(--font-size-xl);
+  font-variant-numeric: tabular-nums;
+
+  &[data-sign='positive'] {
+    color: var(--color-positive);
+  }
+
+  &[data-sign='negative'] {
+    color: var(--color-negative);
+  }
+}
+
+.slider {
+  display: block;
+
+  input {
+    @include m.touch-target;
+
+    width: 100%;
+  }
+}
+
+.visuallyHidden {
+  @include m.visually-hidden;
+}
+
+.range {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-s);
+}
+
+.reason {
+  color: var(--color-warning);
+}
+
+.error {
+  color: var(--color-negative);
+}
+
+.toggle,
+.primary,
+.secondary {
+  @include m.touch-target;
+
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+  cursor: pointer;
+
+  &:focus-visible {
+    @include m.focus-ring;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.primary {
+  color: var(--color-on-accent);
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.math {
+  padding: var(--space-3);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+}
+
+.rows {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+
+  dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.line {
+  margin-top: var(--space-2);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-s);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}

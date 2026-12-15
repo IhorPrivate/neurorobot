@@ -1,0 +1,28 @@
+.badge {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface);
+  border: 2px solid var(--color-accent);
+  border-radius: var(--radius-l);
+
+  &[data-size='l'] {
+    padding: var(--space-3) var(--space-5);
+
+    .value {
+      font-size: var(--font-size-3xl);
+    }
+  }
+}
+
+.value {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-s);
+}

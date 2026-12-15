@@ -1,0 +1,26 @@
+# build output
+backend/target/
+frontend/dist/
+frontend/coverage/
+e2e/playwright-report/
+e2e/test-results/
+node_modules/
+.yarn/*
+!.yarn/releases
+!.yarn/patches
+!.yarn/plugins
+.pnp.*
+# real environment files live outside the repository (Instructions/env)
+*.env
+# no secrets: the raised per-address limits of the end-to-end stack
+!e2e/stack.env
+!*.env.example
+# terraform
+.terraform/
+*.tfstate*
+*.tfvars
+!*.tfvars.example
+# ide
+.idea/
+*.iml
+.vscode/

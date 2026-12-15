@@ -1,0 +1,90 @@
+# Server block of the frontend container. The entrypoint of the nginx image replaces ${BACKEND_ORIGIN}
+# and ${NGINX_RESOLVER} (the only environment variables used here) and writes conf.d/default.conf.
+#   compose: BACKEND_ORIGIN=http://backend:8080   NGINX_RESOLVER=127.0.0.11       (Docker DNS)
+#   AWS:     BACKEND_ORIGIN=https://<domain>      NGINX_RESOLVER=169.254.169.253  (VPC DNS)
+# On AWS the load balancer sends /api/* and /ws straight to the backend; this proxy serves compose.
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+# The port the browser used: the one in the Host header, or the default port of the scheme.
+map $scheme $nr_default_port {
+    default 80;
+    https   443;
+}
+map $http_host $nr_forwarded_port {
+    default                        $nr_default_port;
+    "~:(?<nr_host_port>[0-9]+)$"   $nr_host_port;
+}
+
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+
+    # proxy_pass through a variable is resolved per request, so nginx starts while the backend is
+    # still down and follows a backend address that changes.
+    resolver ${NGINX_RESOLVER} valid=10s ipv6=off;
+    set $backend ${BACKEND_ORIGIN};
+
+    # Headers of every proxied request (a location that sets one of its own must repeat them all).
+    # This nginx is the first proxy the browser meets, so X-Forwarded-For is replaced, not extended:
+    # the backend keys its rate limits by this address and a client must not be able to choose it.
+    proxy_set_header Host              $http_host;
+    proxy_set_header X-Forwarded-For   $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Port  $nr_forwarded_port;
+    proxy_set_header X-Neurorobot-Proxy 1;
+    proxy_ssl_server_name on;
+
+    # Liveness of this container only; it does not ask the backend.
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # REST API. No path after $backend: the request URI passes unchanged.
+    location /api/ {
+        # a request this proxy already forwarded came back (BACKEND_ORIGIN points at ourselves): stop the loop
+        if ($http_x_neurorobot_proxy) { return 404; }
+        proxy_pass $backend;
+    }
+
+    # STOMP over WebSocket: one long-lived connection per browser.
+    location ~ ^/ws(/|$) {
+        if ($http_x_neurorobot_proxy) { return 404; }
+        proxy_pass $backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $http_host;
+        proxy_set_header X-Forwarded-For   $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Port  $nr_forwarded_port;
+        proxy_set_header X-Neurorobot-Proxy 1;
+        proxy_set_header Upgrade           $http_upgrade;
+        proxy_set_header Connection        $connection_upgrade;
+        proxy_read_timeout 1h;
+        proxy_send_timeout 1h;
+    }
+
+    # OpenAPI document and Swagger UI. The backend serves them only with NEUROROBOT_DOCS_ENABLED=true
+    # and refuses the paths otherwise.
+    location ~ ^/(v3/api-docs|swagger-ui) {
+        if ($http_x_neurorobot_proxy) { return 404; }
+        proxy_pass $backend;
+    }
+
+    # Files of the Vite build carry a content hash in their name: cache for ever, never fall back to index.html.
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files $uri =404;
+    }
+
+    # The SPA: every other path is a client-side route (/player/..., /admin/..., /screen/...).
+    location / {
+        add_header Cache-Control "no-cache";
+        try_files $uri /index.html;
+    }
+}

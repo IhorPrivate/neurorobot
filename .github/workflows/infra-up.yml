@@ -1,0 +1,191 @@
+name: infra-up
+
+# Brings the env stack of infra/terraform/env up for a given lifetime and deploys the images.
+# Skips with a notice while the repository variables are unset. Runbook: infra/README.md.
+on:
+  workflow_dispatch:
+    inputs:
+      ttl:
+        description: 'Lifetime: <n>h, <n>d or an RFC 3339 UTC time, at most 168h ahead'
+        type: string
+        required: true
+        default: '48h'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aws-env-demo
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      configured: ${{ steps.guard.outputs.configured }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the repository variables
+        id: guard
+        env:
+          AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: infra/scripts/guard.sh AWS_DEPLOY_ROLE_ARN AWS_REGION TF_STATE_BUCKET
+
+  up:
+    name: Up
+    needs: guard
+    if: needs.guard.outputs.configured == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment: aws
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+      TF_IN_AUTOMATION: '1'
+      TF_INPUT: '0'
+      TF_VAR_aws_region: ${{ vars.AWS_REGION }}
+      TF_VAR_domain_name: ${{ vars.DOMAIN_NAME }}
+      TF_VAR_image_tag: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compute the expiry time
+        id: ttl
+        env:
+          TTL_INPUT: ${{ inputs.ttl }}
+        run: |
+          ttl=$(infra/scripts/ttl-compute.sh "$TTL_INPUT")
+          echo "ttl=$ttl" >> "$GITHUB_OUTPUT"
+      - name: Assume the deploy role
+        id: credentials
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: infra-up-${{ github.run_id }}
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: '~1.14.0'
+          terraform_wrapper: false
+      - name: Environment names
+        id: names
+        run: |
+          account=$(aws sts get-caller-identity --query Account --output text)
+          infra/scripts/env-names.sh "$account" "$AWS_REGION" >> "$GITHUB_OUTPUT"
+      - name: Image references
+        id: refs
+        env:
+          REGISTRY: ${{ steps.names.outputs.registry }}
+        run: |
+          infra/scripts/image-refs.sh "$REGISTRY" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          echo "created=$(git log -1 --format=%cI)" >> "$GITHUB_OUTPUT"
+      - name: Terraform init
+        id: init
+        run: >-
+          terraform -chdir=infra/terraform/env init -input=false
+          -backend-config="bucket=$TF_STATE_BUCKET" -backend-config="region=$AWS_REGION"
+      - name: Create the ECR repositories
+        id: ecr
+        env:
+          TF_VAR_ttl: ${{ steps.ttl.outputs.ttl }}
+        run: >-
+          terraform -chdir=infra/terraform/env apply -auto-approve
+          -target=aws_ecr_repository.backend -target=aws_ecr_repository.frontend
+          -target=aws_ecr_lifecycle_policy.backend -target=aws_ecr_lifecycle_policy.frontend
+      - name: Log in to ECR
+        env:
+          REGISTRY: ${{ steps.names.outputs.registry }}
+        run: aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+      - name: Env files from the examples
+        run: |
+          for example in infra/compose/env/*.env.example; do
+            cp "$example" "${example%.example}"
+          done
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build and push the images
+        id: bake
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: ./infra/compose
+          files: docker-compose.yml
+          targets: backend,frontend
+          push: true
+          provenance: false
+          set: |
+            *.platform=linux/amd64
+            backend.tags=${{ steps.refs.outputs.backend_image }}
+            frontend.tags=${{ steps.refs.outputs.frontend_image }}
+            *.args.VERSION=${{ github.sha }}
+            *.args.REVISION=${{ github.sha }}
+            *.args.CREATED=${{ steps.refs.outputs.created }}
+            backend.cache-from=type=gha,scope=backend
+            frontend.cache-from=type=gha,scope=frontend
+            backend.cache-to=type=gha,scope=backend,mode=max,ignore-error=true
+            frontend.cache-to=type=gha,scope=frontend,mode=max,ignore-error=true
+      # A role session lasts one hour and the job up to 90 minutes: a fresh session before apply and before the waits
+      - name: Assume the deploy role again
+        id: credentials-apply
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: infra-up-${{ github.run_id }}
+      - name: Terraform apply
+        id: apply
+        env:
+          TF_VAR_ttl: ${{ steps.ttl.outputs.ttl }}
+        run: terraform -chdir=infra/terraform/env apply -auto-approve
+      - name: Read the Terraform outputs
+        id: outputs
+        run: |
+          terraform -chdir=infra/terraform/env output -json > "$RUNNER_TEMP/outputs.json"
+          for pair in app_url=app_url cluster=ecs_cluster_name backend_service=backend_service_name frontend_service=frontend_service_name; do
+            value=$(jq -r ".${pair#*=}.value // empty" "$RUNNER_TEMP/outputs.json")
+            if [ -z "$value" ]; then
+              echo "::error::terraform output ${pair#*=} is missing"
+              exit 1
+            fi
+            echo "${pair%%=*}=$value" >> "$GITHUB_OUTPUT"
+          done
+      # A fresh session for the waits and the health check (up to 35 minutes)
+      - name: Assume the deploy role again
+        id: credentials-wait
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: infra-up-${{ github.run_id }}
+      - name: Wait for the backend service
+        id: wait-backend
+        env:
+          CLUSTER: ${{ steps.outputs.outputs.cluster }}
+          SERVICE: ${{ steps.outputs.outputs.backend_service }}
+        run: infra/scripts/wait-service.sh "$CLUSTER" "$SERVICE" - 1200
+      - name: Wait for the frontend service
+        id: wait-frontend
+        env:
+          CLUSTER: ${{ steps.outputs.outputs.cluster }}
+          SERVICE: ${{ steps.outputs.outputs.frontend_service }}
+        run: infra/scripts/wait-service.sh "$CLUSTER" "$SERVICE" - 600
+      - name: Health check of the public address
+        id: health
+        env:
+          APP_URL: ${{ steps.outputs.outputs.app_url }}
+        run: infra/scripts/health-check.sh "$APP_URL" 30 10
+      - name: Summary
+        env:
+          APP_URL: ${{ steps.outputs.outputs.app_url }}
+          TTL: ${{ steps.ttl.outputs.ttl }}
+        run: |
+          {
+            echo "### infra-up"
+            echo "- URL: $APP_URL"
+            echo "- expires (UTC): $TTL"
+            echo "- commit: $GITHUB_SHA"
+          } >> "$GITHUB_STEP_SUMMARY"

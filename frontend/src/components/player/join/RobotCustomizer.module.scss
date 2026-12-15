@@ -1,0 +1,62 @@
+@use '@/styles/mixins' as m;
+
+.customizer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.preview {
+  display: flex;
+  justify-content: center;
+}
+
+.group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-weight: var(--font-weight-medium);
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.option {
+  position: relative;
+  display: inline-flex;
+}
+
+.input {
+  @include m.visually-hidden;
+}
+
+.pill {
+  @include m.touch-target;
+
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.input:checked + .pill {
+  color: var(--color-on-accent);
+  font-weight: var(--font-weight-bold);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.input:focus-visible + .pill {
+  @include m.focus-ring;
+}

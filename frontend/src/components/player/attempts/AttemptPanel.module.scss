@@ -1,0 +1,21 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.step {
+  margin: 0;
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.action {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-regular);
+}
+
+.note {
+  margin: 0;
+  color: var(--color-text-muted);
+}

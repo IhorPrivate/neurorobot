@@ -1,0 +1,14 @@
+{
+  "app_url": { "sensitive": false, "type": "string", "value": "http://neurorobot-demo-1234567890.eu-central-1.elb.amazonaws.com" },
+  "aws_region": { "sensitive": false, "type": "string", "value": "eu-central-1" },
+  "backend_service_name": { "sensitive": false, "type": "string", "value": "neurorobot-demo-backend" },
+  "bastion_instance_id": { "sensitive": false, "type": "string", "value": "i-0123456789abcdef0" },
+  "db_address": { "sensitive": false, "type": "string", "value": "neurorobot-demo.cabcdefghijk.eu-central-1.rds.amazonaws.com" },
+  "db_name": { "sensitive": false, "type": "string", "value": "neurorobot" },
+  "db_port": { "sensitive": false, "type": "number", "value": 5432 },
+  "db_secret_arn": { "sensitive": false, "type": "string", "value": "arn:aws:secretsmanager:eu-central-1:123456789012:secret:rds!db-0a1b2c3d-1111-2222-3333-444455556666-GhIjKl" },
+  "db_username": { "sensitive": false, "type": "string", "value": "neurorobot" },
+  "dump_bucket": { "sensitive": false, "type": "string", "value": "neurorobot-dumps-123456789012" },
+  "ecs_cluster_name": { "sensitive": false, "type": "string", "value": "neurorobot-demo" },
+  "ttl": { "sensitive": false, "type": "string", "value": "2026-12-12T10:00:00Z" }
+}

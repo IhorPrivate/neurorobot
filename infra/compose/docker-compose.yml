@@ -1,0 +1,49 @@
+# NeuroRobot on one machine: postgres <- backend <- frontend (nginx: the SPA, /api and /ws).
+# Thin on purpose: ports, users, health checks and commands live in the Dockerfiles, so that compose
+# and ECS run the same images with the same behaviour.
+#
+#   cp env/postgres.env.example env/postgres.env   (the same for backend and frontend), or point
+#   ENV_DIR at a directory that holds the three real files (absolute path, e.g. ../Instructions/env)
+#   docker compose -f infra/compose/docker-compose.yml up -d --build --wait
+#   open http://localhost:8088
+name: neurorobot
+
+services:
+  postgres:
+    build:
+      context: ../..
+      dockerfile: infra/docker/postgres/Dockerfile
+    image: ${REGISTRY:-local}/neurorobot-postgres:${IMAGE_TAG:-dev}
+    env_file:
+      - ${ENV_DIR:-./env}/postgres.env
+    volumes:
+      # PostgreSQL 18 keeps its data in /var/lib/postgresql/18/docker: mount the parent, not .../data
+      - pgdata:/var/lib/postgresql
+
+  backend:
+    build:
+      context: ../..
+      dockerfile: infra/docker/backend/Dockerfile
+    image: ${REGISTRY:-local}/neurorobot-backend:${IMAGE_TAG:-dev}
+    env_file:
+      - ${ENV_DIR:-./env}/backend.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ../..
+      dockerfile: infra/docker/frontend/Dockerfile
+    image: ${REGISTRY:-local}/neurorobot-frontend:${IMAGE_TAG:-dev}
+    env_file:
+      - ${ENV_DIR:-./env}/frontend.env
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      # the only published port; NEUROROBOT_PUBLIC_BASE_URL in backend.env names the same address
+      - "8088:8080"
+
+volumes:
+  pgdata: {}

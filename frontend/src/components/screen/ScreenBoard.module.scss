@@ -1,0 +1,88 @@
+@use '@/styles/mixins' as m;
+
+.empty {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  text-align: center;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.overall {
+  min-width: 0;
+
+  @include m.reduced-motion-safe {
+    animation: page-in var(--duration-normal) ease-out;
+  }
+}
+
+.page {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  text-align: right;
+}
+
+.nominations {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@include m.mq(projector) {
+  .empty {
+    grid-column: 1 / -1;
+    font-size: var(--font-size-3xl);
+  }
+
+  .page {
+    font-size: var(--font-size-xl);
+  }
+
+  // The one wrapper for foreign markup: the cells of the ui-kit `LeaderboardTable` (feature 05)
+  // stay on one line, so a row keeps one line height and a nomination table keeps to its column.
+  // Place and score shrink to their content (whatever the font); player and robot take the rest
+  // (`max-width: 0` lets them end in an ellipsis instead of widening the table).
+  .overall,
+  .nominations {
+    th,
+    td {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    th:first-child,
+    th:last-child {
+      width: 1%;
+    }
+
+    td:nth-child(2),
+    td:nth-child(3) {
+      max-width: 0;
+    }
+  }
+
+  // The robot is named in the overall table; the nominations give its column to the whole alias.
+  .nominations {
+    th:nth-child(3),
+    td:nth-child(3) {
+      display: none;
+    }
+  }
+}

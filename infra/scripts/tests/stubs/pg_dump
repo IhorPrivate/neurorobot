@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Test stub of pg_dump: see stub-lib.bash. `--version` answers from pg_dump.version.<k>;
+# a dump writes pg_dump.dump.<k> (default: five bytes) to stdout and exits with its code.
+set -uo pipefail
+here="$(dirname "${BASH_SOURCE[0]}")"
+source "$here/stub-lib.bash"
+
+stub_log "pg_dump $*"
+if [[ "${1:-}" == "--version" ]]; then
+  stub_answer "pg_dump.version"
+fi
+if stub_next "pg_dump.dump" 2> /dev/null; then
+  if [[ -e "$STUB_FILE" ]]; then
+    cat "$STUB_FILE"
+  else
+    printf 'PGDMP'
+  fi
+  exit "$STUB_CODE"
+fi
+printf 'PGDMP'

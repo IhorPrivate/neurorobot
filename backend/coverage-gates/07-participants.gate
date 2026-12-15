@@ -1,0 +1,12 @@
+# feature 07 participants
+ua.nure.neurorobot.participants.service.Default*
+ua.nure.neurorobot.participants.service.StateHead*
+ua.nure.neurorobot.participants.service.ParticipantMapper*
+ua.nure.neurorobot.participants.service.AliasPolicy*
+ua.nure.neurorobot.participants.service.ParticipantStatusPublisher*
+ua.nure.neurorobot.participants.service.SessionProgressListener*
+ua.nure.neurorobot.participants.service.Presence*
+ua.nure.neurorobot.auth.service.DefaultParticipantAuthService*
+ua.nure.neurorobot.auth.service.ParticipantTokenAuthenticator*
+ua.nure.neurorobot.auth.service.ParticipantCredentialRevoker*
+ua.nure.neurorobot.sync.service.DefaultPlayerSnapshotService*

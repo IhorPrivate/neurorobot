@@ -1,0 +1,116 @@
+@use '@/styles/mixins' as m;
+
+.root {
+  --robot-body: var(--color-accent);
+
+  overflow: visible;
+
+  &[data-body='SKY'] {
+    --robot-body: var(--color-accent);
+  }
+
+  &[data-body='TEAL'] {
+    --robot-body: color-mix(in srgb, var(--color-accent) 50%, var(--color-positive));
+  }
+
+  &[data-body='MINT'] {
+    --robot-body: var(--color-positive);
+  }
+
+  &[data-body='VIOLET'] {
+    --robot-body: color-mix(in srgb, var(--color-accent) 55%, var(--color-negative));
+  }
+
+  &[data-body='AMBER'] {
+    --robot-body: var(--color-warning);
+  }
+
+  &[data-body='CORAL'] {
+    --robot-body: var(--color-negative);
+  }
+
+  &[data-state='PAUSED'] {
+    opacity: 0.6;
+  }
+}
+
+.body {
+  fill: var(--robot-body);
+  stroke: var(--color-bg);
+  stroke-width: 2;
+}
+
+.nose {
+  fill: var(--color-bg);
+}
+
+.eye {
+  fill: var(--color-bg);
+}
+
+.stroke {
+  stroke: var(--color-bg);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.label {
+  fill: var(--color-text);
+  font-size: 11px;
+  paint-order: stroke;
+  stroke: var(--color-bg);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.motion {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@include m.reduced-motion-safe {
+  .root[data-state='MOVING'] .motion {
+    animation: bob var(--duration-normal) ease-in-out infinite alternate;
+  }
+
+  .root[data-state='THINKING'] .motion,
+  .root[data-state='TRAINING'] .motion {
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+
+  .root[data-state='SUCCESS'] .motion {
+    animation: pop 0.6s ease-out 2;
+  }
+
+  .root[data-state='MISTAKE'] .motion {
+    animation: shake 0.4s ease-in-out 2;
+  }
+}
+
+@keyframes bob {
+  to {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+@keyframes pop {
+  50% {
+    transform: scale(1.2);
+  }
+}
+
+@keyframes shake {
+  25% {
+    transform: translateX(-3px);
+  }
+
+  75% {
+    transform: translateX(3px);
+  }
+}

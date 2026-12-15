@@ -1,0 +1,18 @@
+# Fallback for a build that names no Dockerfile of infra/docker. The images of this repository use
+# the allow-list beside their Dockerfile (infra/docker/<name>/Dockerfile.dockerignore), which
+# BuildKit prefers to this file.
+.git
+.github
+.claude
+.idea
+.vscode
+docs
+e2e
+tools
+**/node_modules
+**/target
+**/dist
+**/coverage
+**/.yarn
+**/*.env
+infra/terraform

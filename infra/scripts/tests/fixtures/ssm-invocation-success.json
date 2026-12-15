@@ -1,0 +1,10 @@
+{
+  "CommandId": "5a1b2c3d-1111-2222-3333-444455556666",
+  "InstanceId": "i-0123456789abcdef0",
+  "DocumentName": "AWS-RunShellScript",
+  "Status": "Success",
+  "StatusDetails": "Success",
+  "ResponseCode": 0,
+  "StandardOutputContent": "pg_dump major 18, server major 18\ndump uploaded: s3://neurorobot-dumps-123456789012/dumps/demo/20261210T100000Z.dump (1234 bytes)\n",
+  "StandardErrorContent": ""
+}

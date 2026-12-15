@@ -1,0 +1,15 @@
+{
+  "LoadBalancers": [
+    {
+      "LoadBalancerArn": "arn:aws:elasticloadbalancing:eu-central-1:123456789012:loadbalancer/app/neurorobot-demo/50dc6c495c0c9188",
+      "DNSName": "neurorobot-demo-1234567890.eu-central-1.elb.amazonaws.com",
+      "CanonicalHostedZoneId": "Z215JYRZR1TBD5",
+      "CreatedTime": "2026-12-10T09:00:00.000000+00:00",
+      "LoadBalancerName": "neurorobot-demo",
+      "Scheme": "internet-facing",
+      "Type": "application",
+      "State": { "Code": "active" },
+      "IpAddressType": "ipv4"
+    }
+  ]
+}

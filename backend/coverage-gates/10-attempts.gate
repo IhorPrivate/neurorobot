@@ -1,0 +1,11 @@
+# feature 10 attempts
+ua.nure.neurorobot.simulation.GreedySimulationRunner
+ua.nure.neurorobot.attempts.service.*
+ua.nure.neurorobot.attempts.config.AttemptsConfig
+!ua.nure.neurorobot.attempts.service.AttemptTotals
+!ua.nure.neurorobot.attempts.service.TickTarget
+!ua.nure.neurorobot.attempts.service.TickOutcome
+# four ticker branches no input reaches: the synthetic default of the exhaustive outcome switch, the cancelled-run guard
+# at the top of a tick, the null-future guard of park and the cancelled-old guard of start (races of the pool);
+# floor = (36 - 4) / 36 = 88.9 %, so 88
+ua.nure.neurorobot.attempts.service.AttemptTicker branches=88
