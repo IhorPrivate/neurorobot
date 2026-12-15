@@ -121,10 +121,10 @@ export class PlayPage {
     return this.page.getByText(`Твій робот: ${robotName}`);
   }
 
-  /** The button «Готово» (or «Ще не готово» once ready). */
+  /** The button «Готово» (or «Я ще готуюся» once ready). */
   readyButton(): Locator {
     this.ukOnly('readyButton');
-    return this.page.getByRole('button', { name: /^(Готово|Ще не готово)$/ });
+    return this.page.getByRole('button', { name: /^(Готово|Я ще готуюся)$/ });
   }
 
   // ---- attempt panel (tab «Карта») -------------------------------------------------------------

@@ -107,7 +107,7 @@ test.describe('A47-1 a whole lesson', () => {
               await join.startButton().click();
               await expect(play(index).robotLine(name.robotName)).toBeVisible();
               await play(index).readyButton().click();
-              await expect(play(index).readyButton()).toHaveText('Ще не готово');
+              await expect(play(index).readyButton()).toHaveText('Я ще готуюся');
             }),
           );
           for (const { alias } of names) await expect(home.participant(alias)).toContainText('Готово', { timeout: WAIT.live * 3 });
