@@ -130,7 +130,7 @@ yarn report                  # open the HTML report of the last run
   `E2E_BASE_URL=http://localhost:5173 yarn test --grep @page`.
 - `fixtures/roles.ts` gives a test one browser context per role (teacher, pupils, projector);
   `fixtures/api.ts` arranges sessions through REST; `pages/` holds page objects.
-- A failed test keeps its screenshot and video; a retried test (CI) also keeps a trace. All of it is
+- A failed test keeps its screenshot, video and trace. All of it is
   in the HTML report, which CI uploads as the artifact `playwright-report`.
 
 **The acceptance project.** The cases of the 18 acceptance points (`e2e/tests/acceptance/`) run in the
@@ -151,7 +151,7 @@ yarn lint                    # ESLint with eslint-plugin-playwright (no waitForT
   join 40, recover 40, lookup 90 a minute) fit one class but not the whole suite. `e2e/stack.env` raises those four;
   CI appends it to `backend.env`. For a local stack do the same before `docker compose up`:
   `cat e2e/stack.env >> infra/compose/env/backend.env` (the defaults in `application.yaml` stay).
-- **Retries.** `E2E_RETRIES=n` sets them (CI runs with 1, a local run with 0; the sabotage rounds set 0).
+- **Retries.** None, in CI and locally: a flaky case fails the run. `E2E_RETRIES=n` sets them for a manual run.
 - **When CI runs it.** On pushes to `develop` and `main` (and `sabotage/16-*` gate rounds), on pull
   requests into `main` and on pull requests that change `e2e/**`, `infra/**` or `.github/workflows/ci.yml`.
   Every other pull request runs the smoke and fit specs only (`--project=mobile-portrait --project=desktop`).

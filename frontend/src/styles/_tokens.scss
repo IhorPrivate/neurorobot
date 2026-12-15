@@ -83,10 +83,11 @@ $durations: (
 );
 
 // Mobile portrait is the base (360 x 640); widen with min-width only.
+// projector: from an XGA (4:3) projector, 1024x768, upwards; /screen scales 1rem with the viewport.
 $breakpoints: (
   tablet: 600px,
   desktop: 960px,
-  projector: 1280px,
+  projector: 1024px,
 );
 
 // Smallest size of anything a finger must hit.

@@ -4,7 +4,7 @@ import { ScreenPage } from '../../pages/ScreenPage';
 
 /*
  * Rows T49 to T53 of the feature 15 test plan: every view of the projector fits the viewport,
- * from 1280x720 to 2560x1440, with 20 pupils and 20-character names. Layout needs a real browser.
+ * from 1024x768 (4:3) to 2560x1440, with 20 pupils and 20-character names. Layout needs a real browser.
  * The projector sizes run in the desktop project (a phone viewport is not a projector).
  */
 
@@ -12,6 +12,8 @@ const SESSION_ID = '0b6f6b8e-9f0c-4f0e-8a51-2f3a5c1d7e90';
 const TOKEN = 'T0kenAbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-';
 const PUPILS = 20;
 const SIZES = [
+  { width: 1024, height: 768 },
+  { width: 1400, height: 1050 },
   { width: 1280, height: 720 },
   { width: 1366, height: 768 },
   { width: 1920, height: 1080 },
@@ -96,6 +98,8 @@ interface Scene {
   successful?: number;
   /** False: the socket is not stubbed and is refused, so the banner `Подключаемся…` shows. */
   socket?: boolean;
+  /** `token`: opens with `#token=` and the access call answers `SCREEN_TOKEN_INVALID`; `cookie`: opens without a fragment and the session call answers `UNAUTHENTICATED` (both 401). */
+  refuse?: 'token' | 'cookie';
 }
 
 /** Stubs `/api/v1/**` (and, unless refused, the STOMP socket) and opens the projector with a fake clock. */
@@ -106,6 +110,12 @@ async function openScene(page: Page, scene: Scene): Promise<ScreenPage> {
     const path = new URL(route.request().url()).pathname;
     const send = (body: unknown): Promise<void> =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    const refuse = (code: string): Promise<void> => {
+      const problem = { type: 'urn:neurorobot:problem:x', title: code, status: 401, code };
+      return route.fulfill({ status: 401, contentType: 'application/problem+json', body: JSON.stringify(problem) });
+    };
+    if (scene.refuse === 'token' && path.endsWith('/access')) return refuse('SCREEN_TOKEN_INVALID');
+    if (scene.refuse === 'cookie' && path.endsWith('/session')) return refuse('UNAUTHENTICATED');
     if (path.endsWith('/session')) return send(screenSession(scene.status, scene.paused));
     if (path.endsWith('/leaderboard')) return send(board(final, scene.tied === true, scene.successful));
     return send({});
@@ -118,7 +128,7 @@ async function openScene(page: Page, scene: Scene): Promise<ScreenPage> {
     });
   }
   const screen = new ScreenPage(page);
-  await screen.open(SESSION_ID, TOKEN);
+  await screen.open(SESSION_ID, scene.refuse === 'cookie' ? undefined : TOKEN);
   return screen;
 }
 
@@ -133,6 +143,25 @@ async function expectInside(page: Page, target: Locator): Promise<void> {
   expect(box.y).toBeGreaterThanOrEqual(-0.5);
   expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 0.5);
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 0.5);
+}
+
+/** The computed layout: root font size, the columns of `main` (none: empty) and the height of the first overall row. */
+interface LayoutFacts {
+  rem: number;
+  columns: number[];
+  rowHeight: number;
+}
+
+function layoutFacts(page: Page): Promise<LayoutFacts> {
+  return page.evaluate(() => {
+    const columns = getComputedStyle(document.querySelector('main') ?? document.body).gridTemplateColumns;
+    const row = document.querySelector('table tbody tr');
+    return {
+      rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
+      columns: columns === 'none' ? [] : columns.split(' ').map(parseFloat),
+      rowHeight: row?.getBoundingClientRect().height ?? -1,
+    };
+  });
 }
 
 /** `main` neither scrolls nor clips, in both directions. */
@@ -219,6 +248,37 @@ test.describe('projector fit', { tag: '@page' }, () => {
         await expectBoardFits(page, 10, 'Страница 2 из 2');
       });
 
+      // Red when the size gets the phone layout (16 px root, no grid) or the grid, padding or row height move.
+      test('F20-01 the live board has the projector sizes: rem, two columns, one-line rows', async ({ page }) => {
+        const screen = await openScene(page, { status: 'ACTIVE' });
+
+        await expect(screen.text('Страница 1 из 2')).toBeVisible();
+        const facts = await layoutFacts(page);
+        const rem = Math.min(size.height / 76, size.width / 120);
+        const inner = size.width - 8 * rem;
+        expect(facts.rem).toBeCloseTo(rem, 2);
+        expect(facts.columns).toHaveLength(2);
+        expect(facts.columns[0] ?? -1).toBeCloseTo((inner * 2) / 3, 1);
+        expect(facts.columns[1] ?? -1).toBeCloseTo(inner / 3, 1);
+        expect(facts.rowHeight).toBeCloseTo(3.75 * rem + 1, 0);
+      });
+
+      for (const refuse of ['token', 'cookie'] as const) {
+        // Red when the notice leaves projector type (font-size is not 3 x rem) or overflows `main`.
+        test(`F20-03 the "${refuse === 'token' ? 'link invalid' : 'not connected'}" notice fits in projector type`, async ({ page }) => {
+          const screen = await openScene(page, { status: 'ACTIVE', refuse });
+          const notice = refuse === 'token' ? screen.tokenInvalid() : screen.notConnected();
+
+          await expect(notice).toBeVisible();
+          await expectMainFits(page);
+          await expectInside(page, notice);
+          await expectInside(page, screen.title());
+          const { rem } = await layoutFacts(page);
+          const fontSize = await notice.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+          expect(fontSize).toBeCloseTo(3 * rem, 1);
+        });
+      }
+
       for (const socket of [true, false]) {
         test(`T51 the paused board fits with the pause banner${socket ? '' : ' and the refused-socket banner'}`, async ({ page }) => {
           const screen = await openScene(page, { status: 'ACTIVE', paused: true, socket });
@@ -304,6 +364,20 @@ test.describe('projector fit', { tag: '@page' }, () => {
       }
     });
   }
+
+  test.describe('1023x768 below the breakpoint', () => {
+    test.use({ viewport: { width: 1023, height: 768 } });
+
+    // Red when the breakpoint moves below 1024 px: the root font size and the grid change.
+    test('F20-02 one column and 16 px type below 1024 px', async ({ page }) => {
+      const screen = await openScene(page, { status: 'ACTIVE' });
+
+      await expect(screen.text('Страница 1 из 2')).toBeVisible();
+      const facts = await layoutFacts(page);
+      expect(facts.rem).toBe(16);
+      expect(facts.columns).toEqual([]);
+    });
+  });
 
   test.describe('phone 390x844', () => {
     test.use({ viewport: { width: 390, height: 844 } });
