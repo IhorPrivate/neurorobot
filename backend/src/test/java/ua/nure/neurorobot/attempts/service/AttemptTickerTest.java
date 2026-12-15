@@ -114,7 +114,7 @@ class AttemptTickerTest {
     }
 
     @Test
-    @DisplayName("T26 start twice makes one run; FINISHED, STOPPED and an optimistic-lock failure cancel the run and remove it")
+    @DisplayName("T26 start twice makes one run; FINISHED and STOPPED cancel the run and remove it")
     void start_twiceMakesOneRun_andEndingOutcomesRemoveIt() throws Exception {
         // red when put replaces compute (the second schedule runs beside the first: two ticks overlap)
         AtomicInteger inside = new AtomicInteger();
@@ -142,7 +142,6 @@ class AttemptTickerTest {
         // ending outcomes
         TickTarget finished = target(UUID.randomUUID());
         TickTarget stopped = target(UUID.randomUUID());
-        TickTarget locked = target(UUID.randomUUID());
         TickProcessor endingProcessor = mock(TickProcessor.class);
         AttemptTicker second = new AttemptTicker(endingProcessor, models, sessions,
                 new DefaultSessionClock(Clock.fixed(AttemptTestData.NOW, ZoneOffset.UTC)), attempts, directory, worldConfig,
@@ -154,20 +153,15 @@ class AttemptTickerTest {
                 if (t.attemptId().equals(finished.attemptId())) {
                     return TickOutcome.FINISHED;
                 }
-                if (t.attemptId().equals(stopped.attemptId())) {
-                    return TickOutcome.STOPPED;
-                }
-                throw new ObjectOptimisticLockingFailureException(ua.nure.neurorobot.attempts.model.Attempt.class, t.attemptId());
+                return TickOutcome.STOPPED;
             });
             second.start(finished);
             second.start(stopped);
-            second.start(locked);
 
-            await("all three runs removed", () -> second.liveRuns() == 0);
+            await("both runs removed", () -> second.liveRuns() == 0);
             assertThat(ticksOf(finished)).isEqualTo(1);
             assertThat(ticksOf(stopped)).isEqualTo(1);
-            assertThat(ticksOf(locked)).isEqualTo(1);
-            assertThat(quietFor(200, () -> ticksOf(finished) + ticksOf(stopped) + ticksOf(locked) != 3)).isTrue();
+            assertThat(quietFor(200, () -> ticksOf(finished) + ticksOf(stopped) != 2)).isTrue();
         } finally {
             second.stop();
         }
@@ -182,6 +176,7 @@ class AttemptTickerTest {
         UUID other = UUID.randomUUID();
         TickTarget inPaused = target(paused);
         TickTarget inOther = target(other);
+        when(sessions.state(paused)).thenReturn(PAUSED); // the pause is in force: the re-check after onPaused restarts nothing
         ticker.start(inPaused);
         ticker.start(inOther);
         await("both run", () -> ticksOf(inPaused) >= 2 && ticksOf(inOther) >= 2);
@@ -208,6 +203,142 @@ class AttemptTickerTest {
         await("the resumed run ticks", () -> ticksOf(inPaused) > pausedAfter);
         assertThat(ticker.liveRuns()).isEqualTo(2);
         assertThat(seenIntervals.get(inPaused.attemptId())).isEqualTo(50);
+    }
+
+    @Test
+    @DisplayName("U1 an optimistic-lock failure is a failed tick: the run stays live and ticks again; a CONTINUE resets the count; three in a row park it with one ERROR")
+    void tick_whenOptimisticLockFails_isRetriedAndParkedAfterThreeInARow() throws Exception {
+        // red when the optimistic catch parks the run at once (it would be removed after one tick, not after the sixth call)
+        ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory
+                .getLogger(AttemptTicker.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            AtomicInteger calls = new AtomicInteger();
+            // locked, locked, ok, locked, locked, locked: six calls in all, then parked
+            TickTarget target = target(UUID.randomUUID());
+            when(processor.tick(any(TickTarget.class), any(ModelSnapshot.class))).thenAnswer(invocation -> {
+                int n = calls.incrementAndGet();
+                if (n == 3) {
+                    return TickOutcome.CONTINUE;
+                }
+                throw new ObjectOptimisticLockingFailureException(Attempt.class, target.attemptId());
+            });
+
+            ticker.start(target);
+
+            await("the run is still live after the first failure", () -> calls.get() >= 2);
+            assertThat(ticker.liveRuns()).isEqualTo(1);
+            await("run parked", () -> ticker.liveRuns() == 0);
+            assertThat(calls.get()).isEqualTo(6);
+            assertThat(quietFor(200, () -> calls.get() != 6)).isTrue();
+            long errors = appender.list.stream().filter(e -> e.getLevel() == ch.qos.logback.classic.Level.ERROR).count();
+            assertThat(errors).isEqualTo(1L);
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
+    @Test
+    @DisplayName("U2 after onPaused a session that can advance restarts its parked runs on the pool; a session still paused restarts nothing")
+    void onPaused_restartsTheParkedRuns_onlyWhenTheSessionCanAdvance() throws Exception {
+        // red when the pool.execute(restartAllIfAdvancing) block is deleted from onPaused (liveRuns stays at 1)
+        answer(n -> TickOutcome.CONTINUE);
+        UUID advancing = UUID.randomUUID();
+        UUID frozen = UUID.randomUUID();
+        TickTarget a = target(advancing);
+        TickTarget b = target(advancing);
+        TickTarget c = target(frozen);
+        when(sessions.state(advancing)).thenReturn(ACTIVE);
+        when(sessions.state(frozen)).thenReturn(PAUSED);
+        ticker.start(a);
+        ticker.start(b);
+        ticker.start(c);
+        await("all run", () -> ticksOf(a) >= 2 && ticksOf(b) >= 2 && ticksOf(c) >= 2);
+
+        // a resume has committed before the listener of the pause ran: the session can advance
+        ticker.onPaused(new SessionPaused(advancing, UUID.randomUUID(), 6L, AttemptTestData.NOW));
+
+        await("the parked runs are started again", () -> ticker.liveRuns() == 3);
+        int aNow = ticksOf(a);
+        int bNow = ticksOf(b);
+        await("they tick again", () -> ticksOf(a) >= aNow + 2 && ticksOf(b) >= bNow + 2);
+
+        // the session is still paused: its run stays parked
+        ticker.onPaused(new SessionPaused(frozen, UUID.randomUUID(), 7L, AttemptTestData.NOW));
+
+        await("the other runs go on", () -> ticksOf(a) >= aNow + 6);
+        int cAfter = ticksOf(c);
+        assertThat(quietFor(200, () -> ticksOf(c) != cAfter)).isTrue();
+        assertThat(ticker.liveRuns()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("U3 onPaused without a live run reads no state; a failing re-check is contained and leaves the pool usable; after the pool is shut down onPaused is ignored")
+    void onPaused_withoutRuns_failingRecheck_andShutPool_areContained() throws Exception {
+        // red when the parked.isEmpty() return is dropped (state is read) or the try/catch of the re-check is dropped (the exception escapes)
+        UUID empty = UUID.randomUUID();
+        ticker.onPaused(new SessionPaused(empty, UUID.randomUUID(), 6L, AttemptTestData.NOW));
+        org.mockito.Mockito.verify(sessions, org.mockito.Mockito.never()).state(empty);
+        assertThat(ticker.liveRuns()).isZero();
+
+        // a re-check whose state read throws: logged, nothing escapes, the pool still works
+        answer(n -> TickOutcome.CONTINUE);
+        UUID broken = UUID.randomUUID();
+        CountDownLatch recheck = new CountDownLatch(1);
+        when(sessions.state(broken)).thenAnswer(invocation -> {
+            recheck.countDown();
+            throw new IllegalStateException("session gone");
+        });
+        TickTarget inBroken = target(broken);
+        ticker.start(inBroken);
+        await("the run ticks", () -> ticksOf(inBroken) >= 1);
+        ticker.onPaused(new SessionPaused(broken, UUID.randomUUID(), 6L, AttemptTestData.NOW));
+        assertThat(recheck.await(10, TimeUnit.SECONDS)).as("the re-check ran").isTrue();
+        assertThat(ticker.liveRuns()).isZero();
+        TickTarget later = target(UUID.randomUUID());
+        ticker.start(later);
+        await("a later run still ticks", () -> ticksOf(later) >= 2);
+
+        // the pool is shut down while a run is still registered: onPaused parks it and ignores the rejected re-check
+        UUID shut = UUID.randomUUID();
+        ticker.start(target(shut));
+        assertThat(ticker.liveRuns()).isEqualTo(2);
+        ((java.util.concurrent.ScheduledThreadPoolExecutor) org.springframework.test.util.ReflectionTestUtils
+                .getField(ticker, "pool")).shutdownNow();
+        ticker.onPaused(new SessionPaused(shut, UUID.randomUUID(), 7L, AttemptTestData.NOW));
+        assertThat(ticker.liveRuns()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("U4 resumeSession starts the other attempts when the stage of one cannot be read: three RUNNING attempts, the second throws, two runs live")
+    void resumeSession_whenOneAttemptFails_startsTheOthers() throws Exception {
+        // red when the per-attempt try/catch is removed (the exception leaves the method and only the first is started)
+        answer(n -> TickOutcome.CONTINUE);
+        UUID session = UUID.randomUUID();
+        UUID p1 = UUID.randomUUID();
+        UUID p2 = UUID.randomUUID();
+        UUID p3 = UUID.randomUUID();
+        Attempt first = AttemptTestData.attempt(UUID.randomUUID(), p1, 1, 1);
+        Attempt second = AttemptTestData.attempt(UUID.randomUUID(), p2, 2, 1);
+        Attempt third = AttemptTestData.attempt(UUID.randomUUID(), p3, 1, 1);
+        first.setModelId(model.id());
+        second.setModelId(model.id());
+        third.setModelId(model.id());
+        when(sessions.state(session)).thenReturn(ACTIVE);
+        when(directory.idsBySession(session)).thenReturn(List.of(p1, p2, p3));
+        when(attempts.findByParticipantIdInAndStatus(List.of(p1, p2, p3), AttemptStatus.RUNNING))
+                .thenReturn(List.of(first, second, third));
+        when(worldConfig.getStageDefinition(AttemptTestData.WORLD_KEY, AttemptTestData.WORLD_VERSION, 2))
+                .thenThrow(new IllegalStateException("no such stage"));
+
+        ticker.resumeSession(session);
+
+        assertThat(ticker.liveRuns()).isEqualTo(2);
+        await("the first and the third tick", () -> ticks.containsKey(first.getId()) && ticks.containsKey(third.getId()));
+        assertThat(ticks).doesNotContainKey(second.getId());
     }
 
     @Test
