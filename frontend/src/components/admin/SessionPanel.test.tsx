@@ -115,6 +115,23 @@ describe('SessionPanel creation', () => {
     expect(button(ADMIN_TEXTS.PANEL.CREATE)).toBeDisabled();
   });
 
+  // Red when the failed branch is dropped: a network error would read "no worlds installed".
+  it('FT-7 a failed worlds load disables create with the load-error reason; an empty list gives NO_WORLDS', async () => {
+    vi.mocked(listWorlds).mockRejectedValue(aProblem('INTERNAL_ERROR', 500));
+    const failed = renderAdmin('/admin');
+    expect(await screen.findByText(ADMIN_TEXTS.PANEL.WORLDS_FAILED)).toBeInTheDocument();
+    expect(button(ADMIN_TEXTS.PANEL.CREATE)).toBeDisabled();
+    expect(button(ADMIN_TEXTS.PANEL.CREATE)).toHaveAccessibleDescription(ADMIN_TEXTS.PANEL.WORLDS_FAILED);
+    expect(screen.queryByText(ADMIN_TEXTS.PANEL.NO_WORLDS)).not.toBeInTheDocument();
+    failed.unmount();
+
+    vi.mocked(listWorlds).mockResolvedValue({ items: [] });
+    renderAdmin('/admin');
+    expect(await screen.findByText(ADMIN_TEXTS.PANEL.NO_WORLDS)).toBeInTheDocument();
+    expect(button(ADMIN_TEXTS.PANEL.CREATE)).toHaveAccessibleDescription(ADMIN_TEXTS.PANEL.NO_WORLDS);
+    expect(screen.queryByText(ADMIN_TEXTS.PANEL.WORLDS_FAILED)).not.toBeInTheDocument();
+  });
+
   // Red when the link is read from the dashboard instead of the create answer.
   it('T44 the screen link shows once after create; «Скрыть» removes it; a fresh mount shows only rotate', async () => {
     const user = userEvent.setup();

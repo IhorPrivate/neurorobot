@@ -7,16 +7,19 @@ import type { WorldSummaryDto } from '@/types';
 export interface UseWorldsResult {
   worlds: WorldSummaryDto[];
   loading: boolean;
+  /** True once the load failed; the list then stays empty. */
+  failed: boolean;
 }
 
 /**
- * Worlds a session can be created for. A failed load leaves the list empty.
+ * Worlds a session can be created for. A failed load leaves the list empty and sets `failed`.
  *
  * @returns the worlds and their loading state
  */
 export function useWorlds(): UseWorldsResult {
   const [worlds, setWorlds] = useState<WorldSummaryDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let current = true;
@@ -27,7 +30,9 @@ export function useWorlds(): UseWorldsResult {
         setLoading(false);
       },
       () => {
-        if (current) setLoading(false);
+        if (!current) return;
+        setFailed(true);
+        setLoading(false);
       },
     );
     return () => {
@@ -35,5 +40,5 @@ export function useWorlds(): UseWorldsResult {
     };
   }, []);
 
-  return { worlds, loading };
+  return { worlds, loading, failed };
 }

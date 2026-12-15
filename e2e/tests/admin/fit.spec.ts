@@ -78,9 +78,10 @@ const DASHBOARD = {
 };
 
 /** Stubs `/api/v1/**` for a logged-in teacher with one active session, and the admin STOMP socket. */
-async function stubStack(page: Page): Promise<void> {
+async function stubStack(page: Page, logoutStatus = 200): Promise<void> {
   await page.route('**/api/v1/**', (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/admin/logout')) return route.fulfill({ status: logoutStatus, contentType: 'application/json', body: '{}' });
     const send = (body: unknown): Promise<void> => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     if (path.endsWith('/admin/me')) return send({ adminId: '11111111-1111-4111-8111-111111111111', username: 'teacher', sessionExpiresAt: '2030-01-01T18:00:00Z' });
     if (path.endsWith('/admin/sessions')) return send({ items: [{ session: SESSION, worldTitle: 'Робот-лабиринт', createdAt: '2030-01-01T08:00:00Z' }] });
@@ -150,6 +151,49 @@ test.describe('admin leaderboard fit', { tag: '@page' }, () => {
           const box = await score.boundingBox();
           expect(box).not.toBeNull();
           if (box !== null) expect(box.x + box.width).toBeLessThanOrEqual(size.width + 0.5);
+        });
+      });
+    });
+  }
+});
+
+/*
+ * Row FT-8 of the frontend follow-ups test plan (FF-4): the logout-error region of the header stays in
+ * the accessibility tree while empty, adds no height, and shows its text after a failed logout.
+ */
+test.describe('admin header logout region', { tag: '@page' }, () => {
+  test.skip(({ isMobile }) => isMobile, 'laptop sizes run in the desktop project');
+
+  for (const size of SIZES) {
+    test.describe(`${String(size.width)}x${String(size.height)}`, () => {
+      test.use({ viewport: size });
+
+      // Red when the region is `display: none` while empty (it leaves the accessibility tree).
+      test('FT-8 the empty status region is in the accessibility tree and adds no height; a failed logout shows its text', async ({ page }) => {
+        await stubStack(page, 500);
+        await page.goto('/admin');
+        const logout = page.getByRole('button', { name: 'Выйти' });
+        await expect(logout).toBeVisible();
+        const header = logout.locator('..');
+        const region = header.getByRole('status');
+
+        await test.step('empty: counted by the default (hidden-excluding) locator, height as without it', async () => {
+          await expect(region).toHaveCount(1);
+          await expect(region).toBeEmpty();
+          const heights = await header.evaluate((node) => {
+            const withRegion = node.getBoundingClientRect().height;
+            const span = node.querySelector('[role="status"]');
+            span?.remove();
+            return { withRegion, without: node.getBoundingClientRect().height };
+          });
+          expect(heights.withRegion).toBe(heights.without);
+        });
+
+        await test.step('a logout answered 500 shows the text in that region', async () => {
+          await page.reload();
+          await expect(logout).toBeVisible();
+          await logout.click();
+          await expect(header.getByRole('status')).toHaveText(/\S/);
         });
       });
     });
