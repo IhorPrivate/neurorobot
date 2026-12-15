@@ -49,6 +49,9 @@ docker compose up -d --build --wait
 
 `docker compose logs -f backend` follows a container; `docker compose down` stops the stack and
 keeps the database; `docker compose down -v` also deletes the database volume.
+A database volume written before pull request #24 must be dropped with `docker compose down -v`:
+the backend refuses to start on it, because the stored world manifest fingerprint no longer matches
+("manifest changed under an unchanged version").
 
 To keep the real env files outside the repository, put `postgres.env`, `backend.env` and
 `frontend.env` in one directory and name it with an absolute path:
@@ -58,7 +61,19 @@ Only the frontend container publishes a port (8088). nginx serves the SPA and pr
 and the API documentation to the backend; the backend and the database are reachable only inside
 the compose network. For a classroom, set `NEUROROBOT_PUBLIC_BASE_URL` in `backend.env` to the
 address the pupils' phones use (for example `http://192.168.1.10:8088`): it is the base of the join
-links and the only accepted WebSocket origin.
+links and the only accepted WebSocket origin. Such an address is not localhost, so the backend then
+refuses the example admin password and recovery pepper: replace both in `backend.env`.
+
+Known limits of a classroom stack:
+- Rate limits count per client address, not per class: two classes behind one school address share
+  the 40 joins a minute (see Configuration).
+- Anyone who knows the session code can fill all places in one burst, and there is no route to
+  remove a participant.
+- A projector tab in the teacher's own browser is served by the teacher's cookie, so a bare link or
+  an old link still shows the board there; in any other browser the link stops working once the
+  teacher rotates it. On a network without WebSocket the board refreshes every 30 seconds.
+- Outside a closed LAN, serve the stack over HTTPS with secure cookies (`NEUROROBOT_COOKIE_SECURE=true`)
+  and its own host name.
 
 ### Without containers (development)
 
