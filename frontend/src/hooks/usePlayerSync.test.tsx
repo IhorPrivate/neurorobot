@@ -1,16 +1,23 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { renderHook, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { PlayerContextValue } from '@/context/PlayerContext';
+import { type PlayerContextValue, usePlayerContext } from '@/context/PlayerContext';
 import { getAttemptReplay } from '@/services/attemptService';
 import { getModel } from '@/services/modelService';
 import { getPlayerSnapshot } from '@/services/participantService';
+import { ABORTED_STANDING, playAbortedFinish } from '@/test/abortedFinish';
 import { aModel, aPlayerSnapshot } from '@/test/playerBuilders';
+import { resetFakeRealtime } from '@/test/fakes/fakeRealtime';
 import { aScene, aSession, aState, aStep, anEvent } from '@/test/uiKitBuilders';
 import type { AttemptReplay } from '@/types';
 
 import { usePlayerSync } from './usePlayerSync';
 
+vi.mock('@/services/realtimeClient', async (importOriginal) => {
+  const original = await importOriginal<Record<string, unknown>>();
+  const fakes = await import('@/test/fakes/fakeRealtime');
+  return { ...original, createRealtimeClient: fakes.createFakeRealtimeClient };
+});
 vi.mock('@/services/participantService');
 vi.mock('@/services/modelService');
 vi.mock('@/services/attemptService');
@@ -41,6 +48,7 @@ function replayOf(id: string, count: number): AttemptReplay {
 }
 
 beforeEach(() => {
+  resetFakeRealtime();
   dispatch.mockReset();
 });
 
@@ -178,5 +186,21 @@ describe('usePlayerSync', () => {
     await Promise.resolve();
     expect(early.result.current.sync).toBeUndefined();
     expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  // Red when `onFinished` lays the abort payload (read before the final freeze) over the refetched snapshot of the same version.
+  it('S-A46 session.finished, then attempt.finished buffered during the refetch, then the snapshot with the final standing: the context keeps finalStanding', async () => {
+    function Probe(): null {
+      probed.current = usePlayerContext().snapshot;
+      return null;
+    }
+    const probed: { current: PlayerContextValue['snapshot'] } = { current: null };
+
+    await playAbortedFinish(<Probe />);
+
+    expect(probed.current).not.toBeNull();
+    expect(probed.current?.version).toBe(9);
+    expect(probed.current?.scores.finalStanding).toEqual(ABORTED_STANDING);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

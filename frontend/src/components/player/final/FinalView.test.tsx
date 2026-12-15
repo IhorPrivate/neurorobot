@@ -1,11 +1,20 @@
 import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { SHELL_TEXTS } from '@/constants/playerTexts';
+import { playAbortedFinish } from '@/test/abortedFinish';
+import { resetFakeRealtime } from '@/test/fakes/fakeRealtime';
 import { aPlayerSnapshot, aStageProgress, aTrainingJob, renderWithPlayer } from '@/test/playerBuilders';
 import { aSession } from '@/test/uiKitBuilders';
 
 import { FinalView } from './FinalView';
+
+vi.mock('@/services/participantService');
+vi.mock('@/services/realtimeClient', async (importOriginal) => {
+  const original = await importOriginal<Record<string, unknown>>();
+  const fakes = await import('@/test/fakes/fakeRealtime');
+  return { ...original, createRealtimeClient: fakes.createFakeRealtimeClient };
+});
 
 const T = SHELL_TEXTS.FINAL;
 
@@ -108,5 +117,14 @@ describe('FinalView', () => {
     renderWithPlayer(<FinalView />, { snapshot: null });
     expect(screen.getByRole('heading', { name: T.HEADING })).toBeVisible();
     expect(screen.getByText(T.OVERALL).previousElementSibling).toHaveTextContent('—');
+  });
+
+  // Red when the abort payload of the finish overwrites the refetched snapshot: the runner would see no «Успіхи на тренуванні» line.
+  it('F06 an aborted runner sees «Успіхи на тренуванні» after session.finished, the buffered attempt.finished and the refetch', async () => {
+    resetFakeRealtime();
+
+    await playAbortedFinish(<FinalView />);
+
+    expect(placeOf(T.PERCENT_LABEL)).toHaveTextContent(T.PERCENT(null));
   });
 });

@@ -149,6 +149,16 @@ describe('playerReducer', () => {
     expect(after.snapshot?.activeAttempt).toBeNull();
   });
 
+  // Red when the guard also swallows the next version (`<= snapshot.version + 1`): the normal settle would stop updating scores and balance.
+  it('T08c attempt/finished at stateVersion N+1 over a snapshot at N still applies scores, balance and version', () => {
+    const state = run([loaded(running(2, { version: 8 })), step(1), step(2)]);
+    const scores = { stages: [], overallScore: 35, finalStanding: null };
+
+    const after = run([{ type: 'attempt/finished', data: finishedData({ stateVersion: 9, walletBalance: 140, scores }) }], state);
+
+    expect(after.snapshot).toMatchObject({ walletBalance: 140, version: 9, scores, activeAttempt: null });
+  });
+
   // Red when the version comparison is dropped: a late answer of an old command would overwrite newer state.
   it('T09 state/patched is ignored when stateVersion is below the snapshot version; a patch with activeAttempt rebuilds the live attempt', () => {
     const state = run([loaded(aPlayerSnapshot())]);
