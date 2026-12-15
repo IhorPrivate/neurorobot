@@ -102,6 +102,8 @@ class StartTrainingIT extends AbstractTrainingIT {
         assertThat(parseJson(replay.body())).isEqualTo(parseJson(first.body()));
         assertThat(jobCount(player.id())).isEqualTo(1L);
         assertThat(purchaseCount(player.id())).isEqualTo(1L);
+        // the job of the first request ends in the background and bumps the version: read the version only after it
+        await("the DEMO job to finish", () -> activeJob(player) == null);
 
         problem(playerPost(player, TRAIN, trainBody(command, version(player), DEMO, "CAUTIOUS")), 409, "COMMAND_ID_REUSED");
 

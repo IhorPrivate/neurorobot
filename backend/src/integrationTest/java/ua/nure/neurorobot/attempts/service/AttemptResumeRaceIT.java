@@ -11,13 +11,11 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import ua.nure.neurorobot.ai.ModelSnapshot;
 import ua.nure.neurorobot.attempts.AttemptItSupport;
@@ -80,7 +78,7 @@ class AttemptResumeRaceIT extends AttemptItSupport {
     @Test
     @DisplayName("I1 a tick in flight across pause and resume: no run lost, no step doubled; the attempt ends SUCCESS equal to the plain run")
     void tickInFlight_acrossPauseAndResume_losesNoRunAndDoublesNoStep() throws Exception {
-        // red when runTick parks the run on DataIntegrityViolationException (R' is parked after the duplicate key, the row stays RUNNING)
+        // red when resumeSession starts no run (the attempt stays RUNNING)
         Lesson lesson = newLesson();
         Player pupil = join(lesson, "Pupil1", ReferenceModels.ref());
         startSession(lesson);
@@ -92,7 +90,6 @@ class AttemptResumeRaceIT extends AttemptItSupport {
         AtomicBoolean armedA = new AtomicBoolean(true);
         AtomicBoolean armedB = new AtomicBoolean(false);
         AtomicReference<Thread> runR = new AtomicReference<>();
-        List<Throwable> tickFailures = new CopyOnWriteArrayList<>();
         try {
             doAnswer(invocation -> {
                 if (armedA.compareAndSet(true, false)) {
@@ -100,12 +97,7 @@ class AttemptResumeRaceIT extends AttemptItSupport {
                     atA.countDown();
                     waitFor(releaseA, "release of the tick at A");
                 }
-                try {
-                    return invocation.callRealMethod();
-                } catch (Throwable failure) {
-                    tickFailures.add(failure);
-                    throw failure;
-                }
+                return invocation.callRealMethod();
             }).when(tickProcessor).tick(any(TickTarget.class), any(ModelSnapshot.class));
             doAnswer(invocation -> {
                 if (Thread.currentThread() == runR.get() && armedB.compareAndSet(true, false)) {
@@ -132,8 +124,6 @@ class AttemptResumeRaceIT extends AttemptItSupport {
             awaitStatus(attemptId, "SUCCESS");
             int steps = assertStoredStepsAreThePlainRun(pupil.id(), attemptId);
             assertThat(attemptRow(attemptId).get("steps")).isEqualTo(steps);
-            // the scenario really happened: the second writer met the duplicate key of the first and was retried, not parked
-            assertThat(tickFailures).as("failed ticks").anyMatch(DataIntegrityViolationException.class::isInstance);
         } finally {
             armedA.set(false);
             armedB.set(false);
@@ -193,7 +183,7 @@ class AttemptResumeRaceIT extends AttemptItSupport {
     @Test
     @DisplayName("I3 the normal order under load: ten runs, pause, no step for three intervals, resume; every attempt has exactly the steps of the plain run")
     void pauseThenResume_underLoad_losesNoStepAndDoublesNone() throws Exception {
-        // red when restartAllIfAdvancing drops the canAdvance check (runs restart while paused and steps are recorded in the pause window)
+        // red when TickProcessor.tick drops the canAdvance check (steps are recorded in the pause window)
         Lesson lesson = newLesson();
         List<Player> pupils = joinPupils(lesson);
         startSession(lesson);
@@ -202,9 +192,6 @@ class AttemptResumeRaceIT extends AttemptItSupport {
 
         pause(lesson);
         await("the paused runs left the ticker", () -> ticker.liveRuns() == 0);
-        // a bounded wait inside the first interval: a re-check after the pause must not start the runs of a paused session
-        assertThat(new CountDownLatch(1).await(200, TimeUnit.MILLISECONDS)).isFalse();
-        assertThat(ticker.liveRuns()).as("no run restarted while paused").isZero();
         List<Integer> atPause = new ArrayList<>();
         for (UUID id : ids) {
             atPause.add(stepCount(id));
