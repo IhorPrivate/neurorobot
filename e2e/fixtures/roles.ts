@@ -1,6 +1,7 @@
 import { test as base, devices, type Page } from '@playwright/test';
 
 import { closeSession, createSessionAsTeacher, type PupilInfo, type SessionInfo } from './api';
+import { evidenceEnabled, installEvidence } from '../support/evidence';
 import { PupilApi } from './pupil';
 import { TeacherApi } from './teacher';
 
@@ -50,12 +51,27 @@ export interface RoleFixtures {
   projector: Page;
 }
 
+export interface RoleAutoFixtures {
+  /** Hooks the contexts of the case for evidence lines; automatic. */
+  evidence: undefined;
+}
+
 export interface RoleWorkerFixtures {
   /** The teacher's REST client: one request context per worker, logged in once, renewed when a case revokes the token. */
   teacherApi: TeacherApi;
 }
 
-export const test = base.extend<RoleOptions & RoleFixtures, RoleWorkerFixtures>({
+export const test = base.extend<RoleOptions & RoleFixtures & RoleAutoFixtures, RoleWorkerFixtures>({
+  // Evidence lines for the job log (support/evidence.ts): on when E2E_EVIDENCE=true.
+  evidence: [
+    async ({ browser }, use, testInfo) => {
+      const undo = evidenceEnabled() ? installEvidence(browser, testInfo) : undefined;
+      await use(undefined);
+      undo?.();
+    },
+    { auto: true },
+  ],
+
   pupilCount: [2, { option: true }],
   sessionStage: [0, { option: true }],
   pupilViewport: [null, { option: true }],

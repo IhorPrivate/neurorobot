@@ -1,0 +1,159 @@
+import type { Browser, BrowserContext, Page, Request, Response, TestInfo, WebSocket } from '@playwright/test';
+
+/*
+ * Evidence for the job log: one stdout line per interesting event of every browser page a case opens,
+ * so that a red case can be understood from the CI log without the screenshots. Switched on by
+ * `E2E_EVIDENCE=true` (the CI sets it for the acceptance run; off locally unless set).
+ *
+ * Lines: application API mutations and every API answer with status 400 or more (with the problem
+ * `code` and `detail`, the request's `commandId` and `expectedStateVersion`, the response's
+ * `stateVersion` or `version`), failed requests, console errors and warnings, page errors, WebSocket
+ * open, close and error. Every line starts with `[e2e <role> <short test title>]`.
+ * Never printed: cookies, headers, tokens, recovery codes, passwords, the fragment of a screen link,
+ * the query values of a WebSocket URL.
+ */
+
+/** True when `E2E_EVIDENCE` asks for evidence lines. */
+export function evidenceEnabled(): boolean {
+  return ['1', 'true'].includes((process.env.E2E_EVIDENCE ?? '').toLowerCase());
+}
+
+const SECRET_FIELD = /(token|code|password|recoverycode)(["'=:\s]+)[^"'&\s,}]+/gi;
+const RECOVERY_CODE = /\b[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}\b/g;
+
+/** Masks secret-looking fields and recovery codes in free text. */
+function mask(text: string): string {
+  return text.replace(SECRET_FIELD, '$1$2***').replace(RECOVERY_CODE, '****-****');
+}
+
+/** Path and query of a URL with the query values masked and no fragment. */
+function pathOf(url: string): string {
+  try {
+    const parsed = new URL(url);
+    const query = parsed.search.replace(/([?&][^=&]+)=[^&]*/g, '$1=***');
+    return `${parsed.pathname}${query}`;
+  } catch {
+    return mask(url);
+  }
+}
+
+function socketUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.origin}${parsed.pathname}${parsed.search.replace(/([?&][^=&]+)=[^&]*/g, '$1=***')}`;
+  } catch {
+    return mask(url);
+  }
+}
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
+}
+
+/** Role of a page by the tree it shows: the pages are told apart by the path of their current URL. */
+function roleOf(page: Page, index: number): string {
+  const path = (() => {
+    try {
+      return new URL(page.url()).pathname;
+    } catch {
+      return '';
+    }
+  })();
+  if (path.startsWith('/admin')) return `teacher#${String(index)}`;
+  if (path.startsWith('/screen')) return `screen#${String(index)}`;
+  if (path.startsWith('/player')) return `pupil#${String(index)}`;
+  return `page#${String(index)}`;
+}
+
+function observePage(page: Page, index: number, title: string): void {
+  const say = (text: string): void => {
+    console.log(`[e2e ${roleOf(page, index)} ${title}] ${mask(text)}`);
+  };
+
+  page.on('response', (response: Response) => {
+    void (async () => {
+      const request = response.request();
+      const path = pathOf(request.url());
+      if (!path.includes('/api/')) return;
+      const status = response.status();
+      const method = request.method();
+      const mutation = method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS';
+      if (!mutation && status < 400) return;
+      const parts = [`${method} ${path} -> ${String(status)}`];
+      if (mutation) {
+        try {
+          const sent = asRecord(request.postDataJSON());
+          if (sent?.commandId !== undefined) parts.push(`commandId=${JSON.stringify(sent.commandId)}`);
+          if (sent?.expectedStateVersion !== undefined) parts.push(`expectedStateVersion=${JSON.stringify(sent.expectedStateVersion)}`);
+        } catch {
+          // no JSON body
+        }
+      }
+      try {
+        const body = asRecord(await response.json());
+        if (body !== undefined) {
+          if (status >= 400) {
+            if (body.code !== undefined) parts.push(`code=${JSON.stringify(body.code)}`);
+            if (typeof body.detail === 'string') parts.push(`detail=${body.detail.slice(0, 200)}`);
+            if (body.currentStateVersion !== undefined) parts.push(`currentStateVersion=${JSON.stringify(body.currentStateVersion)}`);
+          } else {
+            if (body.stateVersion !== undefined) parts.push(`stateVersion=${JSON.stringify(body.stateVersion)}`);
+            if (body.version !== undefined) parts.push(`version=${JSON.stringify(body.version)}`);
+          }
+        }
+      } catch {
+        parts.push('(body not readable)');
+      }
+      say(parts.join(' '));
+    })();
+  });
+
+  page.on('requestfailed', (request: Request) => {
+    const path = pathOf(request.url());
+    say(`requestfailed ${request.method()} ${path} ${request.failure()?.errorText ?? ''}`);
+  });
+  page.on('console', (message) => {
+    if (message.type() === 'error' || message.type() === 'warning') say(`console.${message.type()} ${message.text().slice(0, 400)}`);
+  });
+  page.on('pageerror', (error) => {
+    say(`pageerror ${error.message.slice(0, 400)}`);
+  });
+  page.on('websocket', (socket: WebSocket) => {
+    say(`websocket open ${socketUrl(socket.url())}`);
+    socket.on('close', () => {
+      say(`websocket close ${socketUrl(socket.url())}`);
+    });
+    socket.on('socketerror', (error) => {
+      say(`websocket socketerror ${socketUrl(socket.url())} ${error}`);
+    });
+  });
+}
+
+function observeContext(context: BrowserContext, contextIndex: number, title: string): void {
+  let pages = 0;
+  const attach = (page: Page): void => {
+    pages += 1;
+    observePage(page, contextIndex * 10 + pages, title);
+  };
+  context.pages().forEach(attach);
+  context.on('page', attach);
+}
+
+/**
+ * Hooks every context the case opens with `browser.newContext` (the role fixtures and the cases that
+ * open their own) and returns the function that undoes the hook.
+ */
+export function installEvidence(browser: Browser, testInfo: TestInfo): () => void {
+  const title = testInfo.title.slice(0, 40);
+  const original = browser.newContext.bind(browser);
+  let count = 0;
+  browser.newContext = async (...args: Parameters<Browser['newContext']>): Promise<BrowserContext> => {
+    const context = await original(...args);
+    count += 1;
+    observeContext(context, count, title);
+    return context;
+  };
+  return () => {
+    browser.newContext = original;
+  };
+}

@@ -218,6 +218,8 @@ jobs:
         working-directory: e2e
         env:
           ACCEPTANCE: ${{ needs.changes.outputs.acceptance }}
+          # one log line per API mutation, error answer, console error and socket event of every case page
+          E2E_EVIDENCE: ${{ needs.changes.outputs.acceptance }}
         run: |
           if [ "$ACCEPTANCE" = true ]; then
             yarn test
@@ -235,6 +237,12 @@ jobs:
         if: failure()
         run: |
           docker compose ps -a
+          echo '::group::backend, last 400 lines'
+          docker compose logs --no-color --timestamps --tail 400 backend
+          echo '::endgroup::'
+          echo '::group::frontend (nginx), last 400 lines'
+          docker compose logs --no-color --timestamps --tail 400 frontend
+          echo '::endgroup::'
           docker compose logs --no-color --timestamps
       - name: Stop the stack
         if: always()
