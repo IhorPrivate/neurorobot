@@ -9,23 +9,23 @@ import { BottomSheet } from './BottomSheet';
 
 describe('BottomSheet', () => {
   // Red when the Escape handler is dropped, or the sheet draws while closed.
-  it('T58b BottomSheet is a dialog with its title, focus inside; Escape and «Закрыть» call onClose; closed renders nothing', async () => {
+  it('T58b BottomSheet is a dialog with its title, focus inside; Escape and «Закрити» call onClose; closed renders nothing', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     const closed = render(
-      <BottomSheet open={false} title="Вес" onClose={onClose}>
-        <p>тело</p>
+      <BottomSheet open={false} title="Вага" onClose={onClose}>
+        <p>тіло</p>
       </BottomSheet>,
     );
     expect(closed.container).toBeEmptyDOMElement();
     closed.unmount();
 
     render(
-      <BottomSheet open title="Вес" onClose={onClose}>
-        <button type="button">Внутри</button>
+      <BottomSheet open title="Вага" onClose={onClose}>
+        <button type="button">Всередині</button>
       </BottomSheet>,
     );
-    const dialog = screen.getByRole('dialog', { name: 'Вес' });
+    const dialog = screen.getByRole('dialog', { name: 'Вага' });
     expect(dialog.contains(document.activeElement)).toBe(true);
 
     await user.keyboard('{Escape}');
@@ -37,20 +37,20 @@ describe('BottomSheet', () => {
   // Red when Tab leaves the dialog, or the focus is not given back to the opener.
   it('T58c Tab and Shift+Tab stay inside the dialog; closing gives the focus back to the opener', async () => {
     const user = userEvent.setup();
-    const { rerender } = render(<button type="button">Открыть</button>);
-    const opener = screen.getByRole('button', { name: 'Открыть' });
+    const { rerender } = render(<button type="button">Відкрити</button>);
+    const opener = screen.getByRole('button', { name: 'Відкрити' });
     opener.focus();
     const sheet = (open: boolean) => (
       <>
-        <button type="button">Открыть</button>
-        <BottomSheet open={open} title="Вес" onClose={vi.fn()}>
-          <button type="button">Внутри</button>
+        <button type="button">Відкрити</button>
+        <BottomSheet open={open} title="Вага" onClose={vi.fn()}>
+          <button type="button">Всередині</button>
         </BottomSheet>
       </>
     );
     rerender(sheet(true));
     const close = screen.getByRole('button', { name: UI_TEXTS.COMMON.CLOSE });
-    const inner = screen.getByRole('button', { name: 'Внутри' });
+    const inner = screen.getByRole('button', { name: 'Всередині' });
     expect(close).toHaveFocus();
 
     await user.tab();
@@ -62,17 +62,17 @@ describe('BottomSheet', () => {
 
     rerender(sheet(false));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Открыть' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Відкрити' })).toHaveFocus();
   });
 
   // Red when an empty dialog lets Tab walk out.
-  it('T58d Tab inside a dialog whose only focusable element is «Закрыть» stays on it', async () => {
+  it('T58d Tab inside a dialog whose only focusable element is «Закрити» stays on it', async () => {
     const user = userEvent.setup();
     render(
       <>
-        <button type="button">Снаружи</button>
-        <BottomSheet open title="Вес" onClose={vi.fn()}>
-          <p>только текст</p>
+        <button type="button">Ззовні</button>
+        <BottomSheet open title="Вага" onClose={vi.fn()}>
+          <p>лише текст</p>
         </BottomSheet>
       </>,
     );
@@ -84,7 +84,7 @@ describe('BottomSheet', () => {
   });
 
   // Red when focus is given back only to HTML elements: the weight editor opens from an SVG circle.
-  it('T58g Escape and «Закрыть» return the focus to an SVG opener', async () => {
+  it('T58g Escape and «Закрити» return the focus to an SVG opener', async () => {
     const user = userEvent.setup();
     function Harness() {
       const [open, setOpen] = useState(false);
@@ -93,7 +93,7 @@ describe('BottomSheet', () => {
           <svg>
             <circle
               role="button"
-              aria-label="Узел"
+              aria-label="Вузол"
               tabIndex={0}
               r={5}
               onClick={() => {
@@ -103,18 +103,18 @@ describe('BottomSheet', () => {
           </svg>
           <BottomSheet
             open={open}
-            title="Вес"
+            title="Вага"
             onClose={() => {
               setOpen(false);
             }}
           >
-            <p>тело</p>
+            <p>тіло</p>
           </BottomSheet>
         </>
       );
     }
     render(<Harness />);
-    const opener = screen.getByRole('button', { name: 'Узел' });
+    const opener = screen.getByRole('button', { name: 'Вузол' });
 
     await user.click(opener);
     expect(screen.getByRole('dialog')).toBeInTheDocument();

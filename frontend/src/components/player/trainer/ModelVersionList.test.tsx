@@ -70,7 +70,7 @@ beforeEach(() => {
 
 describe('ModelVersionList', () => {
   // Red when the current version offers a rollback, rollback sends another id, or compare asks for a diff not from that version.
-  it('T75 ModelVersionList: rollback sends the chosen modelId; the current version has no rollback; "Сравнить" requests the diff from that version', async () => {
+  it('T75 ModelVersionList: rollback sends the chosen modelId; the current version has no rollback; "Порівняти" requests the diff from that version', async () => {
     const user = userEvent.setup();
     vi.mocked(rollbackModel).mockResolvedValue({ stateVersion: 8, model: aModel({ id: 'v4', revision: 4, origin: 'ROLLBACK' }) });
     vi.mocked(getModelDiff).mockResolvedValue(aDiff({ fromModelId: 'v2', toModelId: 'v3', changedCount: 3 }));
@@ -117,7 +117,7 @@ describe('ModelVersionList', () => {
       .mockRejectedValueOnce(new Error('offline'));
     vi.mocked(rollbackModel).mockRejectedValue(aProblem(422, 'ROLLBACK_TARGET_INVALID'));
     renderWithPlayer(<ModelVersionList />, { snapshot: aPlayerSnapshot({ currentModel: CURRENT }) });
-    const compare = (n: number): HTMLElement => within(row(TRAINER_TEXTS.VERSIONS.REVISION(n))).getByRole('button', { name: /Сравнить|Скрыть сравнение/ });
+    const compare = (n: number): HTMLElement => within(row(TRAINER_TEXTS.VERSIONS.REVISION(n))).getByRole('button', { name: /Порівняти|Сховати порівняння/ });
 
     await screen.findByText(TRAINER_TEXTS.VERSIONS.REVISION(2));
     await user.click(compare(2));
@@ -189,7 +189,7 @@ describe('ModelVersionList', () => {
   });
 
   // Red when `comparable: false` reads as "weights did not change".
-  it('T134 ModelVersionList: "Сравнить" with a comparable: false answer shows NOT_COMPARABLE and never "Веса не изменились"', async () => {
+  it('T134 ModelVersionList: "Порівняти" with a comparable: false answer shows NOT_COMPARABLE and never "Ваги не змінилися"', async () => {
     const user = userEvent.setup();
     vi.mocked(getModelDiff).mockResolvedValue(aDiff({ comparable: false, changedCount: 0, weights: [], biases: [], fromModelId: 'v2', toModelId: 'v3' }));
     renderWithPlayer(<ModelVersionList />, { snapshot: aPlayerSnapshot({ currentModel: CURRENT }) });

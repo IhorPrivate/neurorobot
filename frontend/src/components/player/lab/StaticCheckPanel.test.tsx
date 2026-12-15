@@ -15,7 +15,7 @@ const T = SHELL_TEXTS.STATIC_CHECK;
 
 describe('StaticCheckPanel', () => {
   // Red when the values follow the order of the world's observations (obs0, obs2, obs3) instead of the model's keys.
-  it("T47 toggling an input and \"Проверить\" calls the trace with the values in the model's key order; the chosen action is shown", async () => {
+  it("T47 toggling an input and \"Перевірити\" calls the trace with the values in the model's key order; the chosen action is shown", async () => {
     const user = userEvent.setup();
     const architecture = { ...anArchitecture([3, 3]), observationKeys: ['obs2', 'obs0', 'obs3'] };
     const model = aModel({ architecture, parameters: someParameters(architecture) });
@@ -23,7 +23,7 @@ describe('StaticCheckPanel', () => {
     renderWithPlayer(<StaticCheckPanel />, { snapshot: aPlayerSnapshot({ currentModel: model }) });
 
     const sensors = screen.getAllByRole('button', { pressed: false });
-    expect(sensors.map((s) => s.textContent)).toEqual(['Датчик 3выключен', 'Датчик 1выключен', 'Датчик 4выключен']);
+    expect(sensors.map((s) => s.textContent)).toEqual(['Датчик 3вимкнений', 'Датчик 1вимкнений', 'Датчик 4вимкнений']);
     await user.click(screen.getByRole('button', { name: /Датчик 3/ }));
     expect(screen.getByRole('button', { name: /Датчик 3/ })).toHaveAttribute('aria-pressed', 'true');
     await user.click(screen.getByRole('button', { name: T.CHECK }));
@@ -31,9 +31,9 @@ describe('StaticCheckPanel', () => {
     await waitFor(() => {
       expect(getDecisionTrace).toHaveBeenCalledExactlyOnceWith({ observation: [1, 0, 0] });
     });
-    expect(await screen.findByText(`${T.RESULT}:`, { exact: false })).toHaveTextContent('Ход 1');
+    expect(await screen.findByText(`${T.RESULT}:`, { exact: false })).toHaveTextContent('Хід 1');
     expect(screen.getByText(T.SCORES)).toBeVisible();
-    expect(screen.getByText('Ход 2: 0,00')).toBeVisible();
+    expect(screen.getByText('Хід 2: 0,00')).toBeVisible();
   });
 
   // Red when a failed check shows nothing: the button would seem dead.
@@ -83,7 +83,7 @@ describe('StaticCheckPanel', () => {
     const base = aPlayerWorld();
     const world = {
       ...base,
-      observations: [...base.observations, { key: 'bonus_side', title: 'Бонус сбоку', description: '', min: -1, max: 1, base: false }],
+      observations: [...base.observations, { key: 'bonus_side', title: 'Бонус збоку', description: '', min: -1, max: 1, base: false }],
     };
     vi.mocked(getDecisionTrace).mockResolvedValue(aTrace(architecture));
     renderWithPlayer(<StaticCheckPanel />, { snapshot: aPlayerSnapshot({ currentModel: model, world }) });
@@ -98,7 +98,7 @@ describe('StaticCheckPanel', () => {
 
     expect(await asked()).toEqual([0, 0]);
 
-    const group = screen.getByRole('group', { name: 'Бонус сбоку' });
+    const group = screen.getByRole('group', { name: 'Бонус збоку' });
     await user.click(within(group).getByRole('button', { name: '−1' }));
     vi.mocked(getDecisionTrace).mockClear();
     expect(await asked()).toEqual([0, -1]);

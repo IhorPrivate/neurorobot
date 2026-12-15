@@ -21,14 +21,14 @@ describe('lessonClock', () => {
   // Red when the minute starts are compared unscaled.
   it('T13 lessonPhase returns the six phases scaled to the planned duration; none before the start', () => {
     const at = (min: number, planned = BUDGET) => lessonPhase(min * MIN, planned)?.title;
-    expect(at(0)).toBe('Подключение');
-    expect(at(3)).toBe('Введение');
-    expect(at(8)).toBe('Уровень 1: Архитектор');
-    expect(at(15)).toBe('Разбор');
-    expect(at(19)).toBe('Уровень 2: Тренер');
-    expect(at(29)).toBe('Финал');
-    expect(at(1.4, 15 * MIN)).toBe('Подключение');
-    expect(at(1.6, 15 * MIN)).toBe('Введение');
+    expect(at(0)).toBe('Підключення');
+    expect(at(3)).toBe('Вступ');
+    expect(at(8)).toBe('Рівень 1: Архітектор');
+    expect(at(15)).toBe('Розбір');
+    expect(at(19)).toBe('Рівень 2: Тренер');
+    expect(at(29)).toBe('Фінал');
+    expect(at(1.4, 15 * MIN)).toBe('Підключення');
+    expect(at(1.6, 15 * MIN)).toBe('Вступ');
     expect(lessonPhase(-1, BUDGET)).toBeNull();
     expect(lessonPhase(1000, 0)).toBeNull();
   });

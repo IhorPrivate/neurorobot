@@ -51,7 +51,7 @@ describe('useScreenView', () => {
   it('T47 pages of 5 while finished, of 10 while active; headerJoinCode only while active', async () => {
     const finished = await view('FINISHED');
     expect(positions(finished.result.current.board)).toEqual([1, 2, 3, 4, 5]);
-    expect(finished.result.current.pageLabel).toBe('Страница 1 из 4');
+    expect(finished.result.current.pageLabel).toBe('Сторінка 1 з 4');
     expect(finished.result.current.headerJoinCode).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(10_500));
     expect(positions(finished.result.current.board)).toEqual([6, 7, 8, 9, 10]);
@@ -60,7 +60,7 @@ describe('useScreenView', () => {
 
     const active = await view('ACTIVE');
     expect(positions(active.result.current.board)).toHaveLength(10);
-    expect(active.result.current.pageLabel).toBe('Страница 1 из 2');
+    expect(active.result.current.pageLabel).toBe('Сторінка 1 з 2');
     expect(active.result.current.headerJoinCode).toBe('ABC234');
     active.unmount();
     resetFakeRealtime();

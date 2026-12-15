@@ -73,7 +73,7 @@ describe('ReplayPage', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = await openLoaded(true);
     expect(screen.getByText(T.REPLAY.START)).toBeVisible();
-    expect(screen.getByText(T.REPLAY.MODEL(3, 'Веса изменены вручную'))).toBeVisible();
+    expect(screen.getByText(T.REPLAY.MODEL(3, 'Ваги змінено вручну'))).toBeVisible();
 
     const next = screen.getByRole('button', { name: UI_TEXTS.REPLAY.NEXT });
     await user.click(next);
@@ -81,9 +81,9 @@ describe('ReplayPage', () => {
     await user.click(next);
 
     const step = screen.getByRole('region', { name: T.ATTEMPT.STEP(3) });
-    expect(within(step).getByText(T.REPLAY.ACTION('Ход 3'))).toBeVisible();
-    expect(within(step).getByText('Столкновение')).toBeVisible();
-    expect(within(step).getByText('Дальше от финиша')).toBeVisible();
+    expect(within(step).getByText(T.REPLAY.ACTION('Хід 3'))).toBeVisible();
+    expect(within(step).getByText('Зіткнення')).toBeVisible();
+    expect(within(step).getByText('Далі від фінішу')).toBeVisible();
     expect(within(step).getByText(T.REPLAY.MISTAKES(1))).toBeVisible();
     expect(within(step).getByText('0,30')).toBeVisible();
     expect(within(step).getByText(`0,90 (${T.REPLAY.CHOSEN})`)).toBeVisible();
@@ -107,7 +107,7 @@ describe('ReplayPage', () => {
   });
 
   // Red when the math is open by default, requests a trace at index 0, or asks for another step than the shown one.
-  it('T59 ReplayPage: "Показать математику" is closed by default; opening it at step 3 requests the trace { attemptId, stepNo: 3 } and shows the chosen action; at index 0 nothing is requested', async () => {
+  it('T59 ReplayPage: "Показати математику" is closed by default; opening it at step 3 requests the trace { attemptId, stepNo: 3 } and shows the chosen action; at index 0 nothing is requested', async () => {
     const user = await openLoaded();
     const toggle = screen.getByRole('button', { name: NETWORK_TEXTS.SHOW_MATH });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -127,8 +127,8 @@ describe('ReplayPage', () => {
     expect(await screen.findByRole('img', { name: T.REPLAY.MATH_GRAPH_TITLE(3) })).toBeVisible();
     expect(getDecisionTrace).toHaveBeenLastCalledWith({ attemptId: 'a1', stepNo: 3 });
     const scores = screen.getByRole('heading', { name: T.REPLAY.MATH_SCORES }).nextElementSibling as HTMLElement;
-    expect(within(scores).getByText(`Ход 1: 1,00 (${T.REPLAY.CHOSEN})`)).toBeVisible();
-    expect(within(scores).getByText('Ход 2: 0,00')).toBeVisible();
+    expect(within(scores).getByText(`Хід 1: 1,00 (${T.REPLAY.CHOSEN})`)).toBeVisible();
+    expect(within(scores).getByText('Хід 2: 0,00')).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: NETWORK_TEXTS.HIDE_MATH }));
     await waitFor(() => {

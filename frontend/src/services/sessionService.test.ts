@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { aDashboard, aSessionOf, aSummary } from '@/test/adminBuilders';
 import { type FakeHandler, type FakeHttp, fakeHttp } from '@/test/fakes/fakeHttp';
+import { aWorld } from '@/test/uiKitBuilders';
 
 /* eslint-disable @typescript-eslint/consistent-type-imports -- type of a module loaded afresh per test */
 type SessionModule = typeof import('./sessionService');
@@ -28,7 +29,7 @@ describe('sessionService commands', () => {
   // Red when two verbs swap their paths (e.g. `resume` posts to `/pause`).
   it.each([
     ['start', COMMAND],
-    ['pause', { ...COMMAND, message: 'Тише' }],
+    ['pause', { ...COMMAND, message: 'Тихіше' }],
     ['resume', COMMAND],
     ['unlock', { ...COMMAND, stage: 2 }],
     ['finish', COMMAND],
@@ -57,7 +58,8 @@ describe('sessionService reads and rotation', () => {
   it('T04 createSession, listAdminSessions, getAdminDashboard, rotateScreenToken use their paths; ids are URL-encoded', async () => {
     const created = { session: aSessionOf(1), joinUrl: 'u', screenUrl: 's', screenToken: 't' };
     const list = { items: [aSummary()] };
-    const dashboard = aDashboard();
+    // a world the dictionary does not know passes through unchanged; the localized case is X05c
+    const dashboard = aDashboard({ world: aWorld({ worldKey: 'unlisted' }) });
     const link = { sessionId: 's/1', screenUrl: 'x', screenToken: 'y' };
     const service = await load((config) => {
       const url = String(config.url);
@@ -84,3 +86,22 @@ describe('sessionService reads and rotation', () => {
     expect(fake.requests[4]?.data).toBeUndefined();
   });
 });
+
+describe('sessionService world texts', () => {
+  // Red when `getAdminDashboard` returns the server's world: the teacher panel would read `Robotics`.
+  it('X05c getAdminDashboard returns the world with the Ukrainian title', async () => {
+    const service = await load(() => ({ status: 200, data: aDashboard({ world: aWorld({ title: 'Robotics' }) }) }));
+
+    await expect(service.getAdminDashboard('s1')).resolves.toMatchObject({ world: { worldKey: 'robotics', title: 'Робототехніка' } });
+  });
+
+  // Red when `listAdminSessions` keeps the server's world titles: the session list would read `Robotics`.
+  it('X05d listAdminSessions returns every worldTitle in Ukrainian; an unknown title stays', async () => {
+    const service = await load(() => ({ status: 200, data: { items: [aSummary(aSessionOf(5), 'Robotics'), aSummary(aSessionOf(6), 'Other')] } }));
+
+    const { items } = await service.listAdminSessions();
+
+    expect(items.map((item) => item.worldTitle)).toEqual(['Робототехніка', 'Other']);
+  });
+});
+

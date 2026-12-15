@@ -17,7 +17,7 @@ const LOOKUP: SessionLookupResponse = {
   code: 'ABCD23',
   status: 'LOBBY',
   joinable: true,
-  worldTitle: 'Робот-исследователь',
+  worldTitle: 'Робот-дослідник',
   participantCount: 4,
   maxParticipants: 30,
   avatarOptions: {
@@ -34,15 +34,15 @@ function renderJoin(url = '/player/join?code=ABCD23') {
     <MemoryRouter initialEntries={[url]}>
       <Routes>
         <Route path="/player/join" element={<JoinPage />} />
-        <Route path="/player/play" element={<p>Игровая страница</p>} />
-        <Route path="/player/recover" element={<p>Возвращение</p>} />
+        <Route path="/player/play" element={<p>Ігрова сторінка</p>} />
+        <Route path="/player/recover" element={<p>Повернення</p>} />
       </Routes>
     </MemoryRouter>,
   );
 }
 
 /** Types into the three text fields and presses the join button. */
-async function fillAndJoin(user: ReturnType<typeof userEvent.setup>, alias = 'Мышонок', robot = 'Робик'): Promise<void> {
+async function fillAndJoin(user: ReturnType<typeof userEvent.setup>, alias = 'Мишеня', robot = 'Робик'): Promise<void> {
   await user.type(screen.getByLabelText(T.ALIAS), alias);
   await user.type(screen.getByLabelText(T.ROBOT_NAME), robot);
   await user.click(screen.getByRole('button', { name: T.SUBMIT }));
@@ -67,7 +67,7 @@ describe('JoinPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: T.HEADING })).toBeInTheDocument();
     expect(screen.getByLabelText(T.CODE)).toHaveValue('ABCD23');
     expect(screen.getByText(T.REAL_NAME_WARNING)).toBeVisible();
-    expect(await screen.findByText('Робот-исследователь: 4 из 30 игроков')).toBeVisible();
+    expect(await screen.findByText('Робот-дослідник: 4 з 30 гравців')).toBeVisible();
     expect(lookupSessionByCode).toHaveBeenCalledExactlyOnceWith('ABCD23');
 
     await user.type(screen.getByLabelText(T.ALIAS), 'a');
@@ -93,16 +93,16 @@ describe('JoinPage', () => {
     vi.mocked(joinSession).mockResolvedValue(JOINED);
     const user = userEvent.setup();
     renderJoin();
-    await screen.findByText(/4 из 30/);
+    await screen.findByText(/4 з 30/);
     const preview = within(screen.getByRole('group', { name: T.ROBOT_PREVIEW }));
 
     expect(preview.getByRole('img')).toHaveAttribute('data-body', 'SKY');
-    await user.click(screen.getByRole('radio', { name: 'Коралловый' }));
-    await user.click(screen.getByRole('radio', { name: 'Визор' }));
-    await user.click(screen.getByRole('radio', { name: 'Болты' }));
+    await user.click(screen.getByRole('radio', { name: 'Кораловий' }));
+    await user.click(screen.getByRole('radio', { name: 'Візор' }));
+    await user.click(screen.getByRole('radio', { name: 'Болти' }));
     await user.type(screen.getByLabelText(T.ROBOT_NAME), 'Робик');
     expect(preview.getByRole('img', { name: /Робик/ })).toHaveAttribute('data-body', 'CORAL');
-    await user.type(screen.getByLabelText(T.ALIAS), 'Мышонок');
+    await user.type(screen.getByLabelText(T.ALIAS), 'Мишеня');
     await user.click(screen.getByRole('button', { name: T.SUBMIT }));
 
     await waitFor(() => {
@@ -110,7 +110,7 @@ describe('JoinPage', () => {
     });
     expect(vi.mocked(joinSession).mock.calls[0]?.[0]).toMatchObject({
       sessionCode: 'ABCD23',
-      alias: 'Мышонок',
+      alias: 'Мишеня',
       robotName: 'Робик',
       avatar: { bodyColor: 'CORAL', eyeStyle: 'VISOR', detail: 'BOLTS' },
     });
@@ -121,7 +121,7 @@ describe('JoinPage', () => {
     const user = userEvent.setup();
     vi.mocked(joinSession).mockRejectedValueOnce(aProblem(409, 'ALIAS_TAKEN'));
     const first = renderJoin();
-    await screen.findByText(/4 из 30/);
+    await screen.findByText(/4 з 30/);
 
     await fillAndJoin(user);
 
@@ -133,7 +133,7 @@ describe('JoinPage', () => {
 
     vi.mocked(joinSession).mockRejectedValueOnce(aProblem(409, 'SESSION_NOT_JOINABLE'));
     renderJoin();
-    await screen.findByText(/4 из 30/);
+    await screen.findByText(/4 з 30/);
     await fillAndJoin(user);
 
     await waitFor(() => {
@@ -143,12 +143,12 @@ describe('JoinPage', () => {
   });
 
   // Red when a retry makes a new commandId: the server would count the join twice.
-  it('T35 a network error then success: both requests carry the same commandId; the recovery code is shown; "Начать" goes to /player/play', async () => {
+  it('T35 a network error then success: both requests carry the same commandId; the recovery code is shown; "Почати" goes to /player/play', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.mocked(joinSession).mockRejectedValueOnce(new Error('Network Error')).mockResolvedValueOnce(JOINED);
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderJoin();
-    await screen.findByText(/4 из 30/);
+    await screen.findByText(/4 з 30/);
 
     await fillAndJoin(user);
     await vi.advanceTimersByTimeAsync(1100);
@@ -161,7 +161,7 @@ describe('JoinPage', () => {
     expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
 
     await user.click(screen.getByRole('button', { name: SHELL_TEXTS.RECOVERY.START }));
-    expect(await screen.findByText('Игровая страница')).toBeVisible();
+    expect(await screen.findByText('Ігрова сторінка')).toBeVisible();
   });
 
   // Red when every lookup error is shown: a flaky network would tell the pupil that the code is wrong.
@@ -196,13 +196,13 @@ describe('JoinPage', () => {
       expect(resolvers).toHaveLength(2);
     });
 
-    resolvers[1]?.({ ...LOOKUP, worldTitle: 'Новый мир' });
-    expect(await screen.findByText(/Новый мир/)).toBeVisible();
-    resolvers[0]?.({ ...LOOKUP, worldTitle: 'Старый мир' });
+    resolvers[1]?.({ ...LOOKUP, worldTitle: 'Новий світ' });
+    expect(await screen.findByText(/Новий світ/)).toBeVisible();
+    resolvers[0]?.({ ...LOOKUP, worldTitle: 'Старий світ' });
     await new Promise((resolve) => setTimeout(resolve, 20));
 
-    expect(screen.queryByText(/Старый мир/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Новый мир/)).toBeVisible();
+    expect(screen.queryByText(/Старий світ/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Новий світ/)).toBeVisible();
   });
 
   // Red when a session that is not joinable still gets the join request.
@@ -230,7 +230,7 @@ describe('JoinPage', () => {
     vi.mocked(joinSession).mockRejectedValue(new Error('Network Error'));
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderJoin();
-    await screen.findByText(/4 из 30/);
+    await screen.findByText(/4 з 30/);
 
     await fillAndJoin(user);
     await vi.advanceTimersByTimeAsync(5000);
@@ -243,7 +243,7 @@ describe('JoinPage', () => {
   it('T98 the customizer offers only the avatar options of the session, all of them when the lists are empty', async () => {
     vi.mocked(lookupSessionByCode).mockResolvedValue({ ...LOOKUP, avatarOptions: { bodyColors: ['TEAL', 'CORAL'], eyeStyles: ['ROUND'], details: ['NONE'] } });
     const first = renderJoin();
-    await screen.findByText(/4 из 30/);
+    await screen.findByText(/4 з 30/);
 
     expect(screen.getAllByRole('radio').map((r) => r.getAttribute('value'))).toEqual(['TEAL', 'CORAL', 'ROUND', 'NONE']);
     first.unmount();
@@ -255,8 +255,8 @@ describe('JoinPage', () => {
     });
   });
 
-  // Red when "Продолжить игру" is offered after a failed read: a pupil without a cookie would be sent to a 401 page.
-  it('T139 a snapshot answering 200 offers "Ты уже в игре как {alias}." and "Продолжить игру"; 401 or a network error shows only the form', async () => {
+  // Red when "Продовжити гру" is offered after a failed read: a pupil without a cookie would be sent to a 401 page.
+  it('T139 a snapshot answering 200 offers "Ти вже в грі як {alias}." and "Продовжити гру"; 401 or a network error shows only the form', async () => {
     const user = userEvent.setup();
     const snapshot = aPlayerSnapshot();
     vi.mocked(getPlayerSnapshot).mockResolvedValue(snapshot);
@@ -265,7 +265,7 @@ describe('JoinPage', () => {
     const line = await screen.findByText(SHELL_TEXTS.JOIN.CONTINUE_LINE(snapshot.participant.alias));
     expect(line).toBeVisible();
     await user.click(screen.getByRole('button', { name: SHELL_TEXTS.JOIN.CONTINUE }));
-    expect(await screen.findByText('Игровая страница')).toBeVisible();
+    expect(await screen.findByText('Ігрова сторінка')).toBeVisible();
     first.unmount();
 
     for (const failure of [aProblem(401, 'UNAUTHENTICATED'), new Error('Network Error')]) {

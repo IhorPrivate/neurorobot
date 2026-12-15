@@ -26,13 +26,13 @@ describe('ScreenRoutes', () => {
   it('T37 /screen/{id} renders the NeuroRobot page and the connecting notice; /screen and /screen/a/b are not found', () => {
     renderAt(`/screen/${SESSION_ID}`);
     expect(screen.getByRole('heading', { level: 1, name: 'NeuroRobot' })).toBeInTheDocument();
-    expect(screen.getByRole('status', { name: '' })).toHaveTextContent('Подключаем экран…');
+    expect(screen.getByRole('status', { name: '' })).toHaveTextContent('Підключаємо екран…');
   });
 
   it.each(['/screen', '/screen/a/b'])('T37 shows the not-found page for %s', (path) => {
     renderAt(path);
 
-    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Сторінку не знайдено' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'NeuroRobot' })).not.toBeInTheDocument();
   });
 });

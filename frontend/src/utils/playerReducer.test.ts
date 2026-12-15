@@ -165,7 +165,7 @@ describe('playerReducer', () => {
     expect(done.liveTraining?.curve).toHaveLength(2);
   });
 
-  // Red when the `lastTraining.id` check of `onProgress` is gone: a late progress event would show "Идёт обучение" again.
+  // Red when the `lastTraining.id` check of `onProgress` is gone: a late progress event would show "Триває навчання" again.
   it('T131 a training/progress after training/finished keeps COMPLETED and the curve; after snapshot/loaded with lastTraining = the job a late progress creates no live job', () => {
     const base = run([loaded(aPlayerSnapshot({ activeTraining: aTrainingJob({ id: 'j1' }) })), { type: 'training/progress', data: progressData() }]);
     const job = aTrainingJob({ id: 'j1', status: 'COMPLETED', outputModelId: 'm2' });

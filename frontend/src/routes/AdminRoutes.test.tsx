@@ -89,7 +89,7 @@ describe('AdminRoutes gate', () => {
 
   it('T40b an unknown path shows the not-found page and never asks who is logged in', () => {
     renderAdmin('/admin/unknown');
-    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Сторінку не знайдено' })).toBeInTheDocument();
     expect(getAdminMe).not.toHaveBeenCalled();
   });
 
@@ -187,10 +187,10 @@ describe('AdminRoutes lesson clock', () => {
       await openAdmin(aDashboard({ session: aSessionOf(5, { elapsedMs: 600_000 }) }));
       const timer = () => screen.getByRole('region', { name: ADMIN_TEXTS.TIMER.GROUP });
       await screen.findByRole('region', { name: ADMIN_TEXTS.TIMER.GROUP });
-      expect(timer()).toHaveTextContent(/Прошло 10:0[0-1]/);
+      expect(timer()).toHaveTextContent(/Минуло 10:0[0-1]/);
 
       await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
-      expect(timer()).toHaveTextContent(/Прошло 10:0[5-7]/);
+      expect(timer()).toHaveTextContent(/Минуло 10:0[5-7]/);
 
       const nav = screen.getByRole('navigation', { name: ADMIN_TEXTS.FRAME.NAV });
       await user.click(within(nav).getByRole('link', { name: ADMIN_TEXTS.FRAME.LEADERBOARD }));
@@ -198,9 +198,9 @@ describe('AdminRoutes lesson clock', () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(180_000); });
       await user.click(within(screen.getByRole('navigation', { name: ADMIN_TEXTS.FRAME.NAV })).getByRole('link', { name: ADMIN_TEXTS.FRAME.SESSION }));
 
-      expect(await screen.findByRole('region', { name: ADMIN_TEXTS.TIMER.GROUP })).toHaveTextContent(/Прошло 13:0[5-7]/);
+      expect(await screen.findByRole('region', { name: ADMIN_TEXTS.TIMER.GROUP })).toHaveTextContent(/Минуло 13:0[5-7]/);
       await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
-      expect(timer()).toHaveTextContent(/Прошло 13:0[6-8]/);
+      expect(timer()).toHaveTextContent(/Минуло 13:0[6-8]/);
     } finally {
       vi.useRealTimers();
     }

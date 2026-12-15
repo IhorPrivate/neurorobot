@@ -20,7 +20,7 @@ function renderRecover() {
     <MemoryRouter initialEntries={['/player/recover']}>
       <Routes>
         <Route path="/player/recover" element={<RecoverPage />} />
-        <Route path="/player/play" element={<p>Игровая страница</p>} />
+        <Route path="/player/play" element={<p>Ігрова сторінка</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -50,7 +50,7 @@ describe('RecoverPage', () => {
 
     await user.click(screen.getByRole('button', { name: T.SUBMIT }));
 
-    expect(await screen.findByText('Игровая страница')).toBeVisible();
+    expect(await screen.findByText('Ігрова сторінка')).toBeVisible();
     await waitFor(() => {
       expect(recoverParticipant).toHaveBeenCalledTimes(2);
     });
@@ -117,9 +117,9 @@ describe('RecoverPage', () => {
     });
 
     expect(recoverParticipant).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText('Игровая страница')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ігрова сторінка')).not.toBeInTheDocument();
     finish({ participantId: 'p1', sessionId: 's1', stateVersion: 3 });
-    expect(await screen.findByText('Игровая страница')).toBeVisible();
+    expect(await screen.findByText('Ігрова сторінка')).toBeVisible();
     expect(recoverParticipant).toHaveBeenCalledTimes(1);
   });
 
@@ -136,10 +136,10 @@ describe('RecoverPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(PROBLEM_TEXTS.RECOVERY_FAILED);
     expect(screen.getByRole('heading', { level: 1, name: T.HEADING })).toBeVisible();
-    expect(screen.queryByText('Игровая страница')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ігрова сторінка')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: T.SUBMIT }));
 
-    expect(await screen.findByText('Игровая страница')).toBeVisible();
+    expect(await screen.findByText('Ігрова сторінка')).toBeVisible();
   });
 });

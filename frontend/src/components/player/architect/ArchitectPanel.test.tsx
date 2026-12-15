@@ -56,7 +56,7 @@ beforeEach(() => {
 describe('ArchitectPanel', () => {
   // Red when apply sends the current sizes instead of the chosen option, omits the expected version,
   // or the graph keeps the old model after the answer.
-  it('T62 ArchitectPanel: level options listed, current marked; "Собрать сеть" sends [2] with the expected version; the graph shows the answer\'s model', async () => {
+  it('T62 ArchitectPanel: level options listed, current marked; "Зібрати мережу" sends [2] with the expected version; the graph shows the answer\'s model', async () => {
     const user = userEvent.setup();
     const answer = aModel({ id: 'model-2', revision: 2, origin: 'ARCHITECTURE' }, [4, 2, 3]);
     const server = { snapshot: aPlayerSnapshot() };
@@ -131,7 +131,7 @@ describe('ArchitectPanel', () => {
   });
 
   // Red when the check's trace is not passed to the graph (no chosen action on it) or the scores use a decimal point.
-  it('T145 ArchitectPanel: after "Проверить" the graph marks the chosen action and the scores use a decimal comma', async () => {
+  it('T145 ArchitectPanel: after "Перевірити" the graph marks the chosen action and the scores use a decimal comma', async () => {
     const user = userEvent.setup();
     const snapshot = aPlayerSnapshot();
     const trace = aTrace(snapshot.currentModel.architecture, snapshot.currentModel.parameters);
@@ -146,8 +146,8 @@ describe('ArchitectPanel', () => {
 
     await user.click(screen.getByRole('button', { name: SHELL_TEXTS.STATIC_CHECK.CHECK }));
 
-    expect(await screen.findByText('Ход 1: 0,50')).toBeVisible();
-    expect(screen.getByText('Ход 2: 0,25')).toBeVisible();
+    expect(await screen.findByText('Хід 1: 0,50')).toBeVisible();
+    expect(screen.getByText('Хід 2: 0,25')).toBeVisible();
     expect(container.querySelectorAll('circle[data-chosen="true"]')).toHaveLength(1);
     expect(screen.getByText(NETWORK_TEXTS.CHOSEN)).toBeVisible();
   });
