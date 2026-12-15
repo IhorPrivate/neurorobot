@@ -15,23 +15,27 @@ export interface UseRealtimeResult {
  * @param role - role of the connection
  * @param destinations - destinations of events.md to subscribe to
  * @param onEvent - receives every parsed event of those destinations
+ * @param onFailedOpens - receives the count of failed opens in a row (0 after a successful open)
  * @returns the connection status
  */
 export function useRealtime(
   role: RealtimeRole,
   destinations: readonly string[],
   onEvent: (event: NeuroRobotEvent) => void,
+  onFailedOpens?: (failures: number) => void,
 ): UseRealtimeResult {
   const [status, setStatus] = useState<ConnectionStatus>('idle');
   const handler = useRef(onEvent);
+  const failed = useRef(onFailedOpens);
   const destinationKey = destinations.join('\n');
 
   useEffect(() => {
     handler.current = onEvent;
+    failed.current = onFailedOpens;
   });
 
   useEffect(() => {
-    const client = createRealtimeClient(role);
+    const client = createRealtimeClient(role, (failures) => failed.current?.(failures));
     const stopStatus = client.onStatus(setStatus);
     const stops = destinationKey
       .split('\n')

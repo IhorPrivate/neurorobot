@@ -30,6 +30,9 @@ export const SCREEN_NOMINATION_LIMIT = 5;
 export const SCREEN_PAGE_INTERVAL_MS = 10_000;
 /** Refresh period while the socket is not online, never synced, or in the lobby. */
 export const SCREEN_POLL_MS = 30_000;
+
+/** Failed socket opens in a row, with REST still answering, after which the socket counts as refused. */
+export const SCREEN_SOCKET_REFUSED_AFTER = 3;
 /** Refresh period of a healthy live connection (an event lost between subscribe and fetch). */
 export const SCREEN_SAFETY_REFRESH_MS = 300_000;
 /** Most winners on the final podium. */
