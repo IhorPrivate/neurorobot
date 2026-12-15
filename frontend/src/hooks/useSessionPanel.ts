@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { PAUSE_MESSAGE_MAX } from '@/constants/admin';
+import { ADMIN_BOARD_TEXTS } from '@/constants/adminBoardTexts';
 import { ADMIN_TEXTS } from '@/constants/adminTexts';
 import { ROUTES } from '@/constants/routes';
 import { useAdminContext } from '@/context/AdminContext';
@@ -141,7 +142,7 @@ function worldId(world: WorldSummaryDto): string {
 function statusLine(session: SessionSnapshot, dashboard: AdminDashboard): string {
   if (session.status === 'LOBBY') return P.STATUS_LOBBY;
   const level = dashboard.world.levels.find((item) => item.stageNo === session.stage);
-  const stage = level?.name ?? ADMIN_TEXTS.TIMER.PHASE;
+  const stage = level?.name ?? ADMIN_BOARD_TEXTS.TABLE.STAGE(session.stage);
   const line = P.STATUS_ACTIVE(stage);
   return session.paused ? `${line} · ${P.STATUS_PAUSED}` : line;
 }

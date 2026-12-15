@@ -108,7 +108,7 @@ export const TRAINER_TEXTS = {
     ROLLBACK: 'Restore this version',
     COMPARE: 'Compare',
     HIDE_COMPARE: 'Hide comparison',
-    FREE: 'Going back is free: earlier versions are kept.',
+    FREE: 'Restoring is free: earlier versions are kept.',
     COMPARE_TITLE: 'Before → after: this version and the current one',
     COMPARE_GRAPH_TITLE: 'Robot diagram: how the current version differs from the chosen one',
     LOADING_DIFF: 'Working out the difference…',

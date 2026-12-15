@@ -138,7 +138,7 @@ export const SHELL_TEXTS = {
   },
   LOBBY: {
     READY: 'I’m ready',
-    NOT_READY: 'Not ready yet',
+    NOT_READY: 'I’m not ready yet',
     WAITING: 'Waiting for the lesson to start',
     HELP: 'When the teacher starts, the first level will open. Until then you can check how your robot looks.',
     ROBOT_LINE: (robotName: string): string => `Your robot: ${robotName}`,

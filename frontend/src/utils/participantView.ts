@@ -12,7 +12,7 @@ export interface ParticipantRowView {
   robotName: string;
   avatar: AvatarDto;
   status: string;
-  /** `● у мережі` or `○ не в мережі`. */
+  /** `● на зв’язку` or `○ не на зв’язку` (uk), `● online` or `○ offline` (en). */
   presence: string;
   online: boolean;
   stage: string;

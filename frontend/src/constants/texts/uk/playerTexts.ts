@@ -37,7 +37,7 @@ export const PROBLEM_TEXTS: Record<ProblemCode, string> = {
   ATTEMPT_LIMIT_REACHED: 'Залікові запуски на цьому рівні закінчилися.',
   NO_MODEL: 'У робота поки що немає нейромережі.',
   INSUFFICIENT_BALANCE: 'Не вистачає очок розвитку.',
-  ARCHITECTURE_NOT_ALLOWED: 'Таку схему на цьому рівні обрати не можна.',
+  ARCHITECTURE_NOT_ALLOWED: 'Таку архітектуру на цьому рівні обрати не можна.',
   WEIGHT_NOT_EDITABLE: 'Ваги на цьому рівні змінювати не можна.',
   WEIGHT_INDEX_OUT_OF_RANGE: 'Такого зв’язку в мережі немає.',
   MODEL_VERSION_LIMIT: 'Збережено забагато версій нейромережі.',
@@ -138,7 +138,7 @@ export const SHELL_TEXTS = {
   },
   LOBBY: {
     READY: 'Готово',
-    NOT_READY: 'Ще не готово',
+    NOT_READY: 'Я ще готуюся',
     WAITING: 'Чекаємо на початок заняття',
     HELP: 'Коли вчитель почне, відкриється перший рівень. Поки що можна перевірити вигляд робота.',
     ROBOT_LINE: (robotName: string): string => `Твій робот: ${robotName}`,

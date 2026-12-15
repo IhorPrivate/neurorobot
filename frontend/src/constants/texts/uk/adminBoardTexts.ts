@@ -27,11 +27,11 @@ export const ADMIN_BOARD_TEXTS = {
     LOADING: 'Завантаження учасників…',
   },
   STATUS: {
-    JOINED: 'Підключився',
+    JOINED: 'Підключено',
     READY: 'Готово',
     PLAYING: 'Грає',
     WAITING: 'Чекає на вчителя',
-    FINISHED: 'Закінчив',
+    FINISHED: 'Завершено',
   } satisfies Record<ParticipantStatus, string>,
   ANALYTICS: {
     TITLE: 'Аналітика',
