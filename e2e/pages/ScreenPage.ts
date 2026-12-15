@@ -16,7 +16,7 @@ const TEXTS = {
     paused: 'Пауза',
     notConnected: /^Екран не підключено або посилання застаріло/,
     tokenInvalid: /^Посилання для проєктора недійсне/,
-    cancelled: 'Заняття скасовано вчителем',
+    cancelled: 'Вчитель скасував заняття',
     finalPending: 'Підбиваємо підсумки…',
   },
   en: {
@@ -147,7 +147,7 @@ export class ScreenPage {
     return this.page.getByText(this.t.tokenInvalid);
   }
 
-  /** The notice «Заняття скасовано вчителем». */
+  /** The notice «Вчитель скасував заняття». */
   cancelled(): Locator {
     return this.text(this.t.cancelled);
   }

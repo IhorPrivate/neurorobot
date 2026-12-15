@@ -105,10 +105,10 @@ export class AdminHomePage {
     return this.controls().getByRole('button', { name: 'Продовжити', exact: true });
   }
 
-  /** The button «Відкрити рівень 2». */
+  /** The button «Відкрити етап 2». */
   unlock(): Locator {
     this.ukOnly('unlock');
-    return this.controls().getByRole('button', { name: 'Відкрити рівень 2' });
+    return this.controls().getByRole('button', { name: 'Відкрити етап 2' });
   }
 
   /** The button «Завершити заняття». */
@@ -180,7 +180,7 @@ export class AdminHomePage {
   /** The «Залишилося» line. */
   remaining(): Locator {
     this.ukOnly('remaining');
-    return this.timer().getByText(/Залишилося|Час вийшов/).first();
+    return this.timer().getByText(/Залишилося|Час вичерпано/).first();
   }
 
   // ---- join panel -----------------------------------------------------------------------------

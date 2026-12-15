@@ -121,10 +121,10 @@ export class PlayPage {
     return this.page.getByText(`Твій робот: ${robotName}`);
   }
 
-  /** The button «Я готовий» (or «Я ще не готовий» once ready). */
+  /** The button «Готово» (or «Ще не готово» once ready). */
   readyButton(): Locator {
     this.ukOnly('readyButton');
-    return this.page.getByRole('button', { name: /^Я (ще не )?готовий$/ });
+    return this.page.getByRole('button', { name: /^(Готово|Ще не готово)$/ });
   }
 
   // ---- attempt panel (tab «Карта») -------------------------------------------------------------
@@ -174,10 +174,10 @@ export class PlayPage {
     return this.page.getByRole('group', { name: /^Карта рівня/ });
   }
 
-  /** The rules section «Як рахуються бали». */
+  /** The rules section «Нарахування балів». */
   rules(): Locator {
     this.ukOnly('rules');
-    return this.page.getByText('Як рахуються бали');
+    return this.page.getByText('Нарахування балів');
   }
 
   // ---- architecture (level 1, tab «Мозок») -----------------------------------------------------
@@ -248,10 +248,10 @@ export class PlayPage {
     return this.page.getByText(text);
   }
 
-  /** The chart «Нагорода й успіхи під час навчання». */
+  /** The chart «Винагорода й успіхи під час навчання». */
   trainingChart(): Locator {
     this.ukOnly('trainingChart');
-    return this.page.getByRole('img', { name: 'Нагорода й успіхи під час навчання' });
+    return this.page.getByRole('img', { name: 'Винагорода й успіхи під час навчання' });
   }
 
   /** The heading «Підсумок навчання» of the summary. */
@@ -336,7 +336,7 @@ export class PlayPage {
     return this.editor().getByRole('slider');
   }
 
-  /** The output that shows the value being edited, for example «+0,90 (додатний)». */
+  /** The output that shows the value being edited, for example «+0,90 (додатне значення)». */
   weightValue(): Locator {
     this.ukOnly('weightValue');
     return this.editor().locator('output');

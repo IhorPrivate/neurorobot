@@ -103,7 +103,7 @@ const table = (page: Page, name: RegExp): Locator => page.getByRole('table', { n
 /** What the teacher's pages say in each language (`adminBoardTexts`, `uiTexts`, `adminTexts` of the dictionaries). */
 const TEXTS: Readonly<Record<Lang, { heading: string; overall: RegExp; quality: RegExp; speed: RegExp; logout: string }>> = {
   uk: { heading: 'Рейтинг заняття', overall: /Загальний рейтинг/, quality: /Якість/, speed: /Швидкість/, logout: 'Вийти' },
-  en: { heading: 'Lesson rating', overall: /Overall/, quality: /Quality/, speed: /Speed/, logout: 'Log out' },
+  en: { heading: 'Lesson rankings', overall: /Overall/, quality: /Quality/, speed: /Speed/, logout: 'Log out' },
 };
 
 test.describe('admin leaderboard fit', { tag: '@page' }, () => {
