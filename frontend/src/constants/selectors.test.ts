@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LESSON_PHASES } from './admin';
 import { ADMIN_BOARD_TEXTS } from './adminBoardTexts';
@@ -27,6 +27,11 @@ import * as ukTrainer from './texts/uk/trainerTexts';
 import * as ukUi from './texts/uk/uiTexts';
 import { STRATEGY_NAMES, TRAINER_TEXTS, TRAINING_STATUS_TEXTS, WALLET_REASON_TEXTS } from './trainerTexts';
 import { PLAYER_TABS, ROBOT_STATES, UI_TEXTS } from './uiTexts';
+
+afterEach(() => {
+  vi.doUnmock('@/utils/language');
+  vi.resetModules();
+});
 
 describe('text selectors', () => {
   // Red when one selector picks the wrong dictionary (`const D = en` in `uiTexts.ts`): a Ukrainian page would show English.
@@ -58,10 +63,19 @@ describe('text selectors', () => {
   });
 
   // Red when a phase title is hard-coded in `admin.ts`: the timer would not follow the language.
-  it('S03 LESSON_PHASES: minutes 0, 3, 8, 15, 19, 27; titles are ADMIN_TEXTS.TIMER.PHASES CONNECT..FINAL in order', () => {
+  it('S03 LESSON_PHASES: minutes 0, 3, 8, 15, 19, 27; titles are ADMIN_TEXTS.TIMER.PHASES CONNECT..FINAL in order, in uk and in en', async () => {
     const phases = ADMIN_TEXTS.TIMER.PHASES;
 
     expect(LESSON_PHASES.map((phase) => phase.startMinute)).toEqual([0, 3, 8, 15, 19, 27]);
     expect(LESSON_PHASES.map((phase) => phase.title)).toEqual([phases.CONNECT, phases.INTRO, phases.STAGE_1, phases.REVIEW, phases.STAGE_2, phases.FINAL]);
+
+    // English: the titles follow the dictionary of the page language, so a hard-coded Ukrainian title is caught.
+    vi.resetModules();
+    vi.doMock('@/utils/language', async (orig) => ({ ...(await orig<Record<string, unknown>>()), LANGUAGE: 'en', DECIMAL_SEPARATOR: '.' }));
+    const en = await import('./admin');
+    const enTexts = await import('./adminTexts');
+    const enPhases = enTexts.ADMIN_TEXTS.TIMER.PHASES;
+    expect(en.LESSON_PHASES.map((phase) => phase.title)).toEqual([enPhases.CONNECT, enPhases.INTRO, enPhases.STAGE_1, enPhases.REVIEW, enPhases.STAGE_2, enPhases.FINAL]);
+    expect(enPhases.CONNECT).toBe('Joining');
   });
 });

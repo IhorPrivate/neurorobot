@@ -1,15 +1,22 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { formatScore, formatReward } from './scoreFormat';
-import { mathLine } from './contribution';
-import { DECIMAL_SEPARATORS } from '@/utils/language';
-import { formatSigned } from './numberFormat';
-
-vi.mock(import('@/utils/language'), async (orig) => ({ ...(await orig()), LANGUAGE: 'en' as const, DECIMAL_SEPARATOR: '.' }));
+afterEach(() => {
+  window.localStorage.clear();
+  vi.resetModules();
+});
 
 describe('numbers in English', () => {
-  // Red when `DECIMAL_SEPARATOR` stays a comma: an English page would show `72,5`.
-  it('N04 the defaults give a point: formatSigned(0.7, 2) +0.70, formatScore(72.5) 72.5, formatReward(0) 0.00, mathLine ends = +0.20; DECIMAL_SEPARATORS is { uk: ",", en: "." }', () => {
+  // Red when `DECIMAL_SEPARATOR` stays a comma (`DECIMAL_SEPARATOR = ','`): an English page would show `72,5`.
+  // The page language is chosen as a visitor does (stored `en`) and the modules load afresh, so that the separator is derived, not mocked.
+  it('N04 the defaults give a point: formatSigned(0.7, 2) +0.70, formatScore(72.5) 72.5, formatReward(0) 0.00, mathLine ends = +0.20; DECIMAL_SEPARATORS is { uk: ",", en: "." }', async () => {
+    window.localStorage.setItem('neurorobot.language', 'en');
+    vi.resetModules();
+    const { DECIMAL_SEPARATORS, LANGUAGE } = await import('./language');
+    const { formatSigned } = await import('./numberFormat');
+    const { formatReward, formatScore } = await import('./scoreFormat');
+    const { mathLine } = await import('./contribution');
+
+    expect(LANGUAGE).toBe('en');
     expect(formatSigned(0.7, 2)).toBe('+0.70');
     expect(formatScore(72.5)).toBe('72.5');
     expect(formatReward(0)).toBe('0.00');
