@@ -12,7 +12,7 @@ export interface ParticipantRowView {
   robotName: string;
   avatar: AvatarDto;
   status: string;
-  /** `● в сети` or `○ не в сети`. */
+  /** `● у мережі` or `○ не в мережі`. */
   presence: string;
   online: boolean;
   stage: string;
@@ -26,7 +26,7 @@ export interface ParticipantRowView {
 }
 
 /**
- * Text of a stage number: lobby, the level name, `Этап N` without a name, or the final stage.
+ * Text of a stage number: lobby, the level name, `Етап N` without a name, or the final stage.
  *
  * @param stageNo - 0 lobby, 1 and 2 levels, 3 final
  * @param levelName - name of the level of that stage, or null when the world is not loaded
@@ -51,7 +51,7 @@ export function activityLabel(row: DashboardParticipantDto): string {
 }
 
 /**
- * Attempts of the current stage as `used из max`.
+ * Attempts of the current stage as `used з max`.
  *
  * @param row - the dashboard row
  * @returns the text, or the dash when the stage has no progress entry (lobby, final)

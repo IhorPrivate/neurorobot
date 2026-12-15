@@ -38,7 +38,7 @@ export interface UseJoinPageResult {
   joining: boolean;
   /** Shown once after a successful join. */
   recoveryCode: string | null;
-  /** "Ты уже в игре как …" when the cookie still names a participant (snapshot 200); null otherwise. */
+  /** "Ти вже в грі як …" when the cookie still names a participant (snapshot 200); null otherwise. */
   continueLine: string | null;
   onCode: (value: string) => void;
   onAlias: (value: string) => void;

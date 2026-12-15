@@ -19,7 +19,7 @@ export interface PlayerHeaderView {
   robotState: RobotState;
   /** Name of the level; null in the lobby and at the end. */
   stageTitle: string | null;
-  /** `n из m` of the scored runs of the stage; null outside the levels. */
+  /** `n з m` of the scored runs of the stage; null outside the levels. */
   attempts: string | null;
   balance: number;
 }
