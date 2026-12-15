@@ -1,6 +1,7 @@
 package ua.nure.neurorobot.attempts.service;
 
 import jakarta.annotation.PreDestroy;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -124,8 +125,10 @@ public class AttemptTicker {
                 }
             }
         } catch (ObjectOptimisticLockingFailureException e) {
-            LOG.debug("Attempt {} was changed by another writer; its run is parked", run.target.attemptId());
-            park(run);
+            // The other writer is the last tick of an older, cancelled run of the same attempt, or a settlement or
+            // abort. Parking here would end the only live run for good; the next tick re-reads the row instead
+            // (STOPPED once the attempt is over), and failures in a row still park the run after maxTickFailures.
+            fail(run, e);
         } catch (ApiException e) {
             if (e.code() == ProblemCode.SESSION_NOT_FOUND || e.code() == ProblemCode.PARTICIPANT_NOT_FOUND) {
                 LOG.debug("The session or participant of attempt {} is gone; its run is parked", run.target.attemptId());
@@ -174,10 +177,32 @@ public class AttemptTicker {
      */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onPaused(SessionPaused event) {
+        List<TickTarget> parked = new ArrayList<>();
         for (Run run : List.copyOf(runs.values())) {
             if (run.target.sessionId().equals(event.sessionId())) {
                 park(run);
+                parked.add(run.target);
             }
+        }
+        if (parked.isEmpty()) {
+            return;
+        }
+        // A resume that committed before this listener ran has already started these runs again and was undone above:
+        // re-check the session on the pool, in a fresh transaction (here the committed command's context is still bound).
+        try {
+            pool.execute(() -> restartAllIfAdvancing(event.sessionId(), parked));
+        } catch (RejectedExecutionException e) {
+            LOG.warn("Session {} was not re-checked after the pause: the ticker is shut down", event.sessionId());
+        }
+    }
+
+    private void restartAllIfAdvancing(UUID sessionId, List<TickTarget> targets) {
+        try {
+            if (sessionClock.canAdvance(sessions.state(sessionId))) {
+                targets.forEach(this::start);
+            }
+        } catch (RuntimeException e) {
+            LOG.warn("Session {} was not re-checked after the pause ({})", sessionId, e.getClass().getSimpleName());
         }
     }
 
@@ -210,7 +235,11 @@ public class AttemptTicker {
             return;
         }
         for (Attempt attempt : attempts.findByParticipantIdInAndStatus(ids, AttemptStatus.RUNNING)) {
-            start(targetOf(attempt, sessionId));
+            try {
+                start(targetOf(attempt, sessionId));
+            } catch (RuntimeException e) {
+                LOG.warn("Attempt {} was not resumed ({})", attempt.getId(), e.getClass().getSimpleName());
+            }
         }
     }
 
