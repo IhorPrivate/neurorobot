@@ -6,6 +6,7 @@ import { COMMAND_TEXTS, PROBLEM_TEXTS } from '@/constants/playerTexts';
 import { ConnectionProvider } from '@/context/ConnectionContext';
 import { PlayerContext } from '@/context/PlayerContext';
 import { aPlayerSnapshot, aProblem, renderWithPlayer } from '@/test/playerBuilders';
+import type { ProblemCode } from '@/types';
 
 import { type CommandEnvelope, usePlayerCommand, type UsePlayerCommandResult } from './usePlayerCommand';
 
@@ -63,6 +64,26 @@ describe('usePlayerCommand', () => {
     expect(resync).toHaveBeenCalledTimes(1);
     expect(hook().pending).toBe(false);
     expect(hook().message).toBeNull();
+  });
+
+  // Red when `?? COMMAND_TEXTS.FAILED` is removed: the message is undefined and the pupil sees nothing.
+  it('CT-9 a refusal with a code that has no text shows COMMAND_TEXTS.FAILED; a CSRF_INVALID that reached the hook shows its own text; error holds the problem', async () => {
+    const { hook } = mount();
+    const unknown = aProblem(403, 'SOMETHING_NEW' as ProblemCode);
+    send.mockRejectedValueOnce(unknown);
+    await act(async () => {
+      await hook().run('go');
+    });
+    expect(hook().message).toBe(COMMAND_TEXTS.FAILED);
+    expect(hook().error).toBe(unknown);
+
+    const csrf = aProblem(403, 'CSRF_INVALID');
+    send.mockRejectedValueOnce(csrf);
+    await act(async () => {
+      await hook().run('again');
+    });
+    expect(hook().message).toBe(PROBLEM_TEXTS.CSRF_INVALID);
+    expect(hook().error).toBe(csrf);
   });
 
   // Red when the pending guard is dropped: a double click would send the command twice.

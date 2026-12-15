@@ -1,4 +1,4 @@
-import axios, { type AxiosInstance, isAxiosError } from 'axios';
+import axios, { type AxiosInstance, type AxiosResponse, isAxiosError } from 'axios';
 
 import { API_BASE_URL, CSRF_COOKIE_NAME, CSRF_HEADER_NAME } from '@/constants/api';
 import type { ProblemCode, ProblemDetail } from '@/types';
@@ -77,8 +77,6 @@ export const http: AxiosInstance = axios.create({
   headers: { Accept: 'application/json, application/problem+json' },
 });
 
-http.interceptors.response.use(undefined, (error: unknown) => Promise.reject(toRejection(error)));
-
 let csrfRequest: Promise<void> | null = null;
 
 /**
@@ -97,6 +95,29 @@ export function ensureCsrf(): Promise<void> {
   );
   return csrfRequest;
 }
+
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** Set on the one repeat after `CSRF_INVALID`; axios `mergeConfig` copies unknown own keys as they are. */
+    csrfRetried?: boolean;
+  }
+}
+
+/**
+ * Maps a rejection (see `toRejection`). A `403 CSRF_INVALID` of a request not yet repeated is
+ * recovered once: the cached bootstrap is forgotten, `GET /csrf` runs again and the same request
+ * (same body, so the same `commandId`) is sent with the header read from the new cookie.
+ */
+async function recoverOrReject(error: unknown): Promise<AxiosResponse> {
+  const rejection = toRejection(error);
+  const config = isAxiosError(error) ? error.config : undefined;
+  if (config === undefined || !isApiProblem(rejection, 'CSRF_INVALID') || config.csrfRetried === true) throw rejection;
+  csrfRequest = null;
+  await ensureCsrf();
+  return http.request({ ...config, csrfRetried: true });
+}
+
+http.interceptors.response.use(undefined, recoverOrReject);
 
 /** A new UUID for a user intent; the same value is reused when that intent is retried. */
 export function newCommandId(): string {
