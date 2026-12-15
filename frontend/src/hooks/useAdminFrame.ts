@@ -8,6 +8,7 @@ import { useAdminContext } from '@/context/AdminContext';
 import { useAdminScope } from '@/context/AdminScopeContext';
 import { useConnectionStatus } from '@/hooks/useConnectionStatus';
 import { getAdminMe } from '@/services/authService';
+import { isApiProblem } from '@/services/httpClient';
 import type { ConnectionBannerProps } from '@/types/network';
 import { isUnauthorised, problemText } from '@/utils/adminProblems';
 
@@ -68,12 +69,23 @@ export function useAdminFrame(logout: () => Promise<void>, authError: unknown = 
     };
   }, [sessionId]);
   // A socket refused for revoked tokens looks like any lost socket to the browser: GET /admin/me
-  // decides, and its 401 takes the sign-out path of every other refused call.
+  // decides, and its 401 takes the sign-out path of every other refused call. A call without an
+  // answer (network) is asked again every SOCKET_FALLBACK_MS while the status stays reconnecting.
   useEffect(() => {
     if (status !== 'reconnecting') return;
-    getAdminMe().catch((failure: unknown) => {
-      if (isUnauthorised(failure)) dispatch({ type: 'me/loaded', admin: null });
-    });
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = (): void => {
+      getAdminMe().catch((failure: unknown) => {
+        if (isUnauthorised(failure)) dispatch({ type: 'me/loaded', admin: null });
+        else if (!stopped && !isApiProblem(failure)) timer = setTimeout(check, SOCKET_FALLBACK_MS);
+      });
+    };
+    check();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, [status, dispatch]);
 
   return {

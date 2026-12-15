@@ -147,18 +147,4 @@ describe('ScreenContext', () => {
     expect(getScreenSession).toHaveBeenCalledTimes(1);
     expect(getLeaderboard).toHaveBeenCalledTimes(1);
   });
-
-  // Red when the context does not pass the failed-open counter to the socket, or trips without the REST read.
-  it('CT-14 three failed opens of the socket with REST answering make the access lost; the socket is removed', async () => {
-    const { result } = await goOnline();
-    const report = lastFakeClient().onFailedOpens;
-
-    await act(async () => { report?.(1); await Promise.resolve(); });
-    await act(async () => { report?.(2); await Promise.resolve(); });
-    expect(result.current.ctx.authorised).toBe(true);
-    await act(async () => { report?.(3); await Promise.resolve(); });
-
-    expect(result.current.ctx.authorised).toBe(false);
-    expect(result.current.ctx.error?.code).toBe('UNAUTHENTICATED');
-  });
 });

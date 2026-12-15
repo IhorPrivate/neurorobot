@@ -69,17 +69,14 @@ function socketUrl(role: RealtimeRole): string {
  * STOMP 1.2 over wss://<host>/ws?role=<role>, heart-beat 10 s, reconnect with backoff 1 s to 10 s.
  *
  * @param role - role of the connection
- * @param onFailedOpens - receives the number of failed opens in a row after each one, and 0 after a successful open
  */
-export function createRealtimeClient(role: RealtimeRole, onFailedOpens?: (failures: number) => void): RealtimeClient {
+export function createRealtimeClient(role: RealtimeRole): RealtimeClient {
   const subscriptions = new Map<symbol, { destination: string; onEvent: (event: NeuroRobotEvent) => void }>();
   const live = new Map<symbol, StompSubscription>();
   const listeners = new Set<(status: ConnectionStatus) => void>();
   let status: ConnectionStatus = 'idle';
   let active = false;
   let wasOnline = false;
-  let opened = false;
-  let failedOpens = 0;
 
   const setStatus = (next: ConnectionStatus): void => {
     if (next === status) return;
@@ -120,22 +117,11 @@ export function createRealtimeClient(role: RealtimeRole, onFailedOpens?: (failur
 
   client.onConnect = () => {
     wasOnline = true;
-    opened = true;
-    failedOpens = 0;
-    onFailedOpens?.(0);
     live.clear();
     for (const key of subscriptions.keys()) attach(key);
     setStatus('online');
   };
-  client.onWebSocketClose = () => {
-    // A close before any CONNECTED frame is a failed open (a refused handshake or a dead server).
-    if (active && !opened) {
-      failedOpens += 1;
-      onFailedOpens?.(failedOpens);
-    }
-    opened = false;
-    lost();
-  };
+  client.onWebSocketClose = lost;
   client.onStompError = lost;
 
   const onBrowserOffline = (): void => {

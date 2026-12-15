@@ -31,7 +31,7 @@ export interface ScreenProviderProps {
  * @param props - the session id and the subtree
  */
 export function ScreenProvider({ sessionId, children }: ScreenProviderProps): ReactElement {
-  const { screen, leaderboard, authorised, error, destinations, sync, onFailedOpens } = useScreenBoard(sessionId);
+  const { screen, leaderboard, authorised, error, destinations, sync } = useScreenBoard(sessionId);
   const value = useMemo<ScreenContextValue>(
     () => ({ screen, leaderboard, authorised, error }),
     [screen, leaderboard, authorised, error],
@@ -39,7 +39,7 @@ export function ScreenProvider({ sessionId, children }: ScreenProviderProps): Re
   return (
     <ScreenContext value={value}>
       {authorised ? (
-        <ConnectionProvider role="screen" destinations={destinations} sync={sync} onFailedOpens={onFailedOpens}>
+        <ConnectionProvider role="screen" destinations={destinations} sync={sync}>
           {children}
         </ConnectionProvider>
       ) : (

@@ -41,8 +41,6 @@ export interface ConnectionProviderProps {
   sync?: SnapshotSyncOptions;
   /** Clock for `lastSyncAt`. */
   now?: () => Date;
-  /** Receives the count of failed socket opens in a row (0 after a successful open). */
-  onFailedOpens?: (failures: number) => void;
   children: ReactNode;
 }
 
@@ -57,12 +55,11 @@ interface LiveProps {
   destinations: readonly string[];
   sync: SnapshotSyncOptions | undefined;
   now: () => Date;
-  onFailedOpens: ((failures: number) => void) | undefined;
   children: ReactNode;
 }
 
 /** Socket, snapshot sync and the value of one live connection. */
-function LiveConnection({ role, destinations, sync, now, onFailedOpens, children }: LiveProps): ReactElement {
+function LiveConnection({ role, destinations, sync, now, children }: LiveProps): ReactElement {
   const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
   const hasSync = sync !== undefined;
   const base = sync ?? NO_SYNC;
@@ -78,7 +75,7 @@ function LiveConnection({ role, destinations, sync, now, onFailedOpens, children
 
   const { status } = useRealtime(role, destinations, (event) => {
     if (hasSync && accept(event) === 'apply') base.applyEvent(event);
-  }, onFailedOpens);
+  });
 
   useEffect(() => {
     if (status === 'online' && hasSync) void resync();
@@ -109,12 +106,11 @@ export function ConnectionProvider({
   destinations = NO_DESTINATIONS,
   sync,
   now = () => new Date(),
-  onFailedOpens,
   children,
 }: ConnectionProviderProps): ReactElement {
   if (value === undefined && role !== undefined) {
     return (
-      <LiveConnection role={role} destinations={destinations} sync={sync} now={now} onFailedOpens={onFailedOpens}>
+      <LiveConnection role={role} destinations={destinations} sync={sync} now={now}>
         {children}
       </LiveConnection>
     );
