@@ -15,24 +15,24 @@ export class AdminHomePage {
 
   // ---- frame ----------------------------------------------------------------------------------
 
-  /** The frame heading «Панель преподавателя». */
+  /** The frame heading «Панель вчителя». */
   title(): Locator {
-    return this.page.getByText('Панель преподавателя').first();
+    return this.page.getByText('Панель вчителя').first();
   }
 
-  /** The button «Выйти». */
+  /** The button «Вийти». */
   logout(): Locator {
-    return this.page.getByRole('button', { name: 'Выйти' });
+    return this.page.getByRole('button', { name: 'Вийти' });
   }
 
   /** The nav link «Рейтинг». */
   leaderboardLink(): Locator {
-    return this.page.getByRole('navigation', { name: 'Разделы' }).getByRole('link', { name: 'Рейтинг' });
+    return this.page.getByRole('navigation', { name: 'Розділи' }).getByRole('link', { name: 'Рейтинг' });
   }
 
-  /** The nav link «Занятие». */
+  /** The nav link «Заняття». */
   sessionLink(): Locator {
-    return this.page.getByRole('navigation', { name: 'Разделы' }).getByRole('link', { name: 'Занятие' });
+    return this.page.getByRole('navigation', { name: 'Розділи' }).getByRole('link', { name: 'Заняття' });
   }
 
   // ---- create form ----------------------------------------------------------------------------
@@ -42,12 +42,12 @@ export class AdminHomePage {
     return this.page.getByRole('radio', { name: title });
   }
 
-  /** The button «Создать занятие». */
+  /** The button «Створити заняття». */
   create(): Locator {
-    return this.page.getByRole('button', { name: 'Создать занятие' });
+    return this.page.getByRole('button', { name: 'Створити заняття' });
   }
 
-  /** The status heading of the live session («Сбор класса», «Идёт: …», «Занятие завершено»). */
+  /** The status heading of the live session («Збір класу», «Триває: …», «Заняття завершено»). */
   status(text: string | RegExp): Locator {
     return this.page.getByRole('heading', { level: 2, name: text });
   }
@@ -55,47 +55,47 @@ export class AdminHomePage {
   // ---- controls -------------------------------------------------------------------------------
 
   private controls(): Locator {
-    return this.page.getByRole('region', { name: 'Управление занятием' });
+    return this.page.getByRole('region', { name: 'Керування заняттям' });
   }
 
-  /** The button «Начать». */
+  /** The button «Почати». */
   start(): Locator {
-    return this.controls().getByRole('button', { name: 'Начать', exact: true });
+    return this.controls().getByRole('button', { name: 'Почати', exact: true });
   }
 
-  /** The button «Пауза для всех». */
+  /** The button «Пауза для всіх». */
   pause(): Locator {
-    return this.controls().getByRole('button', { name: 'Пауза для всех' });
+    return this.controls().getByRole('button', { name: 'Пауза для всіх' });
   }
 
-  /** The button «Продолжить». */
+  /** The button «Продовжити». */
   resume(): Locator {
-    return this.controls().getByRole('button', { name: 'Продолжить', exact: true });
+    return this.controls().getByRole('button', { name: 'Продовжити', exact: true });
   }
 
-  /** The button «Открыть уровень 2». */
+  /** The button «Відкрити рівень 2». */
   unlock(): Locator {
-    return this.controls().getByRole('button', { name: 'Открыть уровень 2' });
+    return this.controls().getByRole('button', { name: 'Відкрити рівень 2' });
   }
 
-  /** The button «Завершить занятие». */
+  /** The button «Завершити заняття». */
   finish(): Locator {
-    return this.controls().getByRole('button', { name: 'Завершить занятие' });
+    return this.controls().getByRole('button', { name: 'Завершити заняття' });
   }
 
-  /** The button «Отменить занятие». */
+  /** The button «Скасувати заняття». */
   cancel(): Locator {
-    return this.controls().getByRole('button', { name: 'Отменить занятие' });
+    return this.controls().getByRole('button', { name: 'Скасувати заняття' });
   }
 
-  /** The field «Сообщение ученикам (необязательно)». */
+  /** The field «Повідомлення учням (необов’язково)». */
   pauseMessage(): Locator {
-    return this.controls().getByLabel('Сообщение ученикам (необязательно)');
+    return this.controls().getByLabel('Повідомлення учням (необов’язково)');
   }
 
-  /** The notice «Занятие на паузе» of the controls. */
+  /** The notice «Заняття на паузі» of the controls. */
   pauseNotice(): Locator {
-    return this.controls().getByText('Занятие на паузе');
+    return this.controls().getByText('Заняття на паузі');
   }
 
   /** The result line of the last command: the second live region of the controls (the first is the pause notice). */
@@ -103,19 +103,19 @@ export class AdminHomePage {
     return this.controls().getByRole('status').last();
   }
 
-  /** The confirm dialog by its title, for example «Завершить занятие?». */
+  /** The confirm dialog by its title, for example «Завершити заняття?». */
   confirmDialog(title: string): Locator {
     return this.page.getByRole('dialog', { name: title });
   }
 
-  /** The button «Да» of the confirm dialog. */
+  /** The button «Так» of the confirm dialog. */
   confirmYes(): Locator {
-    return this.page.getByRole('button', { name: 'Да', exact: true });
+    return this.page.getByRole('button', { name: 'Так', exact: true });
   }
 
-  /** The button «Нет, вернуться» of the confirm dialog. */
+  /** The button «Ні, повернутися» of the confirm dialog. */
   confirmNo(): Locator {
-    return this.page.getByRole('button', { name: 'Нет, вернуться' });
+    return this.page.getByRole('button', { name: 'Ні, повернутися' });
   }
 
   /** Presses a control and confirms in the dialog that follows. */
@@ -126,25 +126,25 @@ export class AdminHomePage {
 
   // ---- timer ----------------------------------------------------------------------------------
 
-  /** The timer group «Время занятия». */
+  /** The timer group «Час заняття». */
   timer(): Locator {
-    return this.page.getByRole('region', { name: 'Время занятия' });
+    return this.page.getByRole('region', { name: 'Час заняття' });
   }
 
-  /** The whole «Прошло» line, for example «Прошло 0:12» (the paragraph that holds the label and the value). */
+  /** The whole «Минуло» line, for example «Минуло 0:12» (the paragraph that holds the label and the value). */
   elapsed(): Locator {
-    return this.timer().getByRole('paragraph').filter({ hasText: /^Прошло/ });
+    return this.timer().getByRole('paragraph').filter({ hasText: /^Минуло/ });
   }
 
-  /** The «Осталось» line. */
+  /** The «Залишилося» line. */
   remaining(): Locator {
-    return this.timer().getByText(/Осталось|Время вышло/).first();
+    return this.timer().getByText(/Залишилося|Час вийшов/).first();
   }
 
   // ---- join panel -----------------------------------------------------------------------------
 
   private join(): Locator {
-    return this.page.getByRole('region', { name: 'Подключение к занятию' });
+    return this.page.getByRole('region', { name: 'Підключення до заняття' });
   }
 
   /** The session code in the join panel. */
@@ -154,7 +154,7 @@ export class AdminHomePage {
 
   /** The QR code of the student link. */
   qr(): Locator {
-    return this.join().getByRole('img', { name: 'QR-код для входа учеников' });
+    return this.join().getByRole('img', { name: 'QR-код для входу учнів' });
   }
 
   /** The link for pupils (its `href` is the join URL). */
@@ -167,21 +167,21 @@ export class AdminHomePage {
     return this.join().getByRole('link', { name: /\/screen\// });
   }
 
-  /** The button «Скрыть» of the projector link. */
+  /** The button «Сховати» of the projector link. */
   hideScreenLink(): Locator {
-    return this.join().getByRole('button', { name: 'Скрыть' });
+    return this.join().getByRole('button', { name: 'Сховати' });
   }
 
-  /** The button «Новая ссылка для проектора» (confirm with {@link confirmYes}). */
+  /** The button «Нове посилання для проєктора» (confirm with {@link confirmYes}). */
   rotate(): Locator {
-    return this.join().getByRole('button', { name: 'Новая ссылка для проектора' });
+    return this.join().getByRole('button', { name: 'Нове посилання для проєктора' });
   }
 
   // ---- participants and analytics -------------------------------------------------------------
 
-  /** The participant table «Участники». */
+  /** The participant table «Учасники». */
   participants(): Locator {
-    return this.page.getByRole('table', { name: 'Участники' });
+    return this.page.getByRole('table', { name: 'Учасники' });
   }
 
   /** The rows of the participant table (without the header). */
@@ -199,12 +199,12 @@ export class AdminHomePage {
     return this.participant(alias).getByRole('link');
   }
 
-  /** The analytics section «Аналитика». */
+  /** The analytics section «Аналітика». */
   analytics(): Locator {
-    return this.page.getByRole('region', { name: 'Аналитика' });
+    return this.page.getByRole('region', { name: 'Аналітика' });
   }
 
-  /** One analytics line by its label, for example «Подключились». */
+  /** One analytics line by its label, for example «Підключилися». */
   analyticsLine(label: string): Locator {
     return this.analytics().getByText(label).locator('..');
   }

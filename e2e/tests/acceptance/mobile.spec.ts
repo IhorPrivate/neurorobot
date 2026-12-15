@@ -11,7 +11,7 @@ import { expectInside, expectNoOverlap, expectNoSideScroll } from '../../support
  */
 
 const ALIAS = 'WWWWWWWWWWWWWWWWWW01';
-const ROBOT = 'Робот-исследователь1';
+const ROBOT = 'Робот-дослідницький1';
 
 /** The page's `main` does not scroll sideways (the shell fixes its height, so the page itself may never show it). */
 async function expectMainNoSideScroll(page: Page): Promise<void> {
@@ -44,12 +44,12 @@ async function checkPhone(page: Page, join: Page, width: number): Promise<void> 
     await play.open();
     await expect(play.robot()).toHaveText(ROBOT);
     await expect(play.alias(ALIAS)).toBeVisible();
-    await expect(play.level('Архитектор')).toBeVisible();
-    const names = [play.robot(), play.alias(ALIAS), play.level('Архитектор')];
+    await expect(play.level('Архітектор')).toBeVisible();
+    const names = [play.robot(), play.alias(ALIAS), play.level('Архітектор')];
     const stats = [
-      page.getByText('Зачётные запуски', { exact: true }),
+      page.getByText('Залікові запуски', { exact: true }),
       play.attempts(),
-      page.getByText('Очки развития', { exact: true }),
+      page.getByText('Очки розвитку', { exact: true }),
       play.balance(),
     ];
     for (const name of names) {
@@ -64,7 +64,7 @@ async function checkPhone(page: Page, join: Page, width: number): Promise<void> 
   });
 
   await test.step('each tab has no sideways scroll; the start button is inside the viewport on the map', async () => {
-    for (const tab of ['Мозг', 'История', 'Карта'] as const) {
+    for (const tab of ['Мозок', 'Історія', 'Карта'] as const) {
       await play.openTab(tab);
       await expect(play.tab(tab)).toHaveAttribute('aria-selected', 'true');
       await expectNoSideScroll(page);

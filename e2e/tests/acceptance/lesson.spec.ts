@@ -18,7 +18,7 @@ import { measure } from '../../support/timing';
  * the weight editor itself is covered by A34-1. Cleanup cancels a session a failed run left.
  */
 
-const RESULT = /Робот дошёл до финиша!|Нейросеть попробовала другой маршрут/;
+const RESULT = /Робот дійшов до фінішу!|Нейромережа спробувала інший маршрут/;
 
 /** Path, query and fragment of an absolute link (the stack's public host is not always the test's `baseURL`). */
 function pathOf(href: string | null): string {
@@ -67,7 +67,7 @@ test.describe('A47-1 a whole lesson', () => {
         const names = [
           { alias: 'Лис', robotName: 'Робот Лиса' },
           { alias: 'Бобр', robotName: 'Робот Бобра' },
-          { alias: 'Енот', robotName: 'Робот Енота' },
+          { alias: 'Єнот', robotName: 'Робот Єнота' },
         ];
         const home = new AdminHomePage(teacherSide.page);
         const screen = new ScreenPage(projectorSide.page);
@@ -86,7 +86,7 @@ test.describe('A47-1 a whole lesson', () => {
           await login.signIn(credentials.username, credentials.password);
           await expect(home.create()).toBeVisible();
           await home.create().click();
-          await expect(home.status('Сбор класса')).toBeVisible({ timeout: WAIT.live * 5 });
+          await expect(home.status('Збір класу')).toBeVisible({ timeout: WAIT.live * 5 });
           return { student: pathOf(await home.studentLink().getAttribute('href')), screen: pathOf(await home.screenLink().getAttribute('href')) };
         });
 
@@ -95,7 +95,7 @@ test.describe('A47-1 a whole lesson', () => {
           await expect(screen.headCount(0)).toBeVisible({ timeout: WAIT.live * 3 });
         });
 
-        await test.step('three pupils open the student link, join and press "Я готов"', async () => {
+        await test.step('three pupils open the student link, join and press "Я готовий"', async () => {
           await Promise.all(
             pupilSides.map(async (side, index) => {
               const name = names[index];
@@ -107,64 +107,64 @@ test.describe('A47-1 a whole lesson', () => {
               await join.startButton().click();
               await expect(play(index).robotLine(name.robotName)).toBeVisible();
               await play(index).readyButton().click();
-              await expect(play(index).readyButton()).toHaveText('Я ещё не готов');
+              await expect(play(index).readyButton()).toHaveText('Я ще не готовий');
             }),
           );
-          for (const { alias } of names) await expect(home.participant(alias)).toContainText('Готов', { timeout: WAIT.live * 3 });
+          for (const { alias } of names) await expect(home.participant(alias)).toContainText('Готовий', { timeout: WAIT.live * 3 });
           await expect(screen.headCount(3)).toBeVisible({ timeout: WAIT.live * 3 });
         });
 
-        await test.step('the teacher presses "Начать"; each pupil trains the demo pack and runs once', async () => {
+        await test.step('the teacher presses "Почати"; each pupil trains the demo pack and runs once', async () => {
           await home.start().click();
-          await expect(home.status(/Идёт/)).toBeVisible();
+          await expect(home.status(/Триває/)).toBeVisible();
           await Promise.all(
             pupilSides.map(async (_side, index) => {
               const own = play(index);
-              await expect(own.level('Архитектор')).toBeVisible();
-              await own.openTab('Мозг');
+              await expect(own.level('Архітектор')).toBeVisible();
+              await own.openTab('Мозок');
               await own.startTraining().click();
-              await expect(own.trainingStatus('Обучение завершено')).toBeVisible({ timeout: WAIT.job });
+              await expect(own.trainingStatus('Навчання завершено')).toBeVisible({ timeout: WAIT.job });
               await own.openTab('Карта');
               await own.startAttempt().click();
               await expect(own.resultCard()).toContainText(RESULT, { timeout: WAIT.level1Run });
-              await expect(own.attempts()).toHaveText('1 из 3');
+              await expect(own.attempts()).toHaveText('1 з 3');
             }),
           );
         });
 
         await test.step('the teacher opens level 2 and confirms', async () => {
           await home.unlock().click();
-          await expect(home.confirmDialog('Открыть уровень 2?')).toBeVisible();
+          await expect(home.confirmDialog('Відкрити рівень 2?')).toBeVisible();
           await home.confirmYes().click();
           for (const index of [0, 1, 2]) await expect(play(index).level('Тренер')).toBeVisible({ timeout: WAIT.live * 3 });
         });
 
-        await test.step('pupil 1 buys the hazard sensor and trains "Short training"; pupils 2 and 3 run once', async () => {
+        await test.step('pupil 1 buys the hazard sensor and trains "Коротке навчання"; pupils 2 and 3 run once', async () => {
           await setReferenceModel(pupilSides[1].context.request, REF_DIRECT);
           await Promise.all([
             (async () => {
               const own = play(0);
-              await own.openTab('Мозг');
-              await own.buy(/Danger sensor/).click();
-              await expect(own.bought(/Danger sensor/)).toBeVisible();
-              await own.pack(/Short training/).check();
+              await own.openTab('Мозок');
+              await own.buy(/Датчик небезпеки/).click();
+              await expect(own.bought(/Датчик небезпеки/)).toBeVisible();
+              await own.pack(/Коротке навчання/).check();
               await own.startTraining().click();
-              await expect(own.walletRows().filter({ hasText: 'Покупка обучения' })).toHaveCount(1, { timeout: WAIT.job });
-              await expect(own.trainingStatus('Обучение завершено')).toBeVisible({ timeout: WAIT.job });
+              await expect(own.walletRows().filter({ hasText: 'Купівля навчання' })).toHaveCount(1, { timeout: WAIT.job });
+              await expect(own.trainingStatus('Навчання завершено')).toBeVisible({ timeout: WAIT.job });
             })(),
             ...[1, 2].map(async (index) => {
               const own = play(index);
               await own.openTab('Карта');
               await own.startAttempt().click();
-              await expect(own.attempts()).toHaveText('1 из 3');
+              await expect(own.attempts()).toHaveText('1 з 3');
               await expect(own.resultCard()).toContainText(RESULT, { timeout: WAIT.level2Run });
             }),
           ]);
         });
 
         await test.step('the lesson timer is under 30:00 and the server has time left', async () => {
-          const shown = /Прошло\s+(\d+):(\d+)/.exec((await home.elapsed().textContent()) ?? '');
-          expect(shown, 'the timer shows "Прошло mm:ss"').not.toBeNull();
+          const shown = /Минуло\s+(\d+):(\d+)/.exec((await home.elapsed().textContent()) ?? '');
+          expect(shown, 'the timer shows "Минуло mm:ss"').not.toBeNull();
           expect(Number(shown?.[1])).toBeLessThan(30);
           const request = teacherSide.context.request;
           const sessions = expectStatus(await send<AdminSessionList>(request, 'GET', '/admin/sessions'), 200, 'sessions');
@@ -176,12 +176,12 @@ test.describe('A47-1 a whole lesson', () => {
 
         await test.step('the teacher finishes the lesson: pupils, projector and teacher show the end', async () => {
           await home.finish().click();
-          await expect(home.confirmDialog('Завершить занятие?')).toBeVisible();
+          await expect(home.confirmDialog('Завершити заняття?')).toBeVisible();
           await home.confirmYes().click();
           for (const index of [0, 1, 2]) await expect(play(index).finalHeading()).toBeVisible({ timeout: WAIT.live * 5 });
           await expect(screen.winners()).toBeVisible({ timeout: WAIT.live * 5 });
-          await expect(home.status('Занятие завершено')).toBeVisible();
-          await expect(teacherSide.page.getByRole('link', { name: 'Итоги занятия' })).toBeVisible();
+          await expect(home.status('Заняття завершено')).toBeVisible();
+          await expect(teacherSide.page.getByRole('link', { name: 'Підсумки заняття' })).toBeVisible();
         });
       });
     } finally {

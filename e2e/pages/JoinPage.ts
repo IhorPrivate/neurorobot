@@ -12,59 +12,59 @@ export class JoinPage {
     await this.page.goto(path);
   }
 
-  /** The heading «Вход в игру». */
+  /** The heading «Вхід у гру». */
   heading(): Locator {
-    return this.page.getByRole('heading', { level: 1, name: 'Вход в игру' });
+    return this.page.getByRole('heading', { level: 1, name: 'Вхід у гру' });
   }
 
-  /** The field «Код занятия». */
+  /** The field «Код заняття». */
   code(): Locator {
-    return this.page.getByLabel('Код занятия');
+    return this.page.getByLabel('Код заняття');
   }
 
-  /** The field «Игровой ник». */
+  /** The field «Ігровий нік». */
   alias(): Locator {
-    return this.page.getByLabel('Игровой ник');
+    return this.page.getByLabel('Ігровий нік');
   }
 
-  /** The field «Имя робота». */
+  /** The field «Ім’я робота». */
   robotName(): Locator {
-    return this.page.getByLabel('Имя робота');
+    return this.page.getByLabel('Ім’я робота');
   }
 
-  /** One choice of the customizer, by the group («Цвет корпуса», «Глаза», «Деталь») and the option text. */
-  avatarChoice(group: 'Цвет корпуса' | 'Глаза' | 'Деталь', option: string): Locator {
+  /** One choice of the customizer, by the group («Колір корпусу», «Очі», «Деталь») and the option text. */
+  avatarChoice(group: 'Колір корпусу' | 'Очі' | 'Деталь', option: string): Locator {
     return this.page.getByRole('group', { name: group }).getByLabel(option);
   }
 
-  /** The button «Присоединиться». */
+  /** The button «Приєднатися». */
   submit(): Locator {
-    return this.page.getByRole('button', { name: 'Присоединиться' });
+    return this.page.getByRole('button', { name: 'Приєднатися' });
   }
 
-  /** The error line under the form (`role=alert`), for example «Такой ник уже занят. Придумай другой.». */
+  /** The error line under the form (`role=alert`), for example «Такий нік уже зайнятий. Вигадай інший.». */
   error(): Locator {
     return this.page.getByRole('alert');
   }
 
-  /** The link «У меня есть код восстановления». */
+  /** The link «У мене є код відновлення». */
   recoverLink(): Locator {
-    return this.page.getByRole('link', { name: 'У меня есть код восстановления' });
+    return this.page.getByRole('link', { name: 'У мене є код відновлення' });
   }
 
-  /** The line «Ты уже в игре как {alias}.» shown to a live cookie. */
+  /** The line «Ти вже в грі як {alias}.» shown to a live cookie. */
   continueLine(alias: string): Locator {
-    return this.page.getByText(`Ты уже в игре как ${alias}.`);
+    return this.page.getByText(`Ти вже в грі як ${alias}.`);
   }
 
-  /** The button «Продолжить игру». */
+  /** The button «Продовжити гру». */
   continueButton(): Locator {
-    return this.page.getByRole('button', { name: 'Продолжить игру' });
+    return this.page.getByRole('button', { name: 'Продовжити гру' });
   }
 
-  /** The heading «Твой код восстановления» of the notice after joining. */
+  /** The heading «Твій код відновлення» of the notice after joining. */
   recoveryHeading(): Locator {
-    return this.page.getByRole('heading', { name: 'Твой код восстановления' });
+    return this.page.getByRole('heading', { name: 'Твій код відновлення' });
   }
 
   /** The recovery code text `XXXX-XXXX` of the notice. */
@@ -72,12 +72,12 @@ export class JoinPage {
     return this.page.getByText(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
   }
 
-  /** The button «Начать» of the notice. */
+  /** The button «Почати» of the notice. */
   startButton(): Locator {
-    return this.page.getByRole('button', { name: 'Начать', exact: true });
+    return this.page.getByRole('button', { name: 'Почати', exact: true });
   }
 
-  /** Fills the three fields (the code only when given; the link of the QR code fills it) and presses «Присоединиться». */
+  /** Fills the three fields (the code only when given; the link of the QR code fills it) and presses «Приєднатися». */
   async join(alias: string, robotName: string, code?: string): Promise<void> {
     if (code !== undefined) await this.code().fill(code);
     await this.alias().fill(alias);

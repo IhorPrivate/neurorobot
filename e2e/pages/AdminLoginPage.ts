@@ -12,14 +12,14 @@ export class AdminLoginPage {
     await this.page.goto(path);
   }
 
-  /** The level-1 heading «Вход для преподавателя». */
+  /** The level-1 heading «Вхід для вчителя». */
   heading(): Locator {
-    return this.page.getByRole('heading', { level: 1, name: 'Вход для преподавателя' });
+    return this.page.getByRole('heading', { level: 1, name: 'Вхід для вчителя' });
   }
 
-  /** The field «Логин». */
+  /** The field «Логін». */
   username(): Locator {
-    return this.page.getByLabel('Логин');
+    return this.page.getByLabel('Логін');
   }
 
   /** The field «Пароль». */
@@ -27,9 +27,9 @@ export class AdminLoginPage {
     return this.page.getByLabel('Пароль');
   }
 
-  /** The button «Войти». */
+  /** The button «Увійти». */
   submit(): Locator {
-    return this.page.getByRole('button', { name: 'Войти' });
+    return this.page.getByRole('button', { name: 'Увійти' });
   }
 
   /** The live region that carries the error text. */
@@ -37,7 +37,7 @@ export class AdminLoginPage {
     return this.page.getByRole('status');
   }
 
-  /** Types the credentials and presses «Войти». */
+  /** Types the credentials and presses «Увійти». */
   async signIn(username: string, password: string): Promise<void> {
     await this.username().fill(username);
     await this.password().fill(password);

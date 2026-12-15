@@ -9,29 +9,29 @@ export class AdminBoardPage {
     await this.page.goto('/admin/leaderboard');
   }
 
-  /** The heading «Рейтинг занятия». */
+  /** The heading «Рейтинг заняття». */
   heading(): Locator {
-    return this.page.getByRole('heading', { level: 1, name: 'Рейтинг занятия' });
+    return this.page.getByRole('heading', { level: 1, name: 'Рейтинг заняття' });
   }
 
-  /** The link «На главную». */
+  /** The link «На головну». */
   home(): Locator {
-    return this.page.getByRole('link', { name: 'На главную' });
+    return this.page.getByRole('link', { name: 'На головну' });
   }
 
-  /** The table «Общий рейтинг». */
+  /** The table «Загальний рейтинг». */
   overall(): Locator {
-    return this.page.getByRole('table', { name: /Общий рейтинг/ });
+    return this.page.getByRole('table', { name: /Загальний рейтинг/ });
   }
 
-  /** The table «Качество». */
+  /** The table «Якість». */
   quality(): Locator {
-    return this.page.getByRole('table', { name: /Качество/ });
+    return this.page.getByRole('table', { name: /Якість/ });
   }
 
-  /** The table «Скорость». */
+  /** The table «Швидкість». */
   speed(): Locator {
-    return this.page.getByRole('table', { name: /Скорость/ });
+    return this.page.getByRole('table', { name: /Швидкість/ });
   }
 
   /** The body rows of a table. */
@@ -49,7 +49,7 @@ export class AdminBoardPage {
     return this.row(table, alias).getByRole('cell').last();
   }
 
-  /** The label «Предварительно» or «Итог» in a table caption. */
+  /** The label «Попередньо» or «Підсумок» in a table caption. */
   label(table: Locator): Locator {
     return table.locator('caption');
   }

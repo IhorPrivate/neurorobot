@@ -24,34 +24,34 @@ export class PlayPage {
     return this.page.getByText(alias, { exact: true });
   }
 
-  /** The level line «Уровень: Архитектор» or «Уровень: Тренер». */
-  level(title: 'Архитектор' | 'Тренер'): Locator {
-    return this.page.getByText(`Уровень: ${title}`);
+  /** The level line «Рівень: Архітектор» or «Рівень: Тренер». */
+  level(title: 'Архітектор' | 'Тренер'): Locator {
+    return this.page.getByText(`Рівень: ${title}`);
   }
 
   private stat(label: string): Locator {
     return this.page.locator('div:has(> dt)').filter({ hasText: label }).getByRole('definition');
   }
 
-  /** The value of «Зачётные запуски», for example «1 из 3». */
+  /** The value of «Залікові запуски», for example «1 з 3». */
   attempts(): Locator {
-    return this.stat('Зачётные запуски');
+    return this.stat('Залікові запуски');
   }
 
-  /** The value of «Очки развития» (the balance). */
+  /** The value of «Очки розвитку» (the balance). */
   balance(): Locator {
-    return this.stat('Очки развития');
+    return this.stat('Очки розвитку');
   }
 
   // ---- shell: tabs, pause, connection, locks --------------------------------------------------
 
-  /** One tab of «Разделы игры»: «Карта», «Мозг» or «История». */
-  tab(name: 'Карта' | 'Мозг' | 'История'): Locator {
+  /** One tab of «Розділи гри»: «Карта», «Мозок» or «Історія». */
+  tab(name: 'Карта' | 'Мозок' | 'Історія'): Locator {
     return this.page.getByRole('tab', { name });
   }
 
   /** Opens a tab. */
-  async openTab(name: 'Карта' | 'Мозг' | 'История'): Promise<void> {
+  async openTab(name: 'Карта' | 'Мозок' | 'Історія'): Promise<void> {
     await this.tab(name).click();
   }
 
@@ -62,12 +62,12 @@ export class PlayPage {
 
   /** The lock reason shown under a disabled button because of the pause. */
   pauseLock(): Locator {
-    return this.page.getByText('Пауза: преподаватель остановил игру.').first();
+    return this.page.getByText('Пауза: вчитель зупинив гру.').first();
   }
 
-  /** The offline lock reason «Нет интернета: действия включатся, когда связь вернётся.». */
+  /** The offline lock reason «Немає інтернету: дії ввімкнуться, коли зв’язок повернеться.». */
   offlineLock(): Locator {
-    return this.page.getByText('Нет интернета: действия включатся, когда связь вернётся.').first();
+    return this.page.getByText('Немає інтернету: дії ввімкнуться, коли зв’язок повернеться.').first();
   }
 
   /** The alert under an action after a lost answer or a refusal (`role=alert`). */
@@ -77,41 +77,41 @@ export class PlayPage {
 
   // ---- lobby --------------------------------------------------------------------------------
 
-  /** The heading «Ждём начала занятия» of the lobby. */
+  /** The heading «Чекаємо на початок заняття» of the lobby. */
   lobbyHeading(): Locator {
-    return this.page.getByRole('heading', { name: 'Ждём начала занятия' });
+    return this.page.getByRole('heading', { name: 'Чекаємо на початок заняття' });
   }
 
-  /** The line «Твой робот: {robotName}». */
+  /** The line «Твій робот: {robotName}». */
   robotLine(robotName: string): Locator {
-    return this.page.getByText(`Твой робот: ${robotName}`);
+    return this.page.getByText(`Твій робот: ${robotName}`);
   }
 
-  /** The button «Я готов» (or «Я ещё не готов» once ready). */
+  /** The button «Я готовий» (or «Я ще не готовий» once ready). */
   readyButton(): Locator {
-    return this.page.getByRole('button', { name: /^Я (ещё не )?готов$/ });
+    return this.page.getByRole('button', { name: /^Я (ще не )?готовий$/ });
   }
 
   // ---- attempt panel (tab «Карта») -------------------------------------------------------------
 
-  /** The attempt panel «Зачётный запуск». */
+  /** The attempt panel «Заліковий запуск». */
   attemptPanel(): Locator {
-    return this.page.getByRole('region', { name: 'Зачётный запуск' });
+    return this.page.getByRole('region', { name: 'Заліковий запуск' });
   }
 
-  /** The start button «Запустить зачёт» (with «(осталось N)» once a run was used). */
+  /** The start button «Запустити залік» (with «(залишилося N)» once a run was used). */
   startAttempt(): Locator {
-    return this.page.getByRole('button', { name: /^Запустить зачёт/ });
+    return this.page.getByRole('button', { name: /^Запустити залік/ });
   }
 
-  /** The text «Робот едет сам» while a run goes. */
+  /** The text «Робот їде сам» while a run goes. */
   running(): Locator {
-    return this.page.getByText('Робот едет сам').first();
+    return this.page.getByText('Робот їде сам').first();
   }
 
-  /** The step line «Шаг k» of a run; once a step exists the paragraph reads «Шаг k · действие», so only the beginning is matched. */
+  /** The step line «Крок k» of a run; once a step exists the paragraph reads «Крок k · дія», so only the beginning is matched. */
   step(): Locator {
-    return this.page.getByText(/^Шаг \d+/);
+    return this.page.getByText(/^Крок \d+/);
   }
 
   /** The result card of the last run; its accessible name is the headline. */
@@ -119,51 +119,51 @@ export class PlayPage {
     return this.attemptPanel().locator('section[data-outcome]');
   }
 
-  /** The score line of the result card by label: «Качество», «Скорость» or «Баллы». */
-  score(label: 'Качество' | 'Скорость' | 'Баллы'): Locator {
+  /** The score line of the result card by label: «Якість», «Швидкість» or «Бали». */
+  score(label: 'Якість' | 'Швидкість' | 'Бали'): Locator {
     return this.resultCard().getByText(label, { exact: true }).locator('..');
   }
 
-  /** The text «Новый рекорд!». */
+  /** The text «Новий рекорд!». */
   newBest(): Locator {
-    return this.page.getByText('Новый рекорд!');
+    return this.page.getByText('Новий рекорд!');
   }
 
-  /** The map of the level, a group named «Карта уровня «…»». */
+  /** The map of the level, a group named «Карта рівня «…»». */
   map(): Locator {
-    return this.page.getByRole('group', { name: /^Карта уровня/ });
+    return this.page.getByRole('group', { name: /^Карта рівня/ });
   }
 
-  /** The rules section «Как считаются баллы». */
+  /** The rules section «Як рахуються бали». */
   rules(): Locator {
-    return this.page.getByText('Как считаются баллы');
+    return this.page.getByText('Як рахуються бали');
   }
 
-  // ---- architecture (level 1, tab «Мозг») -----------------------------------------------------
+  // ---- architecture (level 1, tab «Мозок») -----------------------------------------------------
 
   /** The radio of one architecture choice; the label is matched as a substring. */
   architectureChoice(label: string | RegExp): Locator {
-    return this.page.getByRole('group', { name: 'Выбери архитектуру' }).getByRole('radio', { name: label });
+    return this.page.getByRole('group', { name: 'Обери архітектуру' }).getByRole('radio', { name: label });
   }
 
-  /** All the choices of «Выбери архитектуру». */
+  /** All the choices of «Обери архітектуру». */
   architectureChoices(): Locator {
-    return this.page.getByRole('group', { name: 'Выбери архитектуру' }).getByRole('radio');
+    return this.page.getByRole('group', { name: 'Обери архітектуру' }).getByRole('radio');
   }
 
-  /** The button «Собрать сеть». */
+  /** The button «Зібрати мережу». */
   applyArchitecture(): Locator {
-    return this.page.getByRole('button', { name: 'Собрать сеть' });
+    return this.page.getByRole('button', { name: 'Зібрати мережу' });
   }
 
-  /** The graph of the network, an `svg` named «Схема сети робота» or «Схема нейросети робота». */
+  /** The graph of the network, an `svg` named «Схема мережі робота» or «Схема нейромережі робота». */
   graph(): Locator {
-    return this.page.getByRole('img', { name: /Схема (сети|нейросети) робота/ });
+    return this.page.getByRole('img', { name: /Схема (мережі|нейромережі) робота/ });
   }
 
-  /** The selectable connections of the graph (buttons «A → B, вес …»). */
+  /** The selectable connections of the graph (buttons «A → B, вага …»). */
   graphEdges(): Locator {
-    return this.page.getByRole('button', { name: /→.*вес/ });
+    return this.page.getByRole('button', { name: /→.*вага/ });
   }
 
   /** A connection of the graph by the titles of its ends. */
@@ -175,54 +175,54 @@ export class PlayPage {
 
   /** The radio of a training pack by a part of its title. */
   pack(title: string | RegExp): Locator {
-    return this.page.getByRole('group', { name: 'Пакет обучения' }).getByRole('radio', { name: title });
+    return this.page.getByRole('group', { name: 'Пакет навчання' }).getByRole('radio', { name: title });
   }
 
-  /** The radio of a strategy: «Исследователь», «Осторожный» or «Ориентированный на награду». */
+  /** The radio of a strategy: «Дослідник», «Обережний» or «Шукач винагород». */
   strategy(title: string | RegExp): Locator {
-    return this.page.getByRole('group', { name: 'Стратегия обучения' }).getByRole('radio', { name: title });
+    return this.page.getByRole('group', { name: 'Стратегія навчання' }).getByRole('radio', { name: title });
   }
 
   /** All the strategy radios. */
   strategies(): Locator {
-    return this.page.getByRole('group', { name: 'Стратегия обучения' }).getByRole('radio');
+    return this.page.getByRole('group', { name: 'Стратегія навчання' }).getByRole('radio');
   }
 
-  /** The button «Начать обучение». */
+  /** The button «Почати навчання». */
   startTraining(): Locator {
-    return this.page.getByRole('button', { name: 'Начать обучение' });
+    return this.page.getByRole('button', { name: 'Почати навчання' });
   }
 
-  /** The training status line («Идёт обучение», «Обучение завершено», ...). */
+  /** The training status line («Триває навчання», «Навчання завершено», ...). */
   trainingStatus(text: string | RegExp): Locator {
     return this.page.getByText(text);
   }
 
-  /** The chart «Награда и успехи по ходу обучения». */
+  /** The chart «Нагорода й успіхи під час навчання». */
   trainingChart(): Locator {
-    return this.page.getByRole('img', { name: 'Награда и успехи по ходу обучения' });
+    return this.page.getByRole('img', { name: 'Нагорода й успіхи під час навчання' });
   }
 
-  /** The heading «Итог обучения» of the summary. */
+  /** The heading «Підсумок навчання» of the summary. */
   trainingSummary(): Locator {
-    return this.page.getByRole('heading', { name: 'Итог обучения' });
+    return this.page.getByRole('heading', { name: 'Підсумок навчання' });
   }
 
-  /** The section «Что изменилось в весах» (before and after of the trained weights). */
+  /** The section «Що змінилося у вагах» (before and after of the trained weights). */
   weightChanges(): Locator {
-    return this.page.getByText('Что изменилось в весах');
+    return this.page.getByText('Що змінилося у вагах');
   }
 
   // ---- shop, wallet, versions -----------------------------------------------------------------
 
-  /** The shop card (list item) of a sensor by its title, for example «Danger ahead». */
+  /** The shop card (list item) of a sensor by its title, for example «Небезпека попереду». */
   shopCard(title: string | RegExp): Locator {
-    return this.page.getByRole('region', { name: 'Магазин датчиков' }).getByRole('listitem').filter({ hasText: title });
+    return this.page.getByRole('region', { name: 'Магазин датчиків' }).getByRole('listitem').filter({ hasText: title });
   }
 
-  /** The button «Купить» of a shop card. */
+  /** The button «Купити» of a shop card. */
   buy(title: string | RegExp): Locator {
-    return this.shopCard(title).getByRole('button', { name: 'Купить' });
+    return this.shopCard(title).getByRole('button', { name: 'Купити' });
   }
 
   /** The mark «Куплено» of a shop card. */
@@ -230,24 +230,24 @@ export class PlayPage {
     return this.shopCard(title).getByText('Куплено');
   }
 
-  /** The wallet history rows (section «История очков»). */
+  /** The wallet history rows (section «Історія очок»). */
   walletRows(): Locator {
-    return this.page.getByRole('region', { name: 'История очков' }).getByRole('listitem');
+    return this.page.getByRole('region', { name: 'Історія очок' }).getByRole('listitem');
   }
 
-  /** A version row of «Версии модели» by a part of its text. */
+  /** A version row of «Версії моделі» by a part of its text. */
   version(text: string | RegExp): Locator {
-    return this.page.getByRole('region', { name: 'Версии модели' }).getByRole('listitem').filter({ hasText: text });
+    return this.page.getByRole('region', { name: 'Версії моделі' }).getByRole('listitem').filter({ hasText: text });
   }
 
-  /** The button «Сравнить» of a version row. */
+  /** The button «Порівняти» of a version row. */
   compare(text: string | RegExp): Locator {
-    return this.version(text).getByRole('button', { name: 'Сравнить' });
+    return this.version(text).getByRole('button', { name: 'Порівняти' });
   }
 
-  /** The button «Вернуть эту версию» of a version row. */
+  /** The button «Повернути цю версію» of a version row. */
   rollback(text: string | RegExp): Locator {
-    return this.version(text).getByRole('button', { name: 'Вернуть эту версию' });
+    return this.version(text).getByRole('button', { name: 'Повернути цю версію' });
   }
 
   /** The comparison text of the open version row (diff summary or the not-comparable text). */
@@ -257,14 +257,14 @@ export class PlayPage {
 
   // ---- weight lab (level 2) -------------------------------------------------------------------
 
-  /** The weight lab «Ручная настройка весов». */
+  /** The weight lab «Ручне налаштування ваг». */
   weightLab(): Locator {
-    return this.page.getByRole('region', { name: 'Ручная настройка весов' });
+    return this.page.getByRole('region', { name: 'Ручне налаштування ваг' });
   }
 
-  /** The editor sheet «Изменение параметра» (a modal dialog) with the slider, «Сохранить» and «Отменить». */
+  /** The editor sheet «Зміна параметра» (a modal dialog) with the slider, «Зберегти» and «Скасувати». */
   editor(): Locator {
-    return this.page.getByRole('dialog', { name: 'Изменение параметра' });
+    return this.page.getByRole('dialog', { name: 'Зміна параметра' });
   }
 
   /** The slider of the weight editor. */
@@ -272,24 +272,24 @@ export class PlayPage {
     return this.editor().getByRole('slider');
   }
 
-  /** The output that shows the value being edited, for example «+0,90 (положительный)». */
+  /** The output that shows the value being edited, for example «+0,90 (додатний)». */
   weightValue(): Locator {
     return this.editor().locator('output');
   }
 
-  /** The button «Сохранить» of the editor. */
+  /** The button «Зберегти» of the editor. */
   saveWeight(): Locator {
-    return this.editor().getByRole('button', { name: 'Сохранить', exact: true });
+    return this.editor().getByRole('button', { name: 'Зберегти', exact: true });
   }
 
-  /** The button «Отменить» of the editor. */
+  /** The button «Скасувати» of the editor. */
   discardWeight(): Locator {
-    return this.editor().getByRole('button', { name: 'Отменить', exact: true });
+    return this.editor().getByRole('button', { name: 'Скасувати', exact: true });
   }
 
-  /** The line «Несохранённых изменений: n» or «Несохранённых изменений нет». */
+  /** The line «Незбережених змін: n» or «Незбережених змін немає». */
   draft(): Locator {
-    return this.page.getByText(/Несохранённых изменений/);
+    return this.page.getByText(/Незбережених змін/);
   }
 
   /**
@@ -302,7 +302,7 @@ export class PlayPage {
   }
 
   /**
-   * Selects a connection, moves the slider to `value` with the keyboard and presses «Сохранить».
+   * Selects a connection, moves the slider to `value` with the keyboard and presses «Зберегти».
    * The slider is a controlled React input: `fill` would set the value behind React's back, so Home and
    * the arrow keys move it (each press is one `step`, from the minimum -1).
    */
@@ -318,9 +318,9 @@ export class PlayPage {
 
   // ---- static check (show math) ---------------------------------------------------------------
 
-  /** The static-check section «Проверка нейросети». */
+  /** The static-check section «Перевірка нейромережі». */
   staticCheck(): Locator {
-    return this.page.getByRole('region', { name: 'Проверка нейросети' });
+    return this.page.getByRole('region', { name: 'Перевірка нейромережі' });
   }
 
   /** A sensor toggle by the title of the observation (pressed state in `aria-pressed`). */
@@ -333,50 +333,50 @@ export class PlayPage {
     return this.staticCheck().getByRole('group', { name: group }).getByRole('button', { name: label, exact: true });
   }
 
-  /** The button «Проверить». */
+  /** The button «Перевірити». */
   check(): Locator {
-    return this.staticCheck().getByRole('button', { name: 'Проверить' });
+    return this.staticCheck().getByRole('button', { name: 'Перевірити' });
   }
 
-  /** The result line «Робот выберет: {action}». */
+  /** The result line «Робот обере: {action}». */
   checkResult(): Locator {
-    return this.staticCheck().getByText(/^Робот выберет/);
+    return this.staticCheck().getByText(/^Робот обере/);
   }
 
-  /** The score lines under «Оценки действий». */
+  /** The score lines under «Оцінки дій». */
   checkScores(): Locator {
     return this.staticCheck().getByRole('listitem').filter({ hasText: /\d[.,]\d/ });
   }
 
   // ---- stage complete, waiting, final ---------------------------------------------------------
 
-  /** The button «Я закончил уровень». */
+  /** The button «Завершити рівень». */
   completeStage(): Locator {
-    return this.page.getByRole('button', { name: 'Я закончил уровень' });
+    return this.page.getByRole('button', { name: 'Завершити рівень' });
   }
 
-  /** The confirming button «Да, закончить». */
+  /** The confirming button «Так, завершити». */
   confirmComplete(): Locator {
-    return this.page.getByRole('button', { name: 'Да, закончить' });
+    return this.page.getByRole('button', { name: 'Так, завершити' });
   }
 
-  /** The waiting view heading «Уровень завершён». */
+  /** The waiting view heading «Рівень завершено». */
   waitingHeading(): Locator {
-    return this.page.getByRole('heading', { name: 'Уровень завершён' });
+    return this.page.getByRole('heading', { name: 'Рівень завершено' });
   }
 
-  /** The final view heading «Итоги». */
+  /** The final view heading «Підсумки». */
   finalHeading(): Locator {
-    return this.page.getByRole('heading', { name: 'Итоги' });
+    return this.page.getByRole('heading', { name: 'Підсумки' });
   }
 
-  /** A place line of the final view («Место в общем рейтинге», «Место по качеству», «Место по скорости»). */
-  finalPlace(label: 'Место в общем рейтинге' | 'Место по качеству' | 'Место по скорости'): Locator {
+  /** A place line of the final view («Місце в загальному рейтингу», «Місце за якістю», «Місце за швидкістю»). */
+  finalPlace(label: 'Місце в загальному рейтингу' | 'Місце за якістю' | 'Місце за швидкістю'): Locator {
     return this.page.getByText(label, { exact: true }).locator('..');
   }
 
-  /** The heading «Занятие отменено» of a cancelled session. */
+  /** The heading «Заняття скасовано» of a cancelled session. */
   cancelled(): Locator {
-    return this.page.getByText('Занятие отменено');
+    return this.page.getByText('Заняття скасовано');
   }
 }

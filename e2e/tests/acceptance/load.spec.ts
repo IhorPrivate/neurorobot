@@ -54,7 +54,7 @@ test.describe('L1 30 joins from one address', () => {
           expect(dashboard.analytics.participantCount).toBe(PUPILS);
         });
 
-        await test.step('the projector shows «Подключились: 30»', async () => {
+        await test.step('the projector shows «Підключилися: 30»', async () => {
           await expect(new ScreenPage(projector).headCount(PUPILS)).toBeVisible({ timeout: WAIT.live * 2 });
         });
       } finally {
@@ -93,7 +93,7 @@ test.describe('L2 30 pupils running at once', () => {
 
       const firstRound = await test.step('30 runs start together', startAll);
 
-      await test.step('"Пауза для всех": all 30 snapshots are paused within the budget, the steps stand still', async () => {
+      await test.step('"Пауза для всіх": all 30 snapshots are paused within the budget, the steps stand still', async () => {
         const { ms } = await measure('30 snapshots paused', async () => {
           await home.pause().click();
           await expect
@@ -112,7 +112,7 @@ test.describe('L2 30 pupils running at once', () => {
         await expectStable(steps, 1500);
       });
 
-      await test.step('"Продолжить": all 30 settle with SUCCESS and 94', async () => {
+      await test.step('"Продовжити": all 30 settle with SUCCESS and 94', async () => {
         await home.resume().click();
         // 60 s, not the default 25: run 1 left two of 30 runs RUNNING after 25 s; the measured time tells a stall from a slow ticker
         const settled = await measure('30 runs settle after the resume', async () =>
@@ -138,9 +138,9 @@ test.describe('L2 30 pupils running at once', () => {
           .toBe(PUPILS);
       });
 
-      await test.step('30 runs again, "Завершить занятие": all ABORTED SESSION_FINISHED within the budget', async () => {
+      await test.step('30 runs again, "Завершити заняття": all ABORTED SESSION_FINISHED within the budget', async () => {
         await home.finish().click();
-        await expect(home.confirmDialog('Завершить занятие?')).toBeVisible();
+        await expect(home.confirmDialog('Завершити заняття?')).toBeVisible();
         const secondRound = await startAll();
         const { ms } = await measure('30 attempts aborted by the finish', async () => {
           await home.confirmYes().click();

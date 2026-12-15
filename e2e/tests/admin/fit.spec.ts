@@ -45,7 +45,7 @@ const DASHBOARD = {
   world: {
     worldKey: 'robotics',
     worldVersion: '1.0.0',
-    title: 'Робот-лабиринт',
+    title: 'Робот-лабіринт',
     description: '',
     type: 'GRID_NAVIGATION',
     observations: [],
@@ -84,7 +84,7 @@ async function stubStack(page: Page, logoutStatus = 200): Promise<void> {
     if (path.endsWith('/admin/logout')) return route.fulfill({ status: logoutStatus, contentType: 'application/json', body: '{}' });
     const send = (body: unknown): Promise<void> => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     if (path.endsWith('/admin/me')) return send({ adminId: '11111111-1111-4111-8111-111111111111', username: 'teacher', sessionExpiresAt: '2030-01-01T18:00:00Z' });
-    if (path.endsWith('/admin/sessions')) return send({ items: [{ session: SESSION, worldTitle: 'Робот-лабиринт', createdAt: '2030-01-01T08:00:00Z' }] });
+    if (path.endsWith('/admin/sessions')) return send({ items: [{ session: SESSION, worldTitle: 'Робот-лабіринт', createdAt: '2030-01-01T08:00:00Z' }] });
     if (path.endsWith('/dashboard')) return send(DASHBOARD);
     if (path.endsWith('/admin/worlds')) return send({ items: [] });
     return send({});
@@ -109,8 +109,8 @@ test.describe('admin leaderboard fit', { tag: '@page' }, () => {
         await test.step('open the leaderboard page of 20 pupils', async () => {
           await stubStack(page);
           await page.goto('/admin/leaderboard');
-          await expect(page.getByRole('heading', { level: 1, name: 'Рейтинг занятия' })).toBeVisible();
-          await expect(table(page, /Скорость/).locator('tbody tr')).toHaveCount(PUPILS);
+          await expect(page.getByRole('heading', { level: 1, name: 'Рейтинг заняття' })).toBeVisible();
+          await expect(table(page, /Швидкість/).locator('tbody tr')).toHaveCount(PUPILS);
         });
 
         await test.step('the page and main do not scroll sideways', async () => {
@@ -127,7 +127,7 @@ test.describe('admin leaderboard fit', { tag: '@page' }, () => {
 
         await test.step('each table lies inside the viewport and does not overlap its neighbour', async () => {
           const boxes = [];
-          for (const name of [/Общий рейтинг/, /Качество/, /Скорость/]) {
+          for (const name of [/Загальний рейтинг/, /Якість/, /Швидкість/]) {
             const box = await table(page, name).boundingBox();
             expect(box, `${String(name)} has a box`).not.toBeNull();
             if (box !== null) boxes.push(box);
@@ -147,7 +147,7 @@ test.describe('admin leaderboard fit', { tag: '@page' }, () => {
             ).filter((cell) => cell !== null && cell.scrollWidth > cell.clientWidth + 0.5).length,
           );
           expect(cut).toBe(0);
-          const score = table(page, /Скорость/).locator('tbody tr').last().locator('td').last();
+          const score = table(page, /Швидкість/).locator('tbody tr').last().locator('td').last();
           const box = await score.boundingBox();
           expect(box).not.toBeNull();
           if (box !== null) expect(box.x + box.width).toBeLessThanOrEqual(size.width + 0.5);
@@ -172,7 +172,7 @@ test.describe('admin header logout region', { tag: '@page' }, () => {
       test('FT-8 the empty status region is in the accessibility tree and adds no height; a failed logout shows its text', async ({ page }) => {
         await stubStack(page, 500);
         await page.goto('/admin');
-        const logout = page.getByRole('button', { name: 'Выйти' });
+        const logout = page.getByRole('button', { name: 'Вийти' });
         await expect(logout).toBeVisible();
         const header = logout.locator('..');
         const region = header.getByRole('status');

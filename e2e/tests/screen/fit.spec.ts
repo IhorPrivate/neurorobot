@@ -19,11 +19,11 @@ const SIZES = [
   { width: 1920, height: 1080 },
   { width: 2560, height: 1440 },
 ] as const;
-const PAUSE_MESSAGE = 'Смотрим на доску: разбираем пример';
+const PAUSE_MESSAGE = 'Дивимось на дошку: розбираємо приклад';
 
 const AVATAR = { bodyColor: 'TEAL', eyeStyle: 'ROUND', detail: 'ANTENNA' };
-const alias = (n: number): string => `Очень длинное имя ${String(n).padStart(2, '0')}`;
-const robot = (n: number): string => `Робот-исследователь${String(n % 10)}`;
+const alias = (n: number): string => `Надто довга назва ${String(n).padStart(2, '0')}`;
+const robot = (n: number): string => `Робот-дослідницький${String(n % 10)}`;
 const places = (count: number): number[] => Array.from({ length: count }, (_v, i) => i + 1);
 
 /**
@@ -85,7 +85,7 @@ function screenSession(status: Phase, paused = false): object {
       serverTime: '2030-01-01T09:00:00Z',
     },
     joinUrl: 'https://neurorobot.example.org/player/join?code=ABC234',
-    worldTitle: 'Робот-лабиринт',
+    worldTitle: 'Робот-лабіринт',
     participantCount: PUPILS,
   };
 }
@@ -96,7 +96,7 @@ interface Scene {
   tied?: boolean;
   /** Pupils with a successful stage (all by default). */
   successful?: number;
-  /** False: the socket is not stubbed and is refused, so the banner `Подключаемся…` shows. */
+  /** False: the socket is not stubbed and is refused, so the banner `Підключаємося…` shows. */
   socket?: boolean;
   /** `token`: opens with `#token=` and the access call answers `SCREEN_TOKEN_INVALID`; `cookie`: opens without a fragment and the session call answers `UNAUTHENTICATED` (both 401). */
   refuse?: 'token' | 'cookie';
@@ -209,9 +209,9 @@ async function expectTableFits(page: Page, table: Locator, rows: number): Promis
   for (let i = 0; i < rows; i += 1) await expectInside(page, body.nth(i));
 }
 
-const overall = (page: Page): Locator => page.getByRole('table', { name: /Общий рейтинг/ });
-const quality = (page: Page): Locator => page.getByRole('table', { name: /Качество/ });
-const speed = (page: Page): Locator => page.getByRole('table', { name: /Скорость/ });
+const overall = (page: Page): Locator => page.getByRole('table', { name: /Загальний рейтинг/ });
+const quality = (page: Page): Locator => page.getByRole('table', { name: /Якість/ });
+const speed = (page: Page): Locator => page.getByRole('table', { name: /Швидкість/ });
 
 /** The three tables of a live or final page, the label and (when paused) the banner, all inside. */
 async function expectBoardFits(page: Page, overallRows: number, label: string): Promise<void> {
@@ -235,24 +235,24 @@ test.describe('projector fit', { tag: '@page' }, () => {
         await expect(screen.qrCode()).toBeVisible();
         await expectMainFits(page);
         await expectInside(page, screen.qrCode());
-        for (const text of ['ABC234', 'Подключились: 20', 'Ждём начала занятия']) await expectInside(page, screen.text(text));
+        for (const text of ['ABC234', 'Підключилися: 20', 'Чекаємо на початок заняття']) await expectInside(page, screen.text(text));
       });
 
       test('T50 the live board fits on page 1 and page 2: 10 + 5 + 5 rows, one line each', async ({ page }) => {
         const screen = await openScene(page, { status: 'ACTIVE' });
 
-        await expect(screen.text('Страница 1 из 2')).toBeVisible();
-        await expectBoardFits(page, 10, 'Страница 1 из 2');
+        await expect(screen.text('Сторінка 1 з 2')).toBeVisible();
+        await expectBoardFits(page, 10, 'Сторінка 1 з 2');
         await page.clock.fastForward(10_000);
-        await expect(screen.text('Страница 2 из 2')).toBeVisible();
-        await expectBoardFits(page, 10, 'Страница 2 из 2');
+        await expect(screen.text('Сторінка 2 з 2')).toBeVisible();
+        await expectBoardFits(page, 10, 'Сторінка 2 з 2');
       });
 
       // Red when the size gets the phone layout (16 px root, no grid) or the grid, padding or row height move.
       test('F20-01 the live board has the projector sizes: rem, two columns, one-line rows', async ({ page }) => {
         const screen = await openScene(page, { status: 'ACTIVE' });
 
-        await expect(screen.text('Страница 1 из 2')).toBeVisible();
+        await expect(screen.text('Сторінка 1 з 2')).toBeVisible();
         const facts = await layoutFacts(page);
         const rem = Math.min(size.height / 76, size.width / 120);
         const inner = size.width - 8 * rem;
@@ -285,13 +285,13 @@ test.describe('projector fit', { tag: '@page' }, () => {
 
           await expect(screen.text('Пауза')).toBeVisible();
           await expect(screen.text(PAUSE_MESSAGE)).toBeVisible();
-          if (!socket) await expect(screen.text('Подключаемся…')).toBeVisible();
+          if (!socket) await expect(screen.text('Підключаємося…')).toBeVisible();
           await expectInside(page, screen.text('Пауза'));
           await expectInside(page, screen.text(PAUSE_MESSAGE));
-          await expectBoardFits(page, 10, 'Страница 1 из 2');
+          await expectBoardFits(page, 10, 'Сторінка 1 з 2');
           await page.clock.fastForward(10_000);
-          await expect(screen.text('Страница 2 из 2')).toBeVisible();
-          await expectBoardFits(page, 10, 'Страница 2 из 2');
+          await expect(screen.text('Сторінка 2 з 2')).toBeVisible();
+          await expectBoardFits(page, 10, 'Сторінка 2 з 2');
         });
       }
 
@@ -301,7 +301,7 @@ test.describe('projector fit', { tag: '@page' }, () => {
           const winners = page.getByRole('list').filter({ has: page.getByRole('listitem') }).first().getByRole('listitem');
           const seen = new Set<string>();
 
-          await expect(screen.text('Победители')).toBeVisible();
+          await expect(screen.text('Переможці')).toBeVisible();
           await expect(winners).toHaveCount(tied ? 6 : 3);
           const tops: number[] = [];
           for (let i = 0; i < (tied ? 6 : 3); i += 1) {
@@ -311,7 +311,7 @@ test.describe('projector fit', { tag: '@page' }, () => {
           expect(new Set(tops).size, 'the podium is one row').toBe(1);
 
           for (let k = 1; k <= 4; k += 1) {
-            const label = `Страница ${String(k)} из 4`;
+            const label = `Сторінка ${String(k)} з 4`;
             await expect(screen.text(label)).toBeVisible();
             await expectBoardFits(page, 5, label);
             for (const cell of await overall(page).locator('tbody tr td:nth-child(2)').allTextContents()) seen.add(cell);
@@ -333,7 +333,7 @@ test.describe('projector fit', { tag: '@page' }, () => {
           test(`FT-9 ${status} ${font}: no robot column in the quality and speed tables, 20-character aliases uncut, overall keeps «Робот»`, async ({ page }) => {
             const screen = await openScene(page, { status });
             if (font !== 'default') await page.addStyleTag({ content: `* { font-family: "${font}" !important; }` });
-            const label = status === 'ACTIVE' ? 'Страница 1 из 2' : 'Страница 1 из 4';
+            const label = status === 'ACTIVE' ? 'Сторінка 1 з 2' : 'Сторінка 1 з 4';
             await expect(screen.text(label)).toBeVisible();
 
             await expect(overall(page).getByRole('columnheader', { name: 'Робот' })).toHaveCount(1);
@@ -354,12 +354,12 @@ test.describe('projector fit', { tag: '@page' }, () => {
         // Red when pupils without a success fill the podium (6 cards for 0 and 2) or the empty podium keeps its heading.
         test(`FT-12 the final with ${String(successful)} successful pupils shows ${String(successful)} podium cards and fits`, async ({ page }) => {
           const screen = await openScene(page, { status: 'FINISHED', successful });
-          const cards = page.getByRole('heading', { name: 'Победители' }).locator('..').getByRole('listitem');
+          const cards = page.getByRole('heading', { name: 'Переможці' }).locator('..').getByRole('listitem');
 
-          await expect(screen.text('Страница 1 из 4')).toBeVisible();
-          if (successful === 0) await expect(page.getByRole('heading', { name: 'Победители' })).toHaveCount(0);
+          await expect(screen.text('Сторінка 1 з 4')).toBeVisible();
+          if (successful === 0) await expect(page.getByRole('heading', { name: 'Переможці' })).toHaveCount(0);
           else await expect(cards).toHaveCount(successful);
-          await expectBoardFits(page, 5, 'Страница 1 из 4');
+          await expectBoardFits(page, 5, 'Сторінка 1 з 4');
         });
       }
     });
@@ -372,7 +372,7 @@ test.describe('projector fit', { tag: '@page' }, () => {
     test('F20-02 one column and 16 px type below 1024 px', async ({ page }) => {
       const screen = await openScene(page, { status: 'ACTIVE' });
 
-      await expect(screen.text('Страница 1 из 2')).toBeVisible();
+      await expect(screen.text('Сторінка 1 з 2')).toBeVisible();
       const facts = await layoutFacts(page);
       expect(facts.rem).toBe(16);
       expect(facts.columns).toEqual([]);
@@ -385,7 +385,7 @@ test.describe('projector fit', { tag: '@page' }, () => {
     test('T53 the caption of every table is above its header row', async ({ page }) => {
       const screen = await openScene(page, { status: 'ACTIVE' });
 
-      await expect(screen.text('Страница 1 из 2')).toBeVisible();
+      await expect(screen.text('Сторінка 1 з 2')).toBeVisible();
       for (const table of [overall(page), quality(page), speed(page)]) {
         expect((await tableFacts(table)).captionAboveHeader).toBe(true);
       }

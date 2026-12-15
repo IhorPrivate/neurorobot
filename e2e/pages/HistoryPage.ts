@@ -9,9 +9,9 @@ export class HistoryPage {
     await this.page.goto('/player/history');
   }
 
-  /** The list section «Мои попытки». */
+  /** The list section «Мої спроби». */
   list(): Locator {
-    return this.page.getByRole('region', { name: 'Мои попытки' });
+    return this.page.getByRole('region', { name: 'Мої спроби' });
   }
 
   /** The rows of the list, one per attempt. */
@@ -19,14 +19,14 @@ export class HistoryPage {
     return this.list().getByRole('listitem');
   }
 
-  /** The row that carries the mark «Лучшая». */
+  /** The row that carries the mark «Найкраща». */
   bestRow(): Locator {
-    return this.rows().filter({ hasText: 'Лучшая' });
+    return this.rows().filter({ hasText: 'Найкраща' });
   }
 
-  /** The empty-state text «Попыток пока нет». */
+  /** The empty-state text «Спроб поки немає». */
   empty(): Locator {
-    return this.page.getByText('Попыток пока нет');
+    return this.page.getByText('Спроб поки немає');
   }
 
   /** The link «Повтор» of the n-th row (0-based). */
@@ -34,9 +34,9 @@ export class HistoryPage {
     return this.rows().nth(index).getByRole('link');
   }
 
-  /** The link «К игре». */
+  /** The link «До гри». */
   backToGame(): Locator {
-    return this.page.getByRole('link', { name: 'К игре' });
+    return this.page.getByRole('link', { name: 'До гри' });
   }
 
   /** Opens the replay of the n-th row. */

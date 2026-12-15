@@ -39,7 +39,7 @@ function expectScore(actual: number | null, expected: number, what: string): voi
   expect(Math.abs((actual ?? Number.NaN) - expected), `${what}: expected ${String(expected)}, got ${String(actual)}`).toBeLessThanOrEqual(0.001);
 }
 
-/** The seconds of «Прошло m:ss» on the teacher's home page. */
+/** The seconds of «Минуло m:ss» on the teacher's home page. */
 async function elapsedSeconds(home: AdminHomePage): Promise<number> {
   await expect(home.elapsed()).toContainText(/\d+:\d{2}/);
   const match = /(\d+):(\d{2})/.exec(await home.elapsed().innerText());
@@ -52,7 +52,7 @@ test.describe('A39-1 pause, look, continue without loss', () => {
 
   // Red when AttemptTicker keeps ticking while the session is paused: the step number moves inside the stable window.
   test(
-    'A39-1 a pause freezes the run, the inspector shows the pupil, "Продолжить" settles everything without loss',
+    'A39-1 a pause freezes the run, the inspector shows the pupil, "Продовжити" settles everything without loss',
     { tag: ['@stack', '@acceptance', '@p39'] },
     async ({ teacher, pupils, pupilApis, session, teacherApi }) => {
       const runner = at(pupilApis, 0);
@@ -60,7 +60,7 @@ test.describe('A39-1 pause, look, continue without loss', () => {
       const [runnerPlay, traineePlay] = pupils.map((page) => new PlayPage(page));
       if (runnerPlay === undefined || traineePlay === undefined) throw new Error('two pupil pages expected');
       const home = new AdminHomePage(teacher);
-      const message = 'Смотрим на доску: разбираем пример';
+      const message = 'Дивимось на дошку: розбираємо приклад';
 
       await test.step('two pupils at stage 2, the teacher on the panel', async () => {
         await runner.prepare(REF_DIRECT);
@@ -125,13 +125,13 @@ test.describe('A39-1 pause, look, continue without loss', () => {
         await expect(home.resume()).toBeEnabled();
       });
 
-      await test.step('"Продолжить": the run settles at 13 ticks with 94, the job completes', async () => {
+      await test.step('"Продовжити": the run settles at 13 ticks with 94, the job completes', async () => {
         await home.resume().click();
         const settled = await runner.waitAttempt(run.started.attempt.id);
         expect(settled.status).toBe('SUCCESS');
         expect(settled.simulatedTicks).toBe(REF_DIRECT.expected.ticks);
         expectScore(settled.combinedScore, REF_DIRECT.expected.combinedScore, 'combined score');
-        await expect(runnerPlay.score('Баллы')).toContainText(shown(REF_DIRECT.expected.combinedScore));
+        await expect(runnerPlay.score('Бали')).toContainText(shown(REF_DIRECT.expected.combinedScore));
 
         const job = await trainee.waitJob(run.job.job.id);
         expect(job.status).toBe('COMPLETED');
@@ -170,7 +170,7 @@ test.describe('A39-2 the inspector opened during a run', () => {
         if ((await inspector.liveSteps().count()) > 0) return Number(/\d+/.exec(await inspector.liveSteps().first().innerText())?.[0] ?? 0);
         if ((await inspector.attemptRows().count()) > 0) {
           const row = inspector.attemptRows().first();
-          if ((await row.getByRole('cell').nth(1).innerText()).includes('Успех')) return Number(await row.getByRole('cell').nth(2).innerText());
+          if ((await row.getByRole('cell').nth(1).innerText()).includes('Успіх')) return Number(await row.getByRole('cell').nth(2).innerText());
         }
         return 0;
       };
@@ -218,7 +218,7 @@ test.describe('A39-2 the inspector opened during a run', () => {
       await test.step('more steps arrive, then the settled row holds the result', async () => {
         await expect.poll(stepsShown, { intervals: [...POLL.intervals], timeout: WAIT.level2Run, message: 'more steps arrive' }).toBeGreaterThan(pausedAt);
         const row = inspector.attemptRows().first();
-        await expect(row.getByRole('cell').nth(1)).toContainText('Успех', { timeout: WAIT.level2Run });
+        await expect(row.getByRole('cell').nth(1)).toContainText('Успіх', { timeout: WAIT.level2Run });
         await expect(row.getByRole('cell').nth(2)).toHaveText(String(REF_DIRECT.expected.ticks));
         await expect(row.getByRole('cell').nth(4)).toHaveText(shown(REF_DIRECT.expected.combinedScore));
         await expect(inspector.live()).toBeHidden();
@@ -230,7 +230,7 @@ test.describe('A39-2 the inspector opened during a run', () => {
 test.describe('A39-3 the inspector compares across an architecture change', () => {
   test.use({ sessionStage: 1, pupilCount: 1 });
 
-  // Red when useInspectorDiff reads only changedCount: the text «Веса не изменились» or no text appears instead of the not-comparable note.
+  // Red when useInspectorDiff reads only changedCount: the text «Ваги не змінилися» or no text appears instead of the not-comparable note.
   test(
     'A39-3 the earlier version of another architecture gives the not-comparable note',
     { tag: ['@stack', '@acceptance', '@handover'] },
@@ -258,9 +258,9 @@ test.describe('A39-3 the inspector compares across an architecture change', () =
         await inspector.open(pupil.info.participantId);
         await expect(inspector.model()).toBeVisible();
         await expect(inspector.versions()).toHaveCount(2);
-        await inspector.compare(new RegExp(`Версия ${String(earlier.revision)}(?!\\d)`)).click();
-        await expect(inspector.note('Архитектуры разные — веса сравнить нельзя')).toBeVisible();
-        await expect(teacher.getByText('Веса не изменились')).toHaveCount(0);
+        await inspector.compare(new RegExp(`Версія ${String(earlier.revision)}(?!\\d)`)).click();
+        await expect(inspector.note('Архітектури різні — ваги порівняти не можна')).toBeVisible();
+        await expect(teacher.getByText('Ваги не змінилися')).toHaveCount(0);
       });
     },
   );
@@ -271,7 +271,7 @@ test.describe('A40-1 unlock and finish from the teacher panel', () => {
 
   // Red when useAttemptPanel keeps a finished live attempt of another stage: the stage-1 step line and result card stay on the Trainer level.
   test(
-    'A40-1 "Открыть уровень 2" switches both phones without a reload, "Завершить занятие" ends the lesson everywhere',
+    'A40-1 "Відкрити рівень 2" switches both phones without a reload, "Завершити заняття" ends the lesson everywhere',
     { tag: ['@stack', '@acceptance', '@p40'] },
     async ({ teacher, pupils, pupilApis, projector, session }) => {
       const runningPupil = at(pupilApis, 1);
@@ -284,7 +284,7 @@ test.describe('A40-1 unlock and finish from the teacher panel', () => {
         // The pages open first and the run starts after, so pupil 1's page holds a finished LIVE attempt of stage 1 when the unlock
         // comes (a card read from the history would not prove that the attempt panel drops the live attempt of another stage).
         await Promise.all([settledPlay.open(), runningPlay.open(), home.open()]);
-        await expect(settledPlay.level('Архитектор')).toBeVisible();
+        await expect(settledPlay.level('Архітектор')).toBeVisible();
         // The run is started by pressing Start on the page: only then does the page hold the attempt as its live attempt, kept
         // through every snapshot reload (playerReducer attemptFrom), which is what useAttemptPanel must drop after the unlock.
         await expect(settledPlay.startAttempt()).toBeEnabled();
@@ -292,19 +292,19 @@ test.describe('A40-1 unlock and finish from the teacher panel', () => {
         await expect(settledPlay.step(), 'the page holds the running attempt').toBeVisible({ timeout: WAIT.live });
         await expect(settledPlay.resultCard(), 'the page holds the finished attempt').toBeVisible({ timeout: WAIT.level1Run });
         await expect(settledPlay.step(), 'the step line of the finished stage-1 run').toBeVisible();
-        await expect(settledPlay.step()).toContainText(/^Шаг [1-9]\d*/);
+        await expect(settledPlay.step()).toContainText(/^Крок [1-9]\d*/);
         await expect(home.unlock()).toBeEnabled();
       });
 
       const running = await test.step('the teacher asks to unlock; pupil 2 starts a run while the dialog is open', async () => {
         await home.unlock().click();
-        const dialog = home.confirmDialog('Открыть уровень 2?');
+        const dialog = home.confirmDialog('Відкрити рівень 2?');
         await expect(dialog).toBeVisible();
-        await expect(dialog).toContainText('Первый уровень закроется');
+        await expect(dialog).toContainText('Перший рівень закриється');
         return expectStatus(await runningPupil.startAttempt(), 201, 'pupil 2 starts');
       });
 
-      const unlockedAt = await test.step('"Да": both phones show the Trainer level without a reload', async () => {
+      const unlockedAt = await test.step('"Так": both phones show the Trainer level without a reload', async () => {
         const answer = teacher.waitForResponse(
           (response) => response.request().method() === 'POST' && response.url().endsWith(`/api/v1/admin/sessions/${session.sessionId}/unlock`),
         );
@@ -329,44 +329,44 @@ test.describe('A40-1 unlock and finish from the teacher panel', () => {
         await expect(settledPlay.attemptPanel()).toBeVisible();
         await expect(settledPlay.resultCard()).toBeHidden();
         await expect(settledPlay.step()).toBeHidden();
-        await expect(settledPlay.attempts()).toHaveText('0 из 3');
-        await expect(settledPlay.startAttempt()).toContainText('Запустить зачёт (осталось 3)');
+        await expect(settledPlay.attempts()).toHaveText('0 з 3');
+        await expect(settledPlay.startAttempt()).toContainText('Запустити залік (залишилося 3)');
         await expect(settledPlay.startAttempt()).toBeEnabled();
       });
 
       await test.step('pupil 2: the running attempt was stopped by the stage change (or had ended by itself before it)', async () => {
-        // «Запуск остановлен.» is not asserted: the attempt panel hides an attempt of another stage on purpose (13 R1-02),
+        // «Запуск зупинено.» is not asserted: the attempt panel hides an attempt of another stage on purpose (13 R1-02),
         // so after the switch the stopped run is told only by the history and the contract. An untrained level-1 run can end by
         // itself from its first tick (LOOP, robotics-world-v1 section 7): accepted when it finished before the unlock, as in L3.
         const stopped = await runningPupil.waitAttempt(running.attempt.id, WAIT.level1Run);
         if (stopped.status === 'ABORTED') expect(stopped.endReason).toBe('STAGE_CLOSED');
         else expect(Date.parse(stopped.finishedAt ?? '9999-01-01T00:00:00Z'), 'pupil 2 ended by itself after the unlock').toBeLessThanOrEqual(unlockedAt);
         await expect(runningPlay.running()).toBeHidden();
-        await expect(runningPlay.attempts()).toHaveText('0 из 3');
+        await expect(runningPlay.attempts()).toHaveText('0 з 3');
         await expect(runningPlay.startAttempt()).toBeEnabled();
       });
 
-      await test.step('"Завершить занятие" and "Да": pupils, projector and panel show the end', async () => {
+      await test.step('"Завершити заняття" and "Так": pupils, projector and panel show the end', async () => {
         await home.finish().click();
-        await expect(home.confirmDialog('Завершить занятие?')).toContainText('идущие попытки прервутся');
+        await expect(home.confirmDialog('Завершити заняття?')).toContainText('спроби, що тривають, перервуться');
         const { ms } = await measure('finish reaches everyone', async () => {
           await home.confirmYes().click();
           // the panel first: a refused command (conflict, 401) names itself in the result line
-          await expect(home.status('Занятие завершено'), 'the finish command was applied').toBeVisible({ timeout: 5000 });
+          await expect(home.status('Заняття завершено'), 'the finish command was applied').toBeVisible({ timeout: 5000 });
           await expect(settledPlay.finalHeading()).toBeVisible({ timeout: 5000 });
           await expect(runningPlay.finalHeading()).toBeVisible({ timeout: 5000 });
-          await expect(screen.overallTable()).toContainText('Итог', { timeout: 5000 });
+          await expect(screen.overallTable()).toContainText('Підсумок', { timeout: 5000 });
         });
         expect(ms, 'budget of the finish').toBeLessThanOrEqual(5000);
         await expect(screen.finalPending()).toBeHidden();
-        await expect(home.status('Занятие завершено')).toBeVisible();
+        await expect(home.status('Заняття завершено')).toBeVisible();
         await expect(home.finish()).toHaveCount(0);
       });
 
       await test.step('pupil 2 finds the stopped run in the history', async () => {
         const history = new HistoryPage(at(pupils, 1));
         await history.open();
-        await expect(history.list()).toContainText('остановлена');
+        await expect(history.list()).toContainText('зупинена');
       });
     },
   );
@@ -375,9 +375,9 @@ test.describe('A40-1 unlock and finish from the teacher panel', () => {
 test.describe('A40-2 the lesson timer survives navigation', () => {
   test.use({ sessionStage: 1, pupilCount: 1 });
 
-  // Red when useLessonTimer starts from 0 on mount: «Прошло» after the round trip is lower than the first reading plus the time spent.
+  // Red when useLessonTimer starts from 0 on mount: «Минуло» after the round trip is lower than the first reading plus the time spent.
   test(
-    'A40-2 «Прошло» keeps counting across the inspector, the leaderboard page and back',
+    'A40-2 «Минуло» keeps counting across the inspector, the leaderboard page and back',
     { tag: ['@stack', '@acceptance', '@handover'] },
     async ({ teacher, pupilApis }) => {
       const pupil = at(pupilApis, 0);
@@ -418,7 +418,7 @@ test.describe('A40-3 a teacher command whose answer is lost', () => {
 
   // Red when useSessionControl keeps the old commandId after a success: the second pause is refused (COMMAND_ID_REUSED).
   test(
-    'A40-3 "Пауза для всех" retries with the same id after a lost answer, a second pause gets a new id',
+    'A40-3 "Пауза для всіх" retries with the same id after a lost answer, a second pause gets a new id',
     { tag: ['@stack', '@acceptance', '@p42'] },
     async ({ teacher, session, teacherApi }) => {
       const home = new AdminHomePage(teacher);
@@ -474,12 +474,12 @@ test.describe('A40-4 a 401 in the middle of a lesson and a failed logout', () =>
       await test.step('the panel is open on the live session', async () => {
         await home.open();
         await expect(home.pause()).toBeEnabled();
-        lines.status = await home.status(/Идёт/).innerText();
+        lines.status = await home.status(/Триває/).innerText();
       });
 
       await test.step('the tokens are revoked from the API; the page or the next press brings the login page', async () => {
         expect((await teacherApi.logout()).status).toBe(204);
-        // The revoked tokens also close the panel's socket, which disables the controls («Нет соединения»), and the page's
+        // The revoked tokens also close the panel's socket, which disables the controls («Немає з’єднання»), and the page's
         // GET /admin/me of the reconnect usually signs out by itself: press only while the button is there (isVisible does not
         // wait), with a bounded click, so a login page that came first does not leave the check waiting for a gone button.
         await expect(async () => {
@@ -491,7 +491,7 @@ test.describe('A40-4 a 401 in the middle of a lesson and a failed logout', () =>
       await test.step('signing in shows the same live session and stage', async () => {
         await login.signIn(credentials.username, credentials.password);
         await expect(home.code()).toHaveText(session.joinCode);
-        await expect(home.status(/Идёт/)).toHaveText(lines.status);
+        await expect(home.status(/Триває/)).toHaveText(lines.status);
         await teacherApi.ensureLoggedIn();
       });
 
@@ -500,7 +500,7 @@ test.describe('A40-4 a 401 in the middle of a lesson and a failed logout', () =>
         await expect(home.logout()).toBeVisible();
         const lost = await loseNextRequest(teacher, '**/api/v1/admin/logout');
         await home.logout().click();
-        await expect(teacher.getByText('Нет связи с сервером. Повторите.')).toBeVisible();
+        await expect(teacher.getByText('Немає зв’язку із сервером. Повторіть.')).toBeVisible();
         expect(lost.lost()).toBe(true);
         await expect(home.logout()).toBeVisible();
         await expect(home.code()).toHaveText(session.joinCode);

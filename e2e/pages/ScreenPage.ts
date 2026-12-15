@@ -26,26 +26,26 @@ export class ScreenPage {
 
   /** The QR code of the lobby. */
   qrCode(): Locator {
-    return this.page.getByRole('img', { name: 'QR-код для входа в игру' });
+    return this.page.getByRole('img', { name: 'QR-код для входу в гру' });
   }
 
   /** The whole body, for checks on what the page must not show. */
   body(): Locator {
     return this.page.locator('body');
   }
-  /** The table «Общий рейтинг». */
+  /** The table «Загальний рейтинг». */
   overallTable(): Locator {
-    return this.page.getByRole('table', { name: /Общий рейтинг/ });
+    return this.page.getByRole('table', { name: /Загальний рейтинг/ });
   }
 
-  /** The table «Качество». */
+  /** The table «Якість». */
   qualityTable(): Locator {
-    return this.page.getByRole('table', { name: /Качество/ });
+    return this.page.getByRole('table', { name: /Якість/ });
   }
 
-  /** The table «Скорость». */
+  /** The table «Швидкість». */
   speedTable(): Locator {
-    return this.page.getByRole('table', { name: /Скорость/ });
+    return this.page.getByRole('table', { name: /Швидкість/ });
   }
 
   /** The body rows of one of the tables. */
@@ -58,14 +58,14 @@ export class ScreenPage {
     return this.rows(table).filter({ hasText: text });
   }
 
-  /** The page label «Страница k из n». */
+  /** The page label «Сторінка k з n». */
   pageLabel(k: number, n: number): Locator {
-    return this.page.getByText(`Страница ${String(k)} из ${String(n)}`, { exact: true });
+    return this.page.getByText(`Сторінка ${String(k)} з ${String(n)}`, { exact: true });
   }
 
-  /** The head count «Подключились: n» of the lobby. */
+  /** The head count «Підключилися: n» of the lobby. */
   headCount(n: number): Locator {
-    return this.text(`Подключились: ${String(n)}`);
+    return this.text(`Підключилися: ${String(n)}`);
   }
 
   /** The join code of the header or the lobby. */
@@ -73,14 +73,14 @@ export class ScreenPage {
     return this.page.getByText(code, { exact: true }).first();
   }
 
-  /** The heading «Победители» of the final podium. */
+  /** The heading «Переможці» of the final podium. */
   winners(): Locator {
-    return this.page.getByRole('heading', { name: 'Победители' });
+    return this.page.getByRole('heading', { name: 'Переможці' });
   }
 
-  /** The podium cards (list items under «Победители»). */
+  /** The podium cards (list items under «Переможці»). */
   podiumCards(): Locator {
-    return this.page.getByRole('list').filter({ has: this.page.getByText(/^\d+ место$/) }).getByRole('listitem');
+    return this.page.getByRole('list').filter({ has: this.page.getByText(/^\d+ місце$/) }).getByRole('listitem');
   }
 
   /** The pause banner «Пауза». */
@@ -88,23 +88,23 @@ export class ScreenPage {
     return this.page.getByRole('status').filter({ hasText: 'Пауза' });
   }
 
-  /** The notice «Экран не подключён или ссылка устарела. …». */
+  /** The notice «Екран не підключено або посилання застаріло. …». */
   notConnected(): Locator {
-    return this.page.getByText(/^Экран не подключён или ссылка устарела/);
+    return this.page.getByText(/^Екран не підключено або посилання застаріло/);
   }
 
-  /** The notice «Ссылка проектора недействительна: …». */
+  /** The notice «Посилання для проєктора недійсне: …». */
   tokenInvalid(): Locator {
-    return this.page.getByText(/^Ссылка проектора недействительна/);
+    return this.page.getByText(/^Посилання для проєктора недійсне/);
   }
 
-  /** The notice «Занятие отменено учителем». */
+  /** The notice «Заняття скасовано вчителем». */
   cancelled(): Locator {
-    return this.text('Занятие отменено учителем');
+    return this.text('Заняття скасовано вчителем');
   }
 
-  /** The text «Подводим итоги…» before the final table is frozen. */
+  /** The text «Підбиваємо підсумки…» before the final table is frozen. */
   finalPending(): Locator {
-    return this.text('Подводим итоги…');
+    return this.text('Підбиваємо підсумки…');
   }
 }
