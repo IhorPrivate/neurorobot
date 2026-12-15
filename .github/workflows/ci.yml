@@ -172,7 +172,7 @@ jobs:
       COMPOSE_FILE: infra/compose/docker-compose.yml
       IMAGE_TAG: ci
       E2E_BASE_URL: http://localhost:8088
-      # sabotage rounds must not hide a red case behind a retry (empty means unset: 1 retry in CI)
+      # sabotage rounds must not hide a red case behind a retry (empty means unset: 0 retries, in CI too)
       E2E_RETRIES: ${{ startsWith(github.ref, 'refs/heads/sabotage/') && '0' || '' }}
     steps:
       - uses: actions/checkout@v7

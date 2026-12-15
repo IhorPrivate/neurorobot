@@ -13,8 +13,8 @@ import { defineConfig, devices } from '@playwright/test';
  */
 const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:8088';
 const ci = Boolean(process.env.CI);
-/** `E2E_RETRIES` when set (the CI sets it to 0 on sabotage runs; an empty value counts as unset), else 1 in CI and 0 locally. */
-const retries = process.env.E2E_RETRIES ? Number(process.env.E2E_RETRIES) : ci ? 1 : 0;
+/** `E2E_RETRIES` when set (an empty value counts as unset), else 0, in CI too: a flaky case fails the run. */
+const retries = process.env.E2E_RETRIES ? Number(process.env.E2E_RETRIES) : 0;
 
 export default defineConfig({
   testDir: 'tests',
@@ -29,7 +29,7 @@ export default defineConfig({
   reporter: [['html', { open: 'never', outputFolder: 'playwright-report' }], ['list']],
   use: {
     baseURL,
-    trace: 'on-first-retry',
+    trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
   },
