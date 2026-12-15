@@ -52,3 +52,26 @@ assert_order() {
     assert_order "$wf" guard guard
   done
 }
+
+@test "T41 the deploy role is assumed again before apply, before the waits and before destroy" {
+  # goes red when a re-assume step is removed or moved (a role session lasts one hour, up may run 90 minutes)
+  assert_order infra-up up bake credentials-apply apply
+  assert_order infra-up up outputs credentials-wait wait-backend
+  assert_order infra-down destroy dump credentials-destroy destroy
+}
+
+@test "T44 destroy re-reads the ttl on schedule first and every later step but the summary obeys it" {
+  # goes red when recheck moves after init, loses its schedule condition, or a later step runs although it said stop
+  assert_order infra-down destroy credentials recheck init
+  json="$(wf_json infra-down)"
+  [ "$(jq -r '.jobs.destroy.steps[] | select(.id == "recheck") | .if' <<< "$json")" = "github.event_name == 'schedule'" ]
+  bad="$(jq -r '
+    .jobs.destroy.steps as $s
+    | ([$s[] | .id // ""] | index("recheck")) as $r
+    | $s[($r + 1):][]
+    | select(.name != "Summary")
+    | select((.if // "") != "steps.recheck.outputs.proceed != '"'"'false'"'"'")
+    | (.id // .uses // .name)' <<< "$json")"
+  [ -z "$bad" ] || { echo "steps without the recheck condition: $bad"; return 1; }
+  [ "$(jq '[.jobs.destroy.steps[] | select(.if == "steps.recheck.outputs.proceed != '"'"'false'"'"'")] | length' <<< "$json")" -ge 7 ]
+}

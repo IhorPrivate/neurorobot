@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import ua.nure.neurorobot.infra.config.NeurorobotProperties;
 
@@ -60,5 +61,35 @@ class DefaultSecretsGuardTest {
                     .hasMessageContaining("NEUROROBOT_AUTH_ADMIN_PASSWORD and NEUROROBOT_AUTH_RECOVERYPEPPER");
         }
         assertThat(DefaultSecretsGuard.isLoopback("http://localhost")).isTrue();
+    }
+
+    // BT-4, red when "change-me-local-only" leaves COMMITTED_ADMIN_PASSWORDS or "change-me-local-only-32-random-characters"
+    // leaves COMMITTED_RECOVERY_PEPPERS: the example secret then reaches the LAN or public stack
+    @Test
+    @DisplayName("BT-4 the committed example secrets of backend.env.example are refused outside localhost and start on localhost")
+    void bt4_afterPropertiesSet_refusesExampleSecretsOutsideLoopback() {
+        String examplePassword = "change-me-local-only";
+        String examplePepper = "change-me-local-only-32-random-characters";
+
+        assertThatThrownBy(() -> guard(examplePassword, PEPPER, "http://192.168.1.10:8088").afterPropertiesSet())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("NEUROROBOT_AUTH_ADMIN_PASSWORD")
+                .hasMessageNotContaining("NEUROROBOT_AUTH_RECOVERYPEPPER")
+                .hasMessageNotContaining(examplePassword);
+        assertThatThrownBy(() -> guard(PASSWORD, examplePepper, "https://neurorobot.example").afterPropertiesSet())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("NEUROROBOT_AUTH_RECOVERYPEPPER")
+                .hasMessageNotContaining("NEUROROBOT_AUTH_ADMIN_PASSWORD")
+                .hasMessageNotContaining(examplePepper);
+        assertThatThrownBy(() -> guard(examplePassword, examplePepper, "https://neurorobot.example").afterPropertiesSet())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("NEUROROBOT_AUTH_ADMIN_PASSWORD and NEUROROBOT_AUTH_RECOVERYPEPPER");
+        // the same values on this machine start
+        assertThatCode(() -> guard(examplePassword, examplePepper, "http://localhost:8088").afterPropertiesSet())
+                .doesNotThrowAnyException();
+        // the built-in constants keep their refusal
+        assertThatThrownBy(() -> guard(AuthProperties.DEFAULT_ADMIN_PASSWORD, AuthProperties.DEFAULT_RECOVERY_PEPPER,
+                "http://192.168.1.10:8088").afterPropertiesSet())
+                .isInstanceOf(IllegalStateException.class);
     }
 }

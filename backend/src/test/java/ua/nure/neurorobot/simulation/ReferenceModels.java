@@ -114,4 +114,9 @@ public final class ReferenceModels {
     public static Built fwd() {
         return new Built(architecture(BASE), parameters(new double[3][BASE.size()], new double[] {0.1, 0.0, 0.0}));
     }
+
+    /** LEFT: all weights 0 and bias 0.1 on MOVE_LEFT; level 1 ends in a LOOP after 6 ticks with 1 collision and 2 revisits. */
+    public static Built left() {
+        return new Built(architecture(BASE), parameters(new double[3][BASE.size()], new double[] {0.0, 0.1, 0.0}));
+    }
 }

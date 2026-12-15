@@ -123,3 +123,23 @@ setup() {
   [ "$(jq -c '.on.push.branches' <<< "$json")" = '["main"]' ]
   [ "$(jq '.on | has("workflow_dispatch")' <<< "$json")" = "true" ]
 }
+
+@test "T42 every re-assume step assumes the deploy role with the pinned action of the first one" {
+  # goes red when a credentials-* step loses role-to-assume or the region, or uses another action or pin
+  n=0
+  for wf in $AWS_WORKFLOWS; do
+    json="$(wf_json "$wf")"
+    for job in $(jq -r '.jobs | keys[]' <<< "$json"); do
+      first="$(jq -r --arg j "$job" '[.jobs[$j].steps[]? | select(.id == "credentials") | .uses][0] // empty' <<< "$json")"
+      [ -n "$first" ] || continue
+      while IFS= read -r step; do
+        [ -n "$step" ] || continue
+        n=$((n + 1))
+        [ "$(jq -r '.uses' <<< "$step")" = "$first" ] || { echo "$wf/$job: $step"; return 1; }
+        [ "$(jq -r '.with["role-to-assume"]' <<< "$step")" = '${{ vars.AWS_DEPLOY_ROLE_ARN }}' ] || { echo "$wf/$job: role of $step"; return 1; }
+        [ "$(jq -r '.with["aws-region"]' <<< "$step")" = '${{ vars.AWS_REGION }}' ] || { echo "$wf/$job: region of $step"; return 1; }
+      done < <(jq -c --arg j "$job" '.jobs[$j].steps[] | select((.id // "") | startswith("credentials-"))' <<< "$json")
+    done
+  done
+  [ "$n" -ge 3 ]
+}

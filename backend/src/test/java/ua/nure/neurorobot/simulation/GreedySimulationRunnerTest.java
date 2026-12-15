@@ -314,4 +314,24 @@ class GreedySimulationRunnerTest {
         assertThat(step.after().stepNo()).isEqualTo(1);
         assertThat(step.after()).isNotSameAs(state);
     }
+
+    @Test
+    @DisplayName("BT-9 LEFT on level 1 ends in a LOOP at step 6: the REVISIT outcomes of steps 3 and 6 count as other mistakes, apart from the collision")
+    void play_leftModelLevel1_countsRevisitsAsOtherMistakes() {
+        // red when the OTHER_MISTAKE arm counts into another counter or is dropped (otherMistakes is not 2)
+        List<SimulationStep> steps = play(ReferenceModels.left().snapshot(), 1);
+
+        assertThat(steps).hasSize(6);
+        assertThat(steps.get(1).outcomes()).contains("COLLISION");
+        assertThat(steps.get(2).outcomes()).contains("REVISIT");
+        assertThat(steps.get(2).after().otherMistakes()).isEqualTo(1);
+        assertThat(steps.get(5).outcomes()).contains("REVISIT");
+        SimulationState end = last(steps).after();
+        assertThat(end.otherMistakes()).isEqualTo(2);
+        assertThat(end.collisions()).isEqualTo(1);
+        assertThat(end.dangerousDecisions()).isZero();
+        assertThat(end.bonusesCollected()).isZero();
+        assertThat(last(steps).endReason()).isEqualTo("LOOP");
+        assertThat(runner.toScoredRun(end, false, seedOf(1), 1)).isEqualTo(new ScoredRun(false, 6, 1, 0, 2, seedOf(1), 1));
+    }
 }

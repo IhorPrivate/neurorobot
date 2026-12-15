@@ -23,8 +23,7 @@ import ua.nure.neurorobot.wallet.service.WalletService;
 import ua.nure.neurorobot.worlds.service.WorldConfigService;
 
 /**
- * Real {@link PlayerSnapshotService}: composes the snapshot from the read ports of the other modules. A port that is
- * still a skeleton stub throws {@link UnsupportedOperationException}, which REST answers as 501.
+ * Real {@link PlayerSnapshotService}: composes the snapshot from the read ports of the other modules.
  */
 @Service
 public class DefaultPlayerSnapshotService implements PlayerSnapshotService {

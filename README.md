@@ -167,8 +167,12 @@ nothing else.
 | frontend | `frontend.env` | `BACKEND_ORIGIN` (where nginx proxies), `NGINX_RESOLVER` (DNS server nginx asks) |
 
 Every other backend setting and its default (limits, rate limits, purge) is listed in
-`backend/src/main/resources/application.yaml`; a module adds its own `NEUROROBOT_<MODULE>_<KEY>`
-variables without editing that file. Real env files are never committed: `*.env` is git-ignored and
+`backend/src/main/resources/application.yaml`. The rate limits of the public routes are keyed by the client
+address, which a whole class behind one school address shares: join 40 and recover 40 a minute (a full
+session at once), session lookup by code 90, admin login 5 (`NEUROROBOT_RATE_JOIN`, `NEUROROBOT_RATE_RECOVER`,
+`NEUROROBOT_RATE_LOOKUP`, `NEUROROBOT_RATE_LOGIN`). The admin password and recovery pepper of
+`backend.env.example` are refused at start-up unless `NEUROROBOT_PUBLIC_BASE_URL` is a localhost address.
+A module adds its own `NEUROROBOT_<MODULE>_<KEY>` variables without editing that file. Real env files are never committed: `*.env` is git-ignored and
 only `*.env.example` is tracked. Ports, users, health checks and start commands are part of the
 images (`infra/docker/<image>/Dockerfile`), so compose and AWS ECS run the same images the same way.
 

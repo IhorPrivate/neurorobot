@@ -35,6 +35,11 @@ resource "aws_acm_certificate_validation" "this" {
 
   certificate_arn         = aws_acm_certificate.this[0].arn
   validation_record_fqdns = [aws_route53_record.cert_validation[0].fqdn]
+
+  # the provider waits 75 minutes by default; the deploy role session of the workflow lasts one hour
+  timeouts {
+    create = "40m"
+  }
 }
 
 resource "aws_route53_record" "app" {

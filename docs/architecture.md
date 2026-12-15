@@ -247,7 +247,7 @@ a 500.
 | 500 | `INTERNAL_ERROR` |
 
 Rate limits (in-memory token buckets in `infra`, values in configuration): login 5 per minute per
-address; join 10; recover 5; lookup by code 30; any authenticated principal 120 requests per
+address; join 40; recover 40; lookup by code 90 (a class of 30 behind one address); any authenticated principal 120 requests per
 minute; player mutations 30 per minute per participant.
 
 Platform limits (configuration `neurorobot.*`, not per world): 40 participants per session;

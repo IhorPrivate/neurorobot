@@ -52,16 +52,20 @@ nigga
 faggot
 asshole
 porn
-# Allowed stems (harmless words containing a fragment)
+
+# Allowed stems (harmless words containing a fragment); each is a reviewed harmless word, never a case form of a
+# listed word ("підри", "підра", "підру", "підром" stay refused)
 +барсук
 +дебат
 +колеба
 +небанальн
 +страху
 +спидр
-+підра
-+підро
-+підру
-+підри
-+підря
++підрах
++підрив
++підрозд
++підрост
++підруг
++підруч
++підряд
 +scunthorp

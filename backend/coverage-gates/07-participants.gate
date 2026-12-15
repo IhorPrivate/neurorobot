@@ -10,7 +10,3 @@ ua.nure.neurorobot.auth.service.DefaultParticipantAuthService*
 ua.nure.neurorobot.auth.service.ParticipantTokenAuthenticator*
 ua.nure.neurorobot.auth.service.ParticipantCredentialRevoker*
 ua.nure.neurorobot.sync.service.DefaultPlayerSnapshotService*
-
-# AliasPolicy: the uncovered branches are the blank lines and the empty "+" stem of the resource file, which the tests cannot
-# produce without changing the production resource (the loader and the stem filter are private and read a classpath file).
-ua.nure.neurorobot.participants.service.AliasPolicy branches=88
