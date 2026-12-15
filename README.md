@@ -133,6 +133,31 @@ yarn report                  # open the HTML report of the last run
 - A failed test keeps its screenshot and video; a retried test (CI) also keeps a trace. All of it is
   in the HTML report, which CI uploads as the artifact `playwright-report`.
 
+**The acceptance project.** The cases of the 18 acceptance points (`e2e/tests/acceptance/`) run in the
+Playwright project `acceptance` only: one worker, files in order, 120 s a case. The stack allows one live
+session per teacher account, so two cases that create a session must never run at the same time; every
+case first cancels a live session an earlier crash left. The phone and desktop projects ignore the folder.
+
+```bash
+yarn test:acceptance         # the acceptance project only (needs the stack and the limits below)
+yarn test:page               # the @page cases (no backend needed)
+yarn test --project=acceptance --grep @p37    # one acceptance point; @handover, @load work the same way
+yarn lint                    # ESLint with eslint-plugin-playwright (no waitForTimeout, test.only, skips, force)
+```
+
+- Tags of an acceptance case: `@stack @acceptance` and `@p31` to `@p48` (the point), or `@handover` for a
+  case handed over by another feature; `@load` for the cases with 30 pupils. Titles start with the row id (`A37-1 ...`).
+- **Limits.** Every request of the suite comes from one address, so the per-address limits (login 5,
+  join 40, recover 40, lookup 90 a minute) fit one class but not the whole suite. `e2e/stack.env` raises those four;
+  CI appends it to `backend.env`. For a local stack do the same before `docker compose up`:
+  `cat e2e/stack.env >> infra/compose/env/backend.env` (the defaults in `application.yaml` stay).
+- **Retries.** `E2E_RETRIES=n` sets them (CI runs with 1, a local run with 0; the sabotage rounds set 0).
+- **When CI runs it.** On pushes to `develop` and `main` (and `sabotage/16-*` gate rounds), on pull
+  requests into `main` and on pull requests that change `e2e/**`, `infra/**` or `.github/workflows/ci.yml`.
+  Every other pull request runs the smoke and fit specs only (`--project=mobile-portrait --project=desktop`).
+  To run the acceptance project by hand against a stack: start it as above, then
+  `E2E_BASE_URL=http://localhost:8088 yarn test:acceptance` in `e2e/`.
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every pull request into `develop` or `main` and on pushes to them.
@@ -144,6 +169,8 @@ A job runs only when its part of the tree changed:
   `infra/docker/`, `infra/compose/`, `e2e/` or the workflow changed. It builds the three images from
   the compose file (layers cached in the GitHub Actions cache), starts the stack from the
   `*.env.example` files, waits for the health checks and runs the Playwright project against it.
+  `yarn lint` and `yarn typecheck` of `e2e/` run first; the acceptance project runs only under the
+  conditions above (output `acceptance` of the job `changes`).
 
 ## Configuration
 

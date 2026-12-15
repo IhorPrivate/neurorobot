@@ -12,6 +12,8 @@ node_modules/
 .pnp.*
 # real environment files live outside the repository (Instructions/env)
 *.env
+# no secrets: the raised per-address limits of the end-to-end stack
+!e2e/stack.env
 !*.env.example
 # terraform
 .terraform/
