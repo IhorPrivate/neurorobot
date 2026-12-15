@@ -69,9 +69,11 @@ Known limits of a classroom stack:
   the 40 joins a minute (see Configuration).
 - Anyone who knows the session code can fill all places in one burst, and there is no route to
   remove a participant.
-- A projector tab in the teacher's own browser is served by the teacher's cookie, so a bare link or
-  an old link still shows the board there; in any other browser the link stops working once the
-  teacher rotates it. On a network without WebSocket the board refreshes every 30 seconds.
+- A projector tab in the teacher's own browser is served by the teacher's cookie, so a bare link
+  (without the token), or a tab that was open before the teacher rotated the link, still shows the
+  board there (refreshed every 30 seconds, no live updates). A rotated link that is opened again is
+  refused in every browser: open the projector from the link of the teacher's panel. On a network
+  without WebSocket the board refreshes every 30 seconds.
 - Outside a closed LAN, serve the stack over HTTPS with secure cookies (`NEUROROBOT_COOKIE_SECURE=true`)
   and its own host name.
 

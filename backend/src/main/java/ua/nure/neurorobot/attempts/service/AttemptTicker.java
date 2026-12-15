@@ -149,8 +149,8 @@ public class AttemptTicker {
                     + " resumed or restarted", run.target.attemptId(), failures, error.getClass().getSimpleName(), error);
             park(run);
         } else {
-            LOG.warn("Tick of attempt {} failed ({}); it is retried at the next interval", run.target.attemptId(),
-                    error.getClass().getSimpleName());
+            LOG.warn("Tick of attempt {} failed ({}); it is retried at the next interval unless its run was cancelled",
+                    run.target.attemptId(), error.getClass().getSimpleName(), error);
         }
     }
 
@@ -202,7 +202,8 @@ public class AttemptTicker {
                 targets.forEach(this::start);
             }
         } catch (RuntimeException e) {
-            LOG.warn("Session {} was not re-checked after the pause ({})", sessionId, e.getClass().getSimpleName());
+            LOG.error("Session {} was not re-checked after the pause ({}); its runs are parked and stay RUNNING until the"
+                    + " session is resumed or restarted", sessionId, e.getClass().getSimpleName(), e);
         }
     }
 
@@ -238,7 +239,8 @@ public class AttemptTicker {
             try {
                 start(targetOf(attempt, sessionId));
             } catch (RuntimeException e) {
-                LOG.warn("Attempt {} was not resumed ({})", attempt.getId(), e.getClass().getSimpleName());
+                LOG.error("Attempt {} was not resumed ({}); its run is parked and stays RUNNING until the session is"
+                        + " resumed or restarted", attempt.getId(), e.getClass().getSimpleName(), e);
             }
         }
     }
