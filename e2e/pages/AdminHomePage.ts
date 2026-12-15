@@ -4,8 +4,8 @@ import type { Lang } from '../support/language';
 
 /** The texts of the controls and the join panel that the English cases use (`ADMIN_TEXTS.CONTROLS`, `.CONFIRM`, `.JOIN` of the dictionaries). */
 const TEXTS = {
-  uk: { controls: 'Керування заняттям', start: 'Почати', pause: 'Пауза для всіх', yes: 'Так', join: 'Підключення до заняття', rotate: 'Нове посилання для проєктора' },
-  en: { controls: 'Lesson controls', start: 'Start', pause: 'Pause for everyone', yes: 'Yes', join: 'Joining the lesson', rotate: 'New projector link' },
+  uk: { controls: 'Керування заняттям', start: 'Почати', pause: 'Пауза для всіх', yes: 'Так', join: 'Підключення до заняття', participants: 'Учасники', rotate: 'Нове посилання для проєктора' },
+  en: { controls: 'Lesson controls', start: 'Start', pause: 'Pause for everyone', yes: 'Yes', join: 'Joining the lesson', participants: 'Participants', rotate: 'New projector link' },
 } as const;
 
 /**
@@ -201,7 +201,7 @@ export class AdminHomePage {
 
   /** The participant table «Учасники». */
   participants(): Locator {
-    return this.page.getByRole('table', { name: 'Учасники' });
+    return this.page.getByRole('table', { name: this.t.participants });
   }
 
   /** The rows of the participant table (without the header). */

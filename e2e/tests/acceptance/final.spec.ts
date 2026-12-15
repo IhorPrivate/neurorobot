@@ -109,6 +109,13 @@ test.describe('A46-1 the final table is fixed', () => {
 
       await test.step('Runner, with no successful run, reads «Успіхи на тренуванні» with a percent or the no-number line and no place', async () => {
         const page = at(pupils, 3);
+        // the server's side first: the own snapshot of the pupil without a success holds a final standing and no scored stage
+        await expect
+          .poll(async () => {
+            const snapshot = await runner.snapshot();
+            return { standing: snapshot.scores.finalStanding !== null, stages: snapshot.scores.stages.length };
+          }, { intervals: [...POLL.intervals], timeout: 5000 })
+          .toEqual({ standing: true, stages: 0 });
         await expect(at(plays, 3).finalHeading()).toBeVisible({ timeout: 5000 });
         const main = page.getByRole('main');
         await expect(main.getByText('Успіхи на тренуванні', { exact: true })).toBeVisible();

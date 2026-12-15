@@ -44,6 +44,22 @@ export const WORLD_UK = {
     MOVE_LEFT: 'Ліворуч',
     MOVE_RIGHT: 'Праворуч',
   } as Readonly<Record<string, string>>,
+  /** `strategyDescriptions`: the text the strategy radio shows under its name. */
+  strategies: {
+    EXPLORER: 'Частіше й довше пробує випадкові ходи. Бачить більше ситуацій, але під час навчання робить більше помилок.',
+    CAUTIOUS:
+      'Зіткнення та небезпечні зони під час навчання коштують удвічі дорожче або ще більше. Вчиться триматися подалі від ризику; маршрут може стати довшим.',
+    REWARD_SEEKER: 'Бонуси під час навчання цінуються втричі більше. Вчиться підбирати їх, іноді ціною довшого маршруту.',
+  } as Readonly<Record<string, string>>,
+  /** Titles of the shop items (`items`), by item key. */
+  items: {
+    'train.demo': 'Демонстраційне навчання',
+    'train.small': 'Коротке навчання',
+    'train.medium': 'Навчання',
+    'train.large': 'Довге навчання',
+    'sensor.hazard_ahead': 'Датчик небезпеки',
+    'sensor.bonus_side': 'Датчик бонусів',
+  } as Readonly<Record<string, string>>,
 };
 
 /** The Ukrainian text of a world element; throws when the dictionary has no such key. */

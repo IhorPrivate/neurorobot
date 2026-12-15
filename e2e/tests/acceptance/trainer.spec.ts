@@ -5,6 +5,7 @@ import { expect, test } from '../../fixtures/roles';
 import type { ModelDiffResponse, ModelDto, ModelHistory } from '../../fixtures/types';
 import { AdminHomePage } from '../../pages/AdminHomePage';
 import { PlayPage } from '../../pages/PlayPage';
+import { worldTitleUk } from '../../support/language';
 import { POLL, WAIT } from '../../support/poll';
 
 /*
@@ -220,7 +221,8 @@ test.describe('A35-1 three strategies', () => {
       await expect(play.strategy('Шукач винагород')).toBeEnabled();
       const world = (await first.snapshot()).world;
       expect(world.strategies).toHaveLength(3);
-      for (const strategy of world.strategies) await expect(page.getByText(strategy.description, { exact: true })).toBeVisible();
+      // the page shows the Ukrainian text of the world; the REST snapshot carries the server's English one
+      for (const strategy of world.strategies) await expect(page.getByText(worldTitleUk('strategies', strategy.strategy), { exact: true })).toBeVisible();
     });
 
     await test.step('pupil 1 trains "Коротке навчання" with the explorer through the UI, pupils 2 and 3 through REST', async () => {

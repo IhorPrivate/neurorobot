@@ -4,8 +4,8 @@ import type { Lang } from '../support/language';
 
 /** The texts of the join form in both languages (copied from `SHELL_TEXTS.JOIN` of the dictionaries). */
 const TEXTS = {
-  uk: { heading: 'Вхід у гру', code: 'Код заняття', alias: 'Ігровий нік', robotName: 'Ім’я робота', submit: 'Приєднатися', start: 'Почати' },
-  en: { heading: 'Join the game', code: 'Lesson code', alias: 'Nickname', robotName: 'Robot name', submit: 'Join', start: 'Start' },
+  uk: { heading: 'Вхід у гру', code: 'Код заняття', alias: 'Ігровий нік', robotName: 'Ім’я робота', submit: 'Приєднатися', start: 'Почати', recovery: 'Твій код відновлення' },
+  en: { heading: 'Join the game', code: 'Lesson code', alias: 'Nickname', robotName: 'Robot name', submit: 'Join', start: 'Start', recovery: 'Your recovery code' },
 } as const;
 
 /**
@@ -83,7 +83,7 @@ export class JoinPage {
 
   /** The heading «Твій код відновлення» of the notice after joining. */
   recoveryHeading(): Locator {
-    return this.page.getByRole('heading', { name: 'Твій код відновлення' });
+    return this.page.getByRole('heading', { name: this.t.recovery });
   }
 
   /** The recovery code text `XXXX-XXXX` of the notice. */
