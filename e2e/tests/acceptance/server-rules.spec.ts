@@ -262,7 +262,8 @@ test.describe('A43-5 model versions over nginx with real cookies', () => {
         const diff = expectStatus(await pupil.get<ModelDiffResponse>('/player/model/diff'), 200, 'diff');
         expect(diff.comparable).toBe(true);
         expect(diff.changedCount).toBe(1);
-        const change = only(diff.weights, 'weight change');
+        // the diff lists every weight of the matrix; the changed one is the one whose value differs
+        const change = only(diff.weights.filter((weight) => weight.delta !== 0), 'changed weight');
         expect([change.layer, change.to, change.from]).toEqual([0, to, from]);
         expect(change.before).toBeCloseTo(patched, 6);
         expect(change.after).toBeCloseTo(original, 6);
@@ -339,7 +340,8 @@ test.describe('A48-1 the client draws the texts of the world', () => {
         expect(keys).toContain('hazard_ahead');
         const check = play.staticCheck();
         await expect(check).toBeVisible();
-        await expect(check.getByRole('button', { pressed: false })).toHaveCount(keys.length);
+        // one toggle per sensor, plus the button «Проверить»
+        await expect(check.getByRole('button')).toHaveCount(keys.length + 1);
         for (const key of keys) {
           const title = snapshot.world.observations.find((observation) => observation.key === key)?.title;
           if (title === undefined) throw new Error(`no title for ${key}`);
