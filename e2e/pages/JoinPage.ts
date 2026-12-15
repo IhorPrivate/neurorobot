@@ -21,14 +21,19 @@ export class JoinPage {
    */
   constructor(
     private readonly page: Page,
-    lang: Lang = 'uk',
+    private readonly lang: Lang = 'uk',
   ) {
-    this.t = TEXTS[lang];
+    this.t = TEXTS[this.lang];
   }
 
   /** Opens a join path (`SessionInfo.joinPath`) by a full page load, as a scanned QR code does. */
   async open(path: string): Promise<void> {
     await this.page.goto(path);
+  }
+
+  /** Throws on an English page: this member's texts are Ukrainian only, so a case that needs it in English must add the English text first. */
+  private ukOnly(member: string): void {
+    if (this.lang !== 'uk') throw new Error(`JoinPage.${member} is not available in English: its texts are Ukrainian only`);
   }
 
   /** The heading «Вхід у гру». */
@@ -53,6 +58,7 @@ export class JoinPage {
 
   /** One choice of the customizer, by the group («Колір корпусу», «Очі», «Деталь») and the option text. */
   avatarChoice(group: 'Колір корпусу' | 'Очі' | 'Деталь', option: string): Locator {
+    this.ukOnly('avatarChoice');
     return this.page.getByRole('group', { name: group }).getByLabel(option);
   }
 
@@ -68,16 +74,19 @@ export class JoinPage {
 
   /** The link «У мене є код відновлення». */
   recoverLink(): Locator {
+    this.ukOnly('recoverLink');
     return this.page.getByRole('link', { name: 'У мене є код відновлення' });
   }
 
   /** The line «Ти вже в грі як {alias}.» shown to a live cookie. */
   continueLine(alias: string): Locator {
+    this.ukOnly('continueLine');
     return this.page.getByText(`Ти вже в грі як ${alias}.`);
   }
 
   /** The button «Продовжити гру». */
   continueButton(): Locator {
+    this.ukOnly('continueButton');
     return this.page.getByRole('button', { name: 'Продовжити гру' });
   }
 

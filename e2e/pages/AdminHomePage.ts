@@ -23,9 +23,9 @@ export class AdminHomePage {
    */
   constructor(
     private readonly page: Page,
-    lang: Lang = 'uk',
+    private readonly lang: Lang = 'uk',
   ) {
-    this.t = TEXTS[lang];
+    this.t = TEXTS[this.lang];
   }
 
   /** Opens `/admin` by a full page load. */
@@ -33,25 +33,34 @@ export class AdminHomePage {
     await this.page.goto('/admin');
   }
 
+  /** Throws on an English page: this member's texts are Ukrainian only, so a case that needs it in English must add the English text first. */
+  private ukOnly(member: string): void {
+    if (this.lang !== 'uk') throw new Error(`AdminHomePage.${member} is not available in English: its texts are Ukrainian only`);
+  }
+
   // ---- frame ----------------------------------------------------------------------------------
 
   /** The frame heading «Панель вчителя». */
   title(): Locator {
+    this.ukOnly('title');
     return this.page.getByText('Панель вчителя').first();
   }
 
   /** The button «Вийти». */
   logout(): Locator {
+    this.ukOnly('logout');
     return this.page.getByRole('button', { name: 'Вийти' });
   }
 
   /** The nav link «Рейтинг». */
   leaderboardLink(): Locator {
+    this.ukOnly('leaderboardLink');
     return this.page.getByRole('navigation', { name: 'Розділи' }).getByRole('link', { name: 'Рейтинг' });
   }
 
   /** The nav link «Заняття». */
   sessionLink(): Locator {
+    this.ukOnly('sessionLink');
     return this.page.getByRole('navigation', { name: 'Розділи' }).getByRole('link', { name: 'Заняття' });
   }
 
@@ -59,11 +68,13 @@ export class AdminHomePage {
 
   /** The world radio of the create form by a part of its title. */
   world(title: string | RegExp): Locator {
+    this.ukOnly('world');
     return this.page.getByRole('radio', { name: title });
   }
 
   /** The button «Створити заняття». */
   create(): Locator {
+    this.ukOnly('create');
     return this.page.getByRole('button', { name: 'Створити заняття' });
   }
 
@@ -90,36 +101,43 @@ export class AdminHomePage {
 
   /** The button «Продовжити». */
   resume(): Locator {
+    this.ukOnly('resume');
     return this.controls().getByRole('button', { name: 'Продовжити', exact: true });
   }
 
   /** The button «Відкрити рівень 2». */
   unlock(): Locator {
+    this.ukOnly('unlock');
     return this.controls().getByRole('button', { name: 'Відкрити рівень 2' });
   }
 
   /** The button «Завершити заняття». */
   finish(): Locator {
+    this.ukOnly('finish');
     return this.controls().getByRole('button', { name: 'Завершити заняття' });
   }
 
   /** The button «Скасувати заняття». */
   cancel(): Locator {
+    this.ukOnly('cancel');
     return this.controls().getByRole('button', { name: 'Скасувати заняття' });
   }
 
   /** The field «Повідомлення учням (необов’язково)». */
   pauseMessage(): Locator {
+    this.ukOnly('pauseMessage');
     return this.controls().getByLabel('Повідомлення учням (необов’язково)');
   }
 
   /** The notice «Заняття на паузі» of the controls. */
   pauseNotice(): Locator {
+    this.ukOnly('pauseNotice');
     return this.controls().getByText('Заняття на паузі');
   }
 
   /** The result line of the last command: the second live region of the controls (the first is the pause notice). */
   commandResult(): Locator {
+    this.ukOnly('commandResult');
     return this.controls().getByRole('status').last();
   }
 
@@ -135,6 +153,7 @@ export class AdminHomePage {
 
   /** The button «Ні, повернутися» of the confirm dialog. */
   confirmNo(): Locator {
+    this.ukOnly('confirmNo');
     return this.page.getByRole('button', { name: 'Ні, повернутися' });
   }
 
@@ -148,16 +167,19 @@ export class AdminHomePage {
 
   /** The timer group «Час заняття». */
   timer(): Locator {
+    this.ukOnly('timer');
     return this.page.getByRole('region', { name: 'Час заняття' });
   }
 
   /** The whole «Минуло» line, for example «Минуло 0:12» (the paragraph that holds the label and the value). */
   elapsed(): Locator {
+    this.ukOnly('elapsed');
     return this.timer().getByRole('paragraph').filter({ hasText: /^Минуло/ });
   }
 
   /** The «Залишилося» line. */
   remaining(): Locator {
+    this.ukOnly('remaining');
     return this.timer().getByText(/Залишилося|Час вийшов/).first();
   }
 
@@ -174,11 +196,13 @@ export class AdminHomePage {
 
   /** The QR code of the student link. */
   qr(): Locator {
+    this.ukOnly('qr');
     return this.join().getByRole('img', { name: 'QR-код для входу учнів' });
   }
 
   /** The link for pupils (its `href` is the join URL). */
   studentLink(): Locator {
+    this.ukOnly('studentLink');
     return this.join().getByRole('link').first();
   }
 
@@ -189,6 +213,7 @@ export class AdminHomePage {
 
   /** The button «Сховати» of the projector link. */
   hideScreenLink(): Locator {
+    this.ukOnly('hideScreenLink');
     return this.join().getByRole('button', { name: 'Сховати' });
   }
 
@@ -216,16 +241,19 @@ export class AdminHomePage {
 
   /** The link «Модель» of a participant's row (opens the inspector). */
   inspectorLink(alias: string): Locator {
+    this.ukOnly('inspectorLink');
     return this.participant(alias).getByRole('link');
   }
 
   /** The analytics section «Аналітика». */
   analytics(): Locator {
+    this.ukOnly('analytics');
     return this.page.getByRole('region', { name: 'Аналітика' });
   }
 
   /** One analytics line by its label, for example «Підключилися». */
   analyticsLine(label: string): Locator {
+    this.ukOnly('analyticsLine');
     return this.analytics().getByText(label).locator('..');
   }
 }
