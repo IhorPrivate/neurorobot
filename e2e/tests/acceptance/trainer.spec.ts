@@ -1,5 +1,6 @@
 import { expectStatus } from '../../fixtures/api';
 import { forward, REF_DIRECT } from '../../fixtures/models';
+import type { PupilApi } from '../../fixtures/pupil';
 import { expect, test } from '../../fixtures/roles';
 import type { ModelDiffResponse, ModelDto, ModelHistory } from '../../fixtures/types';
 import { AdminHomePage } from '../../pages/AdminHomePage';
@@ -30,6 +31,20 @@ function paramsOf(model: ModelDto): { weights: number[][]; biases: number[] } {
   if (tensor === undefined) throw new Error('the model has no weights');
   const weights = Array.from({ length: tensor.rows }, (_unused, row) => tensor.values.slice(row * tensor.cols, (row + 1) * tensor.cols));
   return { weights, biases: model.parameters.biases[0] ?? [] };
+}
+
+/** Waits until the server has finished a job of the pupil, then until the page says so; a refusal the page showed is part of the failure text. */
+async function expectTrained(play: PlayPage, pupil: PupilApi, finishedBefore: string | null = null): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const last = (await pupil.snapshot()).lastTraining;
+        return { job: last !== null && last.id !== finishedBefore ? last.status : null, alerts: await play.message().allTextContents() };
+      },
+      { intervals: [...POLL.intervals], timeout: WAIT.job, message: 'the server finishes the job (the alerts are what the page told the pupil)' },
+    )
+    .toMatchObject({ job: 'COMPLETED' });
+  await expect(play.trainingStatus('Обучение завершено')).toBeVisible({ timeout: WAIT.live * 2 });
 }
 
 test.describe('A34-1 level 2 by hand', () => {
@@ -84,7 +99,7 @@ test.describe('A34-1 level 2 by hand', () => {
 
     await test.step('after training "Что изменилось в весах" matches the diff of the trained version', async () => {
       await play.startTraining().click();
-      await expect(play.trainingStatus('Обучение завершено')).toBeVisible({ timeout: WAIT.job });
+      await expectTrained(play, pupil);
       await expect(play.weightChanges()).toBeVisible();
 
       const job = (await pupil.snapshot()).lastTraining;
@@ -136,7 +151,7 @@ test.describe('A34-2 no reload between actions', () => {
       await play.openTab('Мозг');
       await expect(play.startTraining()).toBeEnabled();
       await play.startTraining().click();
-      await expect(play.trainingStatus('Обучение завершено')).toBeVisible({ timeout: WAIT.job });
+      await expectTrained(play, pupil);
       await expect(play.startTraining()).toBeEnabled();
 
       await play.selectEdge('Finish in front', 'Forward');
@@ -212,7 +227,7 @@ test.describe('A35-1 three strategies', () => {
       await play.pack(/Short training/).check();
       await play.strategy('Исследователь').check();
       await play.startTraining().click();
-      await expect(play.trainingStatus('Обучение завершено')).toBeVisible({ timeout: WAIT.job });
+      await expectTrained(play, first);
 
       const cautious = expectStatus(await second.train('train.small', 'CAUTIOUS'), 202, 'train cautious');
       const seeker = expectStatus(await third.train('train.small', 'REWARD_SEEKER'), 202, 'train reward seeker');

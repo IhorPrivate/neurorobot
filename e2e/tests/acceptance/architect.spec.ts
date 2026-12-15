@@ -79,7 +79,14 @@ test.describe('A33-1 level 1 on the phone', () => {
 
     await test.step('training ends, with the summary and the curve of the finished job', async () => {
       await play.startTraining().click();
-      await expect(play.trainingStatus('Обучение завершено')).toBeVisible({ timeout: WAIT.job });
+      await expect
+        .poll(async () => ({ job: (await pupil.snapshot()).lastTraining?.status ?? null, alerts: await play.message().allTextContents() }), {
+          intervals: [...POLL.intervals],
+          timeout: WAIT.job,
+          message: 'the server finishes the job (the alerts are what the page told the pupil)',
+        })
+        .toMatchObject({ job: 'COMPLETED' });
+      await expect(play.trainingStatus('Обучение завершено')).toBeVisible({ timeout: WAIT.live * 2 });
       await expect(play.trainingSummary()).toBeVisible();
       await expect(play.trainingChart()).toBeVisible();
 
