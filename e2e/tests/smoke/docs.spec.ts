@@ -18,6 +18,7 @@ test.describe('API documentation through the proxy', { tag: ['@stack', '@docs'] 
 
     await expect(page).toHaveTitle('Swagger UI');
     // the title of the document: shown only after the UI fetched its configuration and /v3/api-docs
-    await expect(page.getByText('NeuroRobot API').first()).toBeVisible();
+    // springdoc builds the document on its first request, which takes several seconds on a loaded runner
+    await expect(page.getByText('NeuroRobot API').first()).toBeVisible({ timeout: 20_000 });
   });
 });
