@@ -172,7 +172,7 @@ export function useSessionPanel(): UseSessionPanelResult {
   const { sessions, sessionId, screenLink, setScreenLink } = useAdminScope();
   const { dashboard, error, refresh, dispatch } = useAdminContext();
   const { status } = useConnectionStatus();
-  const { worlds, loading: worldsLoading } = useWorlds();
+  const { worlds, loading: worldsLoading, failed: worldsFailed } = useWorlds();
   const control = useSessionControl(sessionId ?? '');
   const timer = useLessonTimer();
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -208,7 +208,7 @@ export function useSessionPanel(): UseSessionPanelResult {
     onSelect: setPickedId,
     onSubmit: create,
     pending: sessions.pending,
-    disabledReason: selected !== undefined ? null : worldsLoading ? P.LOADING_WORLDS : P.NO_WORLDS,
+    disabledReason: selected !== undefined ? null : worldsLoading ? P.LOADING_WORLDS : worldsFailed ? P.WORLDS_FAILED : P.NO_WORLDS,
     error: createError,
   };
 

@@ -61,7 +61,9 @@
   flex-basis: 100%;
   color: var(--color-negative);
 
+  // Empty, the live region stays in the accessibility tree (so the text that arrives is announced)
+  // but takes no place in the header row.
   &:empty {
-    display: none;
+    @include m.visually-hidden;
   }
 }

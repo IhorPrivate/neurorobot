@@ -120,6 +120,23 @@ describe('ScreenPage', () => {
     expect(within(podium).queryByText('Ждёт')).not.toBeInTheDocument();
   });
 
+  // Red when `completedStages > 0` is dropped (0.000 pupils on the podium) or the section renders for an empty podium.
+  it('FT-11 finished: no successful pupil shows no podium', async () => {
+    const none = Array.from({ length: 5 }, (_v, i) => ({ ...aBoardRow(1, `Z${String(i)}`, 0), completedStages: 0 }));
+    await mount(aScreenSession('FINISHED'), aLongBoard(5, { overall: none, final: true, preliminary: false }));
+    expect((await screen.findAllByText('Итог')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('heading', { name: 'Победители' })).not.toBeInTheDocument();
+  });
+
+  it('FT-11b one successful pupil gives one podium card with that alias', async () => {
+    const overall = [aBoardRow(1, 'Anna', 90), ...Array.from({ length: 4 }, (_v, i) => ({ ...aBoardRow(2, `Z${String(i)}`, 0), completedStages: 0 }))];
+    await mount(aScreenSession('FINISHED'), aLongBoard(5, { overall, final: true, preliminary: false }));
+
+    const podium = (await screen.findByRole('heading', { name: 'Победители' })).closest('section') ?? document.body;
+    expect(within(podium).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(podium).getByText('Anna')).toBeInTheDocument();
+  });
+
   it('T33 finished with a non-final board shows Подводим итоги… and no podium', async () => {
     await mount(aScreenSession('FINISHED'), aLongBoard(3));
 

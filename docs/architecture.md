@@ -2463,7 +2463,7 @@ only render them. Every command hook builds its request with `newCommandId()` an
 | `useAttemptHistory(stage?)` | 13 | `{ attempts: AttemptDto[], loading }` |
 | `useAttemptReplay(attemptId)` | 13 | `{ replay: AttemptReplay \| null, loading, error }` |
 | `useAdminAuth()` | 14 | `{ admin: AdminMeResponse \| null, login(username, password): Promise<void>, logout(): Promise<void>, checking: boolean, error }` |
-| `useWorlds()` | 14 | `{ worlds: WorldSummaryDto[], loading }` |
+| `useWorlds()` | 14 | `{ worlds: WorldSummaryDto[], loading, failed: boolean }` |
 | `useAdminSessions()` | 14 | `{ sessions: AdminSessionSummaryDto[], live: AdminSessionSummaryDto \| null, create(worldKey, worldVersion): Promise<CreateSessionResponse>, loading, pending, error }` |
 | `useDashboard(sessionId \| null, admin?)` | 14 | `AdminContextValue` plus the sync options of the connection and `subscribe`; the provider logic: fetch, realtime subscription, reducer; `useAdminScope()` reads `AdminScopeValue` |
 | `useSessionControl(sessionId)` | 14 | `{ start(), pause(message?: string), resume(), unlock(), finish(), cancel(), rotateScreen(): Promise<ScreenTokenResponse>, pending: boolean, error }` |

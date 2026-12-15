@@ -139,14 +139,15 @@ export function pageBoard(board: LeaderboardView, page: number, pageSize: number
 }
 
 /**
- * Rows of the final podium: places 1 to 3 (ties included), best first.
+ * Rows of the final podium: places 1 to 3 (ties included), best first, only pupils with a successful
+ * stage (those without one share a place that can be 1 to 3: FF-5).
  *
  * @param board - the board
  * @param max - most rows
  */
 export function winners(board: LeaderboardView, max: number): LeaderboardRowDto[] {
   return board.overall
-    .filter((row) => row.position <= PODIUM_PLACES)
+    .filter((row) => row.position <= PODIUM_PLACES && row.completedStages > 0)
     .toSorted((a, b) => a.position - b.position)
     .slice(0, max);
 }

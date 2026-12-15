@@ -24,17 +24,20 @@ const alias = (n: number): string => `Очень длинное имя ${String(
 const robot = (n: number): string => `Робот-исследователь${String(n % 10)}`;
 const places = (count: number): number[] => Array.from({ length: count }, (_v, i) => i + 1);
 
-/** The board of 20 pupils; `tied` puts the first six at places 1, 1, 2, 2, 3, 3. */
-function board(final: boolean, tied: boolean): object {
+/**
+ * The board of 20 pupils; `tied` puts the first six at places 1, 1, 2, 2, 3, 3. With `successful` only
+ * that many pupils have a successful stage; the rest share the next place with a score of 0 (FF-5).
+ */
+function board(final: boolean, tied: boolean, successful: number = PUPILS): object {
   const row = (p: number): object => ({
-    position: tied && p <= 6 ? Math.ceil(p / 2) : p,
+    position: p > successful ? Math.max(successful, 0) + 1 : tied && p <= 6 ? Math.ceil(p / 2) : p,
     participantId: `p${String(p)}`,
     alias: alias(p),
     robotName: robot(p),
     avatar: AVATAR,
     currentStage: 3,
-    completedStages: 2,
-    overallScore: 100 - p,
+    completedStages: p > successful ? 0 : 2,
+    overallScore: p > successful ? 0 : 100 - p,
     stageScores: [],
   });
   const nomination = (p: number): object => ({
@@ -89,6 +92,8 @@ interface Scene {
   status: Phase;
   paused?: boolean;
   tied?: boolean;
+  /** Pupils with a successful stage (all by default). */
+  successful?: number;
   /** False: the socket is not stubbed and is refused, so the banner `Подключаемся…` shows. */
   socket?: boolean;
 }
@@ -102,7 +107,7 @@ async function openScene(page: Page, scene: Scene): Promise<ScreenPage> {
     const send = (body: unknown): Promise<void> =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     if (path.endsWith('/session')) return send(screenSession(scene.status, scene.paused));
-    if (path.endsWith('/leaderboard')) return send(board(final, scene.tied === true));
+    if (path.endsWith('/leaderboard')) return send(board(final, scene.tied === true, scene.successful));
     return send({});
   });
   if (scene.socket !== false) {
@@ -253,6 +258,48 @@ test.describe('projector fit', { tag: '@page' }, () => {
             await page.clock.fastForward(10_000);
           }
           expect(seen.size).toBe(PUPILS);
+        });
+      }
+    });
+  }
+
+  for (const size of SIZES) {
+    test.describe(`${String(size.width)}x${String(size.height)} follow-ups`, () => {
+      test.use({ viewport: size });
+
+      for (const status of ['ACTIVE', 'FINISHED'] as const) {
+        for (const font of ['default', 'DejaVu Sans'] as const) {
+          // Red when the robot column of the nominations is shown again: the alias cells lose characters.
+          test(`FT-9 ${status} ${font}: no robot column in the quality and speed tables, 20-character aliases uncut, overall keeps «Робот»`, async ({ page }) => {
+            const screen = await openScene(page, { status });
+            if (font !== 'default') await page.addStyleTag({ content: `* { font-family: "${font}" !important; }` });
+            const label = status === 'ACTIVE' ? 'Страница 1 из 2' : 'Страница 1 из 4';
+            await expect(screen.text(label)).toBeVisible();
+
+            await expect(overall(page).getByRole('columnheader', { name: 'Робот' })).toHaveCount(1);
+            for (const nomination of [quality(page), speed(page)]) {
+              await expect(nomination.getByRole('columnheader', { name: 'Робот' })).toHaveCount(0);
+              const cut = await nomination.evaluate((element) => {
+                const cells = [...element.querySelectorAll('tbody tr td:nth-child(2)')];
+                return { count: cells.length, cut: cells.filter((c) => c.scrollWidth > c.clientWidth + 0.5).length, long: cells.every((c) => (c.textContent ?? '').length === 20) };
+              });
+              expect(cut).toEqual({ count: 5, cut: 0, long: true });
+            }
+            await expectBoardFits(page, status === 'ACTIVE' ? 10 : 5, label);
+          });
+        }
+      }
+
+      for (const successful of [0, 1, 2, 3]) {
+        // Red when pupils without a success fill the podium (6 cards for 0 and 2) or the empty podium keeps its heading.
+        test(`FT-12 the final with ${String(successful)} successful pupils shows ${String(successful)} podium cards and fits`, async ({ page }) => {
+          const screen = await openScene(page, { status: 'FINISHED', successful });
+          const cards = page.getByRole('heading', { name: 'Победители' }).locator('..').getByRole('listitem');
+
+          await expect(screen.text('Страница 1 из 4')).toBeVisible();
+          if (successful === 0) await expect(page.getByRole('heading', { name: 'Победители' })).toHaveCount(0);
+          else await expect(cards).toHaveCount(successful);
+          await expectBoardFits(page, 5, 'Страница 1 из 4');
         });
       }
     });

@@ -77,4 +77,12 @@
       max-width: 0;
     }
   }
+
+  // The robot is named in the overall table; the nominations give its column to the whole alias.
+  .nominations {
+    th:nth-child(3),
+    td:nth-child(3) {
+      display: none;
+    }
+  }
 }
