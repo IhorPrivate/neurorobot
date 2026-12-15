@@ -1,4 +1,4 @@
-import { devices } from '@playwright/test';
+import { devices, type WebSocketRoute } from '@playwright/test';
 
 import { expectStatus } from '../../fixtures/api';
 import { REF_DIRECT, type ReferenceModel } from '../../fixtures/models';
@@ -6,7 +6,7 @@ import { expect, test } from '../../fixtures/roles';
 import type { AttemptList } from '../../fixtures/types';
 import { PlayPage } from '../../pages/PlayPage';
 import { RecoverPage } from '../../pages/RecoverPage';
-import { WAIT } from '../../support/poll';
+import { expectStable, WAIT } from '../../support/poll';
 
 /*
  * Stream tests-entry, file 2: recovery, reload and a lost connection (spec 25.1 point 41).
@@ -167,6 +167,18 @@ test.describe('A41-4 a Wi-Fi drop during a run', () => {
       const play = new PlayPage(page);
       await pupil.prepare(REF_DIRECT);
 
+      // setOffline alone leaves the open STOMP socket alive (events would still arrive), so the socket is routed:
+      // while `down` the live socket is closed and every new one is closed at once.
+      const socket: { down: boolean; open: { page: WebSocketRoute; server: WebSocketRoute }[] } = { down: false, open: [] };
+      await page.routeWebSocket(/\/ws(\?|$)/, (route) => {
+        if (socket.down) {
+          void route.close();
+          return;
+        }
+        const server = route.connectToServer();
+        socket.open.push({ page: route, server });
+      });
+
       await test.step('the pupil starts the run in the UI', async () => {
         await play.open();
         await expect(play.startAttempt()).toBeEnabled();
@@ -175,7 +187,12 @@ test.describe('A41-4 a Wi-Fi drop during a run', () => {
       });
 
       await test.step('the phone loses the network', async () => {
+        socket.down = true;
         await page.context().setOffline(true);
+        for (const { page: route, server } of socket.open.splice(0)) {
+          await server.close();
+          await route.close();
+        }
         await expect(page.getByRole('status').filter({ hasText: OFFLINE_BANNER })).toBeVisible();
         await expect(play.startAttempt()).toBeDisabled();
         // the lock reason of the controls that are not busy with the run
@@ -197,10 +214,19 @@ test.describe('A41-4 a Wi-Fi drop during a run', () => {
         expectStatus(paused, 200, 'pause');
       });
 
-      await test.step('the network returns: pause overlay, result, attempts and balance equal the server', async () => {
+      await test.step('while the socket is down the page knows nothing of the pause or the result', async () => {
+        // an event would arrive within milliseconds; the window is generous for a CI runner
+        const seen = await expectStable(async () => [await play.pauseOverlay().count(), await play.score('Баллы').count()], 3_000);
+        expect(seen).toEqual([0, 0]);
+        await expect(play.running()).toBeVisible();
+      });
+
+      await test.step('the network returns: pause overlay, result, attempts and balance equal the server, without a reload', async () => {
         const expected = await pupil.snapshot();
+        socket.down = false;
         await page.context().setOffline(false);
-        await expect(play.pauseOverlay()).toContainText('Пауза');
+        // the client reconnects with a back-off of 1 s to 10 s, then fetches the snapshot
+        await expect(play.pauseOverlay()).toContainText('Пауза', { timeout: 20_000 });
         await expect(play.pauseOverlay()).toContainText('Перерыв, смотрим на экран');
         await expect(play.score('Баллы')).toContainText('94,0', { timeout: WAIT.live * 3 });
         await expect(play.attempts()).toHaveText('1 из 3');
