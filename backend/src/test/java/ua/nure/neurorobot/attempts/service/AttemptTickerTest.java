@@ -205,6 +205,30 @@ class AttemptTickerTest {
         assertThat(seenIntervals.get(inPaused.attemptId())).isEqualTo(50);
     }
 
+    /**
+     * Returns when every task submitted to the pool before the call has finished: as many marker tasks as the pool has
+     * core threads wait for each other, so both threads sit in markers and an earlier task (taken first, FIFO) is done.
+     */
+    private void drainPool() throws InterruptedException {
+        java.util.concurrent.ScheduledThreadPoolExecutor pool = (java.util.concurrent.ScheduledThreadPoolExecutor)
+                org.springframework.test.util.ReflectionTestUtils.getField(ticker, "pool");
+        int threads = pool.getCorePoolSize();
+        CountDownLatch together = new CountDownLatch(threads);
+        CountDownLatch done = new CountDownLatch(threads);
+        for (int i = 0; i < threads; i++) {
+            pool.execute(() -> {
+                together.countDown();
+                try {
+                    together.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                done.countDown();
+            });
+        }
+        assertThat(done.await(10, TimeUnit.SECONDS)).as("the pool drained").isTrue();
+    }
+
     @Test
     @DisplayName("U1 an optimistic-lock failure is a failed tick: the run stays live and ticks again; a CONTINUE resets the count; three in a row park it with one ERROR")
     void tick_whenOptimisticLockFails_isRetriedAndParkedAfterThreeInARow() throws Exception {
@@ -217,10 +241,14 @@ class AttemptTickerTest {
         logger.addAppender(appender);
         try {
             AtomicInteger calls = new AtomicInteger();
+            AtomicInteger liveAtSecondCall = new AtomicInteger(-1);
             // locked, locked, ok, locked, locked, locked: six calls in all, then parked
             TickTarget target = target(UUID.randomUUID());
             when(processor.tick(any(TickTarget.class), any(ModelSnapshot.class))).thenAnswer(invocation -> {
                 int n = calls.incrementAndGet();
+                if (n == 2) {
+                    liveAtSecondCall.set(ticker.liveRuns()); // read inside the tick, so a slow test thread cannot see a later state
+                }
                 if (n == 3) {
                     return TickOutcome.CONTINUE;
                 }
@@ -229,9 +257,8 @@ class AttemptTickerTest {
 
             ticker.start(target);
 
-            await("the run is still live after the first failure", () -> calls.get() >= 2);
-            assertThat(ticker.liveRuns()).isEqualTo(1);
             await("run parked", () -> ticker.liveRuns() == 0);
+            assertThat(liveAtSecondCall.get()).as("the run was live after the first failure").isEqualTo(1);
             assertThat(calls.get()).isEqualTo(6);
             assertThat(quietFor(200, () -> calls.get() != 6)).isTrue();
             long errors = appender.list.stream().filter(e -> e.getLevel() == ch.qos.logback.classic.Level.ERROR).count();
@@ -281,6 +308,7 @@ class AttemptTickerTest {
         // red when the parked.isEmpty() return is dropped (state is read) or the try/catch of the re-check is dropped (the exception escapes)
         UUID empty = UUID.randomUUID();
         ticker.onPaused(new SessionPaused(empty, UUID.randomUUID(), 6L, AttemptTestData.NOW));
+        drainPool(); // a re-check submitted by onPaused has run once this returns
         org.mockito.Mockito.verify(sessions, org.mockito.Mockito.never()).state(empty);
         assertThat(ticker.liveRuns()).isZero();
 

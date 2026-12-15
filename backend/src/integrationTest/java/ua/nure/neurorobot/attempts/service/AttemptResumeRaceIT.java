@@ -68,6 +68,7 @@ class AttemptResumeRaceIT extends AttemptItSupport {
         return ids;
     }
 
+    /** True while some backend of the database waits for a lock; it does not say which statement or whose run (R' is not identified). */
     private boolean someBackendWaitsForALock() {
         Integer waiting = jdbc.queryForObject(
                 "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()",
@@ -118,7 +119,7 @@ class AttemptResumeRaceIT extends AttemptItSupport {
             armedB.set(true);
             releaseA.countDown();
             waitFor(atB, "the released tick R reaches B");
-            await("R' waits for the lock of R", this::someBackendWaitsForALock);
+            await("a backend waits for a lock while R is held at B", this::someBackendWaitsForALock);
             releaseB.countDown();
 
             awaitStatus(attemptId, "SUCCESS");
