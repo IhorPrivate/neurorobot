@@ -1,34 +1,10 @@
-/** Texts of the network graph, the weight editor and the connection banner (Russian). */
-export const NETWORK_TEXTS = {
-  VIEW_WHY: 'Почему робот так решил?',
-  VIEW_FULL: 'Полная сеть',
-  SHOW_MATH: 'Показать математику',
-  HIDE_MATH: 'Скрыть математику',
-  WEIGHT: 'Вес',
-  CONTRIBUTION: 'Вклад',
-  ACTIVATION: 'Активация',
-  BIAS: 'Смещение',
-  INPUT_SIGNAL: 'Входной сигнал',
-  WEIGHTED_SUM: 'Взвешенная сумма',
-  RANGE: 'Допустимый диапазон',
-  SAVE: 'Сохранить',
-  DISCARD: 'Отменить',
-  NO_TRACE: 'Нет данных проверочного шага',
-  BEFORE_AFTER: 'Было → стало',
-  NOT_COMPARABLE: 'Архитектуры разные — веса сравнить нельзя',
-  LAYER_INPUT: 'Входы',
-  LAYER_HIDDEN: 'Скрытый слой',
-  LAYER_OUTPUT: 'Действия',
-  /** `{n}` is the 1-based number of the hidden neuron. */
-  HIDDEN_NEURON: 'Н{n}',
-  SIGN_POSITIVE: 'положительный',
-  SIGN_NEGATIVE: 'отрицательный',
-  SIGN_NEUTRAL: 'около нуля',
-  CHOSEN: 'Выбрано',
-  NETWORK_INVALID: 'Схему сети не удалось построить',
-  CONNECTING: 'Подключаемся…',
-  RECONNECTING: 'Связь прервалась. Восстанавливаем…',
-  OFFLINE: 'Нет интернета. Всё сохранено — продолжим, когда связь вернётся.',
-  SYNCING: 'Обновляем данные…',
-  RETRY: 'Повторить',
-} as const;
+import { LANGUAGE } from '@/utils/language';
+
+import * as en from './texts/en/networkTexts';
+import type { TextShape } from './texts/shape';
+import * as uk from './texts/uk/networkTexts';
+
+const D = LANGUAGE === 'en' ? en : uk;
+
+/** Texts of the network graph, the weight editor and the connection banner. */
+export const NETWORK_TEXTS: TextShape<typeof uk.NETWORK_TEXTS> = D.NETWORK_TEXTS;

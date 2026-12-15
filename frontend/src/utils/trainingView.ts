@@ -9,6 +9,7 @@ import type {
   TrainingSummaryDto,
 } from '@/types';
 import { itemBlockReason } from '@/utils/shopView';
+import { formatPlain } from '@/utils/numberFormat';
 import { formatPercent } from '@/utils/scoreFormat';
 
 /** One training pack as the panel draws it. */
@@ -159,7 +160,7 @@ function rate(value: number | null): string {
  * @param summary - aggregate of the job
  */
 export function buildSummaryRows(summary: TrainingSummaryDto): SummaryRowView[] {
-  const steps = summary.meanSteps === null ? TRAINER_TEXTS.SUMMARY.NO_DATA : summary.meanSteps.toFixed(1).replace('.', ',');
+  const steps = summary.meanSteps === null ? TRAINER_TEXTS.SUMMARY.NO_DATA : formatPlain(summary.meanSteps, 1);
   return [
     { label: TRAINER_TEXTS.SUMMARY.FIRST_QUARTER, value: rate(summary.firstQuarterSuccessRate) },
     { label: TRAINER_TEXTS.SUMMARY.LAST_QUARTER, value: rate(summary.lastQuarterSuccessRate) },

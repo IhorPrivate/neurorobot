@@ -1,4 +1,5 @@
 import { ensureCsrf, http } from '@/services/httpClient';
+import { localizeWorldTitle, localizeWorldView } from '@/utils/worldTexts';
 import type {
   AdminDashboard,
   AdminSessionListResponse,
@@ -35,7 +36,10 @@ export async function createSession(body: CreateSessionRequest): Promise<CreateS
  */
 export async function listAdminSessions(): Promise<AdminSessionListResponse> {
   const response = await http.get<AdminSessionListResponse>('/admin/sessions');
-  return response.data;
+  return {
+    ...response.data,
+    items: response.data.items.map((i) => ({ ...i, worldTitle: localizeWorldTitle(i.worldTitle) })),
+  };
 }
 
 /**
@@ -136,5 +140,5 @@ export async function rotateScreenToken(sessionId: string): Promise<ScreenTokenR
  */
 export async function getAdminDashboard(sessionId: string): Promise<AdminDashboard> {
   const response = await http.get<AdminDashboard>(`/admin/sessions/${encodeURIComponent(sessionId)}/dashboard`);
-  return response.data;
+  return { ...response.data, world: localizeWorldView(response.data.world) };
 }

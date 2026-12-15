@@ -1,12 +1,13 @@
 import type { ReactElement } from 'react';
 
+import { LanguageSwitch } from '@/components/ui/LanguageSwitch';
 import { RobotAvatar } from '@/components/robot/RobotAvatar';
 import { SHELL_TEXTS } from '@/constants/playerTexts';
 import type { PlayerHeaderView } from '@/hooks/usePlayPage';
 
 import styles from './PlayerHeader.module.scss';
 
-/** Robot, names, level, scored runs and balance. */
+/** Robot, names, level, scored runs, balance and the language switch. */
 export function PlayerHeader({ alias, robotName, avatar, robotState, stageTitle, attempts, balance }: PlayerHeaderView): ReactElement {
   return (
     <div className={styles.header}>
@@ -28,6 +29,9 @@ export function PlayerHeader({ alias, robotName, avatar, robotState, stageTitle,
           <dd>{balance}</dd>
         </div>
       </dl>
+      <div className={styles.language}>
+        <LanguageSwitch />
+      </div>
     </div>
   );
 }
