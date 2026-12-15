@@ -11,11 +11,13 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import ua.nure.neurorobot.ai.ModelSnapshot;
 import ua.nure.neurorobot.attempts.AttemptItSupport;
@@ -90,6 +92,7 @@ class AttemptResumeRaceIT extends AttemptItSupport {
         AtomicBoolean armedA = new AtomicBoolean(true);
         AtomicBoolean armedB = new AtomicBoolean(false);
         AtomicReference<Thread> runR = new AtomicReference<>();
+        List<Throwable> tickFailures = new CopyOnWriteArrayList<>();
         try {
             doAnswer(invocation -> {
                 if (armedA.compareAndSet(true, false)) {
@@ -97,7 +100,12 @@ class AttemptResumeRaceIT extends AttemptItSupport {
                     atA.countDown();
                     waitFor(releaseA, "release of the tick at A");
                 }
-                return invocation.callRealMethod();
+                try {
+                    return invocation.callRealMethod();
+                } catch (Throwable failure) {
+                    tickFailures.add(failure);
+                    throw failure;
+                }
             }).when(tickProcessor).tick(any(TickTarget.class), any(ModelSnapshot.class));
             doAnswer(invocation -> {
                 if (Thread.currentThread() == runR.get() && armedB.compareAndSet(true, false)) {
@@ -124,6 +132,8 @@ class AttemptResumeRaceIT extends AttemptItSupport {
             awaitStatus(attemptId, "SUCCESS");
             int steps = assertStoredStepsAreThePlainRun(pupil.id(), attemptId);
             assertThat(attemptRow(attemptId).get("steps")).isEqualTo(steps);
+            // the scenario really happened: the second writer met the duplicate key of the first and was retried, not parked
+            assertThat(tickFailures).as("failed ticks").anyMatch(DataIntegrityViolationException.class::isInstance);
         } finally {
             armedA.set(false);
             armedB.set(false);
@@ -192,6 +202,9 @@ class AttemptResumeRaceIT extends AttemptItSupport {
 
         pause(lesson);
         await("the paused runs left the ticker", () -> ticker.liveRuns() == 0);
+        // a bounded wait inside the first interval: a re-check after the pause must not start the runs of a paused session
+        assertThat(new CountDownLatch(1).await(200, TimeUnit.MILLISECONDS)).isFalse();
+        assertThat(ticker.liveRuns()).as("no run restarted while paused").isZero();
         List<Integer> atPause = new ArrayList<>();
         for (UUID id : ids) {
             atPause.add(stepCount(id));
