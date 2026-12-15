@@ -69,4 +69,16 @@ describe('worldTexts', () => {
     expect(result.items.map((i) => [i.title, i.description])).toEqual([[TEXTS.items['train.small']?.title, TEXTS.items['train.small']?.description], ['Keep', 'keep']]);
     expect(result.items[0]?.price).toBe(catalogue.items[0]?.price);
   });
+
+  // Red when `texts[world.worldKey]` is read without `Object.hasOwn` (a world named `constructor` gets Object's function), or `item.key in w.items` is used.
+  it.each(['constructor', 'toString'])('J06 the inherited name `%s` is no world and no item: the server texts stay', (name) => {
+    const world = { ...robotics(), worldKey: name };
+    expect(localizeWorldView(world, UK)).toEqual(world);
+
+    const summary = aWorldSummary({ worldKey: name, title: 'Server title', description: 'server description' });
+    expect(localizeWorldSummary(summary, UK)).toEqual(summary);
+
+    const catalogue = { stage: 1, walletBalance: 10, items: [aShopItem({ key: name, title: 'Server item', description: 'server text' })] };
+    expect(localizeShopItems(catalogue, UK)).toEqual(catalogue);
+  });
 });

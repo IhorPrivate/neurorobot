@@ -62,4 +62,16 @@ describe('SessionPanel in English', () => {
     expect(await screen.findByRole('link', { name: /token=SECRET/ })).toHaveAttribute('href', 'https://neurorobot.test/screen/s1?lang=en#token=SECRET');
     expect(ADMIN_TEXTS.PANEL.CREATE).toBe('Create lesson');
   });
+
+  // Red when the language of the pupil link is a constant (`withLanguage(url, 'uk')`).
+  it('J03 LOBBY: the pupil link carries lang=en and keeps the code', async () => {
+    vi.mocked(listAdminSessions).mockResolvedValue({ items: [aSummary(LOBBY)] });
+    renderAdmin('/admin');
+    await waitFor(() => { expect(lastFakeClient()).toBeDefined(); });
+    act(() => { lastFakeClient().setStatus('online'); });
+
+    const link = await screen.findByRole('link', { name: /player\/join/ });
+    expect(link).toHaveAttribute('href', 'https://neurorobot.test/player/join?code=ABC234&lang=en');
+    expect(link).toHaveTextContent('https://neurorobot.test/player/join?code=ABC234&lang=en');
+  });
 });

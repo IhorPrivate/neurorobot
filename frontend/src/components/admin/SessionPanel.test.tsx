@@ -20,6 +20,7 @@ import { aDashboard, aMe, aProblem, aSessionOf, aSummary, aWorldSummary } from '
 import { lastFakeClient, resetFakeRealtime } from '@/test/fakes/fakeRealtime';
 import { deferred, renderAdmin } from '@/test/renderAdmin';
 import { anEvent } from '@/test/uiKitBuilders';
+import { qrMatrix, qrPath } from '@/utils/qrMatrix';
 
 vi.mock('@/services/realtimeClient', async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>();
@@ -189,11 +190,21 @@ describe('SessionPanel live', () => {
 
     expect(screen.getByText('ABC234')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: ADMIN_TEXTS.JOIN.QR_LABEL })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'https://neurorobot.test/player/join?code=ABC234' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'https://neurorobot.test/player/join?code=ABC234&lang=uk' })).toBeInTheDocument();
     expect(screen.getByText(ADMIN_TEXTS.PANEL.STATUS_LOBBY)).toBeInTheDocument();
     expect(button(ADMIN_TEXTS.CONTROLS.START)).toBeEnabled();
     expect(screen.queryByRole('button', { name: ADMIN_TEXTS.CONTROLS.PAUSE })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: ADMIN_TEXTS.CONTROLS.UNLOCK })).not.toBeInTheDocument();
+  });
+
+  // Red when the panel shows the server's join URL (`joinUrl: dashboard.joinUrl`): the pupil would open the page in the default language.
+  it('J02 LOBBY: the link text, its href and the QR hold the join URL with lang=uk', async () => {
+    await openSession(LOBBY);
+    const expected = 'https://neurorobot.test/player/join?code=ABC234&lang=uk';
+
+    const link = screen.getByRole('link', { name: expected });
+    expect(link).toHaveAttribute('href', expected);
+    expect(screen.getByRole('img', { name: ADMIN_TEXTS.JOIN.QR_LABEL }).querySelector('path')?.getAttribute('d')).toBe(qrPath(qrMatrix(expected)));
   });
 
   it('T45b start sends the command and the panel shows the running stage', async () => {

@@ -7,6 +7,7 @@ import { getLeaderboard, getScreenSession, openScreenAccess } from '@/services/s
 import { fakeClients, lastFakeClient, resetFakeRealtime } from '@/test/fakes/fakeRealtime';
 import { aProblem, aScreenSession, SESSION_ID, TOKEN } from '@/test/screenBuilders';
 import type { LeaderboardView, ScreenSessionResponse } from '@/types';
+import { qrMatrix, qrPath } from '@/utils/qrMatrix';
 
 import { ScreenPage } from './ScreenPage';
 
@@ -61,5 +62,14 @@ describe('ScreenPage in English', () => {
     expect(screen.getByText('Waiting for the lesson to start')).toBeInTheDocument();
     expect(screen.getByText('Robotics')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/[а-яіїєґ]/i);
+  });
+
+  // Red when the projector prints the server URL (`joinUrl: shown.joinUrl`): the class would scan a link in the default language.
+  it('J05 lobby: the printed URL and the QR hold the join URL with lang=en and the code', async () => {
+    await mount(aScreenSession('LOBBY', { worldTitle: 'Robotics' }), null);
+    const expected = 'https://neurorobot.example/player/join?code=ABC234&lang=en';
+
+    expect(await screen.findByText(expected)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'QR code to join the game' }).querySelector('path')?.getAttribute('d')).toBe(qrPath(qrMatrix(expected)));
   });
 });

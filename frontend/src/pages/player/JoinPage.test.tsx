@@ -67,7 +67,7 @@ describe('JoinPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: T.HEADING })).toBeInTheDocument();
     expect(screen.getByLabelText(T.CODE)).toHaveValue('ABCD23');
     expect(screen.getByText(T.REAL_NAME_WARNING)).toBeVisible();
-    expect(await screen.findByText('Робот-дослідник: 4 з 30 гравців')).toBeVisible();
+    expect(await screen.findByText('Робот-дослідник: гравців 4 з 30')).toBeVisible();
     expect(lookupSessionByCode).toHaveBeenCalledExactlyOnceWith('ABCD23');
 
     await user.type(screen.getByLabelText(T.ALIAS), 'a');

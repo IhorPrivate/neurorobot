@@ -23,7 +23,7 @@ describe('StaticCheckPanel', () => {
     renderWithPlayer(<StaticCheckPanel />, { snapshot: aPlayerSnapshot({ currentModel: model }) });
 
     const sensors = screen.getAllByRole('button', { pressed: false });
-    expect(sensors.map((s) => s.textContent)).toEqual(['Датчик 3вимкнений', 'Датчик 1вимкнений', 'Датчик 4вимкнений']);
+    expect(sensors.map((s) => s.textContent)).toEqual(['Датчик 3вимкнено', 'Датчик 1вимкнено', 'Датчик 4вимкнено']);
     await user.click(screen.getByRole('button', { name: /Датчик 3/ }));
     expect(screen.getByRole('button', { name: /Датчик 3/ })).toHaveAttribute('aria-pressed', 'true');
     await user.click(screen.getByRole('button', { name: T.CHECK }));

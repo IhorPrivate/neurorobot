@@ -1,9 +1,10 @@
-import { act, render, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 import { expect, vi } from 'vitest';
 
 import { PlayerProvider } from '@/context/PlayerContext';
+import { useConnectionStatus } from '@/hooks/useConnectionStatus';
 import { getPlayerSnapshot } from '@/services/participantService';
 import { PLAYER_QUEUE } from '@/services/realtimeClient';
 import { lastFakeClient } from '@/test/fakes/fakeRealtime';
@@ -12,6 +13,12 @@ import { aSession, aState, anEvent } from '@/test/uiKitBuilders';
 
 /** The final standing of the pupil whose run the finish aborted. */
 export const ABORTED_STANDING = { participantCount: 4, overallPosition: 4, qualityPosition: 4, speedPosition: 4 };
+
+/** Shows whether the snapshot sync is running; the helper waits on it to know the buffered events were judged. */
+function SyncProbe(): ReactElement {
+  const { syncing } = useConnectionStatus();
+  return <output data-testid="abort-sync">{syncing ? 'running' : 'idle'}</output>;
+}
 
 /**
  * Plays the interleaving of A46-1 under the real `PlayerProvider`: a pupil with a run in progress; `session.finished` (3);
@@ -42,7 +49,10 @@ export async function playAbortedFinish(ui: ReactElement): Promise<void> {
 
   render(
     <MemoryRouter initialEntries={['/player/play']}>
-      <PlayerProvider>{ui}</PlayerProvider>
+      <PlayerProvider>
+        {ui}
+        <SyncProbe />
+      </PlayerProvider>
     </MemoryRouter>,
   );
   await waitFor(() => { expect(lastFakeClient()).toBeDefined(); });
@@ -69,8 +79,11 @@ export async function playAbortedFinish(ui: ReactElement): Promise<void> {
       }),
     );
   });
-  await act(async () => {
+  // The sync judges the buffered `attempt.finished` right after the fetch answers and only then ends (`syncing` false).
+  expect(screen.getByTestId('abort-sync')).toHaveTextContent('running');
+  await act(() => {
     answer(finished);
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    return Promise.resolve();
   });
+  await waitFor(() => { expect(screen.getByTestId('abort-sync')).toHaveTextContent('idle'); });
 }

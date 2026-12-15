@@ -65,7 +65,7 @@ describe('ScreenPage', () => {
     expect(screen.getByText('Підключилися: 3')).toBeInTheDocument();
     expect(screen.getByText('Робот-лабіринт')).toBeInTheDocument();
     expect(screen.getByText('Чекаємо на початок заняття')).toBeInTheDocument();
-    expect(screen.getByText('https://neurorobot.example/player/join?code=ABC234')).toBeInTheDocument();
+    expect(screen.getByText('https://neurorobot.example/player/join?code=ABC234&lang=uk')).toBeInTheDocument();
     expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
 
@@ -171,7 +171,7 @@ describe('ScreenPage', () => {
   it('T34 cancelled: the notice and the last board stay', async () => {
     await mount(aScreenSession('CANCELLED'), aLongBoard(3));
 
-    expect(await screen.findByText('Заняття скасовано вчителем')).toBeInTheDocument();
+    expect(await screen.findByText('Вчитель скасував заняття')).toBeInTheDocument();
     expect(aliases(await screen.findByRole('table', { name: /Загальний рейтинг/ }))).toEqual(['P1', 'P2', 'P3']);
   });
 
@@ -195,7 +195,7 @@ describe('ScreenPage', () => {
   it('T42 active with a 501 leaderboard shows the empty-board notice and no table', async () => {
     await mount(aScreenSession('ACTIVE'), null);
 
-    expect(await screen.findByText('Поки немає результатів')).toBeInTheDocument();
+    expect(await screen.findByText('Поки що немає результатів')).toBeInTheDocument();
     expect(screen.queryAllByRole('table')).toHaveLength(0);
   });
 

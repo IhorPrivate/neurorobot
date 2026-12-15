@@ -148,7 +148,7 @@ describe('WeightEditor', () => {
   });
 
   // Red when the saving state is not announced to assistive technology or has no text.
-  it('T50b pending sets aria-busy and shows «Зачекайте…»; not pending has aria-busy false and no text', () => {
+  it('T50b pending sets aria-busy and shows «Хвилинку…»; not pending has aria-busy false and no text', () => {
     const busy = renderEditor({ pending: true, dirty: true });
     expect(screen.getByRole('region')).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByText(UI_TEXTS.COMMON.PENDING)).toBeInTheDocument();

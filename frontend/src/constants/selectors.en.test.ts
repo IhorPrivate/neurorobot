@@ -22,7 +22,7 @@ vi.mock(import('@/utils/language'), async (orig) => ({ ...(await orig()), LANGUA
 
 describe('text selectors', () => {
   // Red when one selector keeps the Ukrainian dictionary (`const D = uk` in a selector): an English page would show Ukrainian.
-  it('S02 English: each of the 20 text exports is the en dictionary object; WORLD_TEXTS is empty; PLAYER_TABS ids and labels; the 8 SCREEN_* values unchanged', () => {
+  it('S02 English: each of the 20 text exports is the en dictionary object; WORLD_TEXTS is empty; PLAYER_TABS ids and labels', () => {
     expect(PROBLEM_TEXTS).toBe(enPlayer.PROBLEM_TEXTS);
     expect(COMMAND_TEXTS).toBe(enPlayer.COMMAND_TEXTS);
     expect(LOCK).toBe(enPlayer.LOCK);
@@ -45,6 +45,5 @@ describe('text selectors', () => {
     expect(WORLD_TEXTS).toEqual({});
     expect(PLAYER_TABS.map((tab) => tab.id)).toEqual(['map', 'brain', 'history']);
     expect(PLAYER_TABS.map((tab) => tab.label)).toEqual([enUi.PLAYER_TAB_LABELS.map, enUi.PLAYER_TAB_LABELS.brain, enUi.PLAYER_TAB_LABELS.history]);
-
   });
 });

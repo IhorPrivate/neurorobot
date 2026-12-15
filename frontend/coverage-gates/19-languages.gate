@@ -10,3 +10,4 @@ src/constants/texts/en/*.ts
 src/constants/admin.ts
 src/pages/NotFoundPage.tsx
 src/routes/AppRoutes.tsx
+src/utils/joinLink.ts

@@ -69,4 +69,15 @@ describe('useScreenView', () => {
     expect(lobby.result.current.headerJoinCode).toBeNull();
     expect(lobby.result.current.joinCode).toBe('ABC234');
   });
+
+  // Red when the hook passes the server URL on (`joinUrl: shown.joinUrl`) or shows it outside the lobby.
+  it('J04 joinUrl is the server URL with lang=uk in the lobby and null otherwise', async () => {
+    const lobby = await view('LOBBY');
+    expect(lobby.result.current.joinUrl).toBe(`${aScreenSession('LOBBY').joinUrl}&lang=uk`);
+    lobby.unmount();
+    resetFakeRealtime();
+
+    const active = await view('ACTIVE');
+    expect(active.result.current.joinUrl).toBeNull();
+  });
 });
