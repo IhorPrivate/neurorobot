@@ -29,7 +29,7 @@ async function attemptsOf(pupils: readonly PupilApi[]): Promise<AttemptDto[][]> 
 }
 
 test.describe('L1 30 joins from one address', () => {
-  // Red with the production join limit in effect (the NEUROROBOT_RATE_JOIN line removed from e2e/stack.env): 429 after 10.
+  // The default join limit (40 a minute) lets 30 joins pass: L1 is red only with NEUROROBOT_RATE_JOIN=10 in e2e/stack.env (429 after 10).
   test(
     'L1 30 joins at once are all accepted, the teacher and the projector count 30',
     { tag: ['@stack', '@acceptance', '@p31', '@load'] },

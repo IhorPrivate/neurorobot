@@ -273,7 +273,7 @@ test.describe('A40-1 unlock and finish from the teacher panel', () => {
   test(
     'A40-1 "Открыть уровень 2" switches both phones without a reload, "Завершить занятие" ends the lesson everywhere',
     { tag: ['@stack', '@acceptance', '@p40'] },
-    async ({ teacher, pupils, pupilApis, projector }) => {
+    async ({ teacher, pupils, pupilApis, projector, session }) => {
       const runningPupil = at(pupilApis, 1);
       const [settledPlay, runningPlay] = pupils.map((page) => new PlayPage(page));
       if (settledPlay === undefined || runningPlay === undefined) throw new Error('two pupil pages expected');
@@ -304,13 +304,22 @@ test.describe('A40-1 unlock and finish from the teacher panel', () => {
         return expectStatus(await runningPupil.startAttempt(), 201, 'pupil 2 starts');
       });
 
-      await test.step('"Да": both phones show the Trainer level without a reload', async () => {
+      const unlockedAt = await test.step('"Да": both phones show the Trainer level without a reload', async () => {
+        const answer = teacher.waitForResponse(
+          (response) => response.request().method() === 'POST' && response.url().endsWith(`/api/v1/admin/sessions/${session.sessionId}/unlock`),
+        );
         const { ms } = await measure('unlock reaches the phones', async () => {
           await home.confirmYes().click();
           await expect(settledPlay.level('Тренер')).toBeVisible({ timeout: 5000 });
           await expect(runningPlay.level('Тренер')).toBeVisible({ timeout: 5000 });
         });
         expect(ms, 'budget of the unlock').toBeLessThanOrEqual(5000);
+        const unlocked = await answer;
+        expect(unlocked.status(), 'the unlock answer').toBe(200);
+        const body: unknown = await unlocked.json();
+        const serverTime = typeof body === 'object' && body !== null && 'serverTime' in body ? body.serverTime : undefined;
+        if (typeof serverTime !== 'string') throw new Error('the unlock answer has no serverTime');
+        return Date.parse(serverTime);
       });
 
       await test.step('pupil 1: the stage-1 result card is gone and a clean Trainer level starts', async () => {
@@ -325,12 +334,13 @@ test.describe('A40-1 unlock and finish from the teacher panel', () => {
         await expect(settledPlay.startAttempt()).toBeEnabled();
       });
 
-      await test.step('pupil 2: the running attempt was stopped by the stage change', async () => {
+      await test.step('pupil 2: the running attempt was stopped by the stage change (or had ended by itself before it)', async () => {
         // «Запуск остановлен.» is not asserted: the attempt panel hides an attempt of another stage on purpose (13 R1-02),
-        // so after the switch the stopped run is told only by the history and the contract.
-        await expect
-          .poll(async () => (await runningPupil.waitAttempt(running.attempt.id, WAIT.level1Run)).endReason, { intervals: [...POLL.intervals] })
-          .toBe('STAGE_CLOSED');
+        // so after the switch the stopped run is told only by the history and the contract. An untrained level-1 run can end by
+        // itself from its first tick (LOOP, robotics-world-v1 section 7): accepted when it finished before the unlock, as in L3.
+        const stopped = await runningPupil.waitAttempt(running.attempt.id, WAIT.level1Run);
+        if (stopped.status === 'ABORTED') expect(stopped.endReason).toBe('STAGE_CLOSED');
+        else expect(Date.parse(stopped.finishedAt ?? '9999-01-01T00:00:00Z'), 'pupil 2 ended by itself after the unlock').toBeLessThanOrEqual(unlockedAt);
         await expect(runningPlay.running()).toBeHidden();
         await expect(runningPlay.attempts()).toHaveText('0 из 3');
         await expect(runningPlay.startAttempt()).toBeEnabled();
@@ -450,7 +460,8 @@ test.describe('A40-3 a teacher command whose answer is lost', () => {
 test.describe('A40-4 a 401 in the middle of a lesson and a failed logout', () => {
   test.use({ sessionStage: 1, pupilCount: 1 });
 
-  // Red when useAdminAuth does not treat the 401 of a command as logged out: the press brings no login page.
+  // Red when the panel stays after its tokens are revoked: neither the page's own 401 (GET /admin/me) nor a pressed command's
+  // 401 brings the login page. The command path alone is held by the component tests of feature 14.
   test(
     'A40-4 revoked tokens bring the login page, the same session is back after sign-in, a logout lost before the server shows an error, a lost logout answer ends on the login page',
     { tag: ['@stack', '@acceptance', '@handover'] },
@@ -466,12 +477,13 @@ test.describe('A40-4 a 401 in the middle of a lesson and a failed logout', () =>
         lines.status = await home.status(/Идёт/).innerText();
       });
 
-      await test.step('the tokens are revoked from the API; the next press brings the login page', async () => {
+      await test.step('the tokens are revoked from the API; the page or the next press brings the login page', async () => {
         expect((await teacherApi.logout()).status).toBe(204);
-        // The revoked tokens also close the panel's socket, which disables the controls («Нет соединения»): press while a control
-        // is enabled; the login page may also come by itself from the page's next request.
+        // The revoked tokens also close the panel's socket, which disables the controls («Нет соединения»), and the page's
+        // GET /admin/me of the reconnect usually signs out by itself: press only while the button is there (isVisible does not
+        // wait), with a bounded click, so a login page that came first does not leave the check waiting for a gone button.
         await expect(async () => {
-          if (await home.pause().isEnabled()) await home.pause().click();
+          if (await home.pause().isVisible()) await home.pause().click({ timeout: 1000 }).catch(() => undefined);
           await expect(login.heading()).toBeVisible({ timeout: 1000 });
         }).toPass({ timeout: 20_000, intervals: [500, 1000] });
       });

@@ -131,7 +131,7 @@ yarn lint                    # ESLint with eslint-plugin-playwright (no waitForT
 - Tags of an acceptance case: `@stack @acceptance` and `@p31` to `@p48` (the point), or `@handover` for a
   case handed over by another feature; `@load` for the cases with 30 pupils. Titles start with the row id (`A37-1 ...`).
 - **Limits.** Every request of the suite comes from one address, so the per-address limits (login 5,
-  join 10, recover 5, lookup 30 a minute) would stop a class of 30. `e2e/stack.env` raises those four;
+  join 40, recover 40, lookup 90 a minute) fit one class but not the whole suite. `e2e/stack.env` raises those four;
   CI appends it to `backend.env`. For a local stack do the same before `docker compose up`:
   `cat e2e/stack.env >> infra/compose/env/backend.env` (the defaults in `application.yaml` stay).
 - **Retries.** `E2E_RETRIES=n` sets them (CI runs with 1, a local run with 0; the sabotage rounds set 0).

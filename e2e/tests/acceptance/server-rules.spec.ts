@@ -319,7 +319,7 @@ test.describe('A48-1 the client draws the texts of the world', () => {
   test(
     'A48-1 sensor and action labels of the static check equal the titles of the world',
     { tag: ['@stack', '@acceptance', '@p48'] },
-    async ({ teacherApi, session, pupils, pupilApis }) => {
+    async ({ teacherApi, pupils, pupilApis }) => {
       const page = only(pupils, 'pupil page');
       const pupil = only(pupilApis, 'pupil');
       await pupil.prepare(REF_HAZARD);
@@ -330,7 +330,6 @@ test.describe('A48-1 the client draws the texts of the world', () => {
       await test.step('the session runs the first world of the teacher\'s list', async () => {
         const worlds = expectStatus(await teacherApi.get<WorldList>('/admin/worlds'), 200, 'GET /admin/worlds');
         expect(snapshot.world.worldKey).toBe(only(worlds.items, 'world').worldKey);
-        expect(session.sessionId).not.toBe('');
       });
 
       await test.step('every sensor label is a title of an observation of the world', async () => {

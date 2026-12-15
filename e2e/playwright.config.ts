@@ -21,6 +21,9 @@ export default defineConfig({
   outputDir: 'test-results',
   fullyParallel: true,
   forbidOnly: ci,
+  // In CI the whole run ends by itself before the stack job's 40 minutes (build, start and install take up to about 12), so a hung
+  // stack still leaves the report upload and the container logs; no maxFailures: a sabotage run wants the full list of failures.
+  ...(ci ? { globalTimeout: 25 * 60_000 } : {}),
   retries,
   workers: ci ? 2 : undefined,
   reporter: [['html', { open: 'never', outputFolder: 'playwright-report' }], ['list']],

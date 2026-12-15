@@ -131,9 +131,9 @@ export class AdminHomePage {
     return this.page.getByRole('region', { name: 'Время занятия' });
   }
 
-  /** The whole «Прошло» line, for example «Прошло 0:12» (the paragraph: its label is a span of its own, so the parent of the match). */
+  /** The whole «Прошло» line, for example «Прошло 0:12» (the paragraph that holds the label and the value). */
   elapsed(): Locator {
-    return this.timer().getByText(/Прошло/).locator('..');
+    return this.timer().getByRole('paragraph').filter({ hasText: /^Прошло/ });
   }
 
   /** The «Осталось» line. */

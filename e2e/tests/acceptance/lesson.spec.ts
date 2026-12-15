@@ -59,7 +59,8 @@ test.describe('A47-1 a whole lesson', () => {
     };
 
     try {
-      const { ms } = await measure('lesson', async () => {
+      // the wall time is recorded as the annotation of measure (row A47-1); the case's own 240 s limit is its only bound
+      await measure('lesson', async () => {
         const teacherSide = await open(devices['Desktop Chrome']);
         const projectorSide = await open(devices['Desktop Chrome']);
         const pupilSides = await Promise.all([open(devices['Pixel 7']), open(devices['Pixel 7']), open(devices['Pixel 7'])]);
@@ -183,7 +184,6 @@ test.describe('A47-1 a whole lesson', () => {
           await expect(teacherSide.page.getByRole('link', { name: 'Итоги занятия' })).toBeVisible();
         });
       });
-      expect(ms, 'wall time of the lesson in ms').toBeLessThan(240_000);
     } finally {
       await Promise.all(contexts.map(async (context) => context.close()));
       await teacherApi.ensureLoggedIn();
