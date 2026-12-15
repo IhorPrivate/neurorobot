@@ -22,6 +22,28 @@ export async function loseNextAnswer(page: Page, url: string | RegExp, method = 
   return { lost: () => state.lost };
 }
 
+/**
+ * Aborts the next matching request before it leaves the browser: the server never sees it (the sibling of `loseNextAnswer`,
+ * which lets the request through and drops only the answer).
+ *
+ * @param page - the page whose request is lost
+ * @param url - URL pattern of the route
+ * @param method - HTTP method to match (default POST)
+ * @returns `lost()` is true once a request was dropped
+ */
+export async function loseNextRequest(page: Page, url: string | RegExp, method = 'POST'): Promise<{ lost: () => boolean }> {
+  const state = { lost: false };
+  await page.route(url, async (route) => {
+    if (state.lost || route.request().method() !== method) {
+      await route.continue();
+      return;
+    }
+    state.lost = true;
+    await route.abort('failed');
+  });
+  return { lost: () => state.lost };
+}
+
 /** Collects every response of the page that satisfies the predicate (for example 429 on the teacher page). */
 export function watchResponses(page: Page, predicate: (response: Response) => boolean): { list: () => Response[] } {
   const seen: Response[] = [];

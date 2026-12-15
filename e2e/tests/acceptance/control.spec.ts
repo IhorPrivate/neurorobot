@@ -9,7 +9,7 @@ import { AdminLoginPage } from '../../pages/AdminLoginPage';
 import { HistoryPage } from '../../pages/HistoryPage';
 import { PlayPage } from '../../pages/PlayPage';
 import { ScreenPage } from '../../pages/ScreenPage';
-import { loseNextAnswer } from '../../support/net';
+import { loseNextAnswer, loseNextRequest } from '../../support/net';
 import { expectStable, POLL, WAIT } from '../../support/poll';
 import { measure } from '../../support/timing';
 
@@ -444,7 +444,7 @@ test.describe('A40-4 a 401 in the middle of a lesson and a failed logout', () =>
 
   // Red when useAdminAuth does not treat the 401 of a command as logged out: the press brings no login page.
   test(
-    'A40-4 revoked tokens bring the login page, the same session is back after sign-in, a lost logout answer is retried',
+    'A40-4 revoked tokens bring the login page, the same session is back after sign-in, a logout lost before the server shows an error, a lost logout answer ends on the login page',
     { tag: ['@stack', '@acceptance', '@handover'] },
     async ({ teacher, session, teacherApi }) => {
       const home = new AdminHomePage(teacher);
@@ -475,14 +475,23 @@ test.describe('A40-4 a 401 in the middle of a lesson and a failed logout', () =>
         await teacherApi.ensureLoggedIn();
       });
 
-      // The lost answer still reached the server, so the tokens are revoked: CF-5 (useAdminFrame) checks GET /admin/me when the
-      // socket reconnects and the 401 takes the page to the login page by itself. Either order is right: the error text, then
-      // the login page without a second press; or, if the page has not noticed yet, the second press does it.
-      await test.step('a logout whose answer is lost shows an error', async () => {
+      // Press 1: the request never reaches the server, so the tokens live, the socket stays and the error text is steady.
+      await test.step('a logout whose request is lost shows an error and keeps the panel', async () => {
         await expect(home.logout()).toBeVisible();
-        await loseNextAnswer(teacher, '**/api/v1/admin/logout');
+        const lost = await loseNextRequest(teacher, '**/api/v1/admin/logout');
         await home.logout().click();
         await expect(teacher.getByText('Нет связи с сервером. Повторите.')).toBeVisible();
+        expect(lost.lost()).toBe(true);
+        await expect(home.logout()).toBeVisible();
+        await expect(home.code()).toHaveText(session.joinCode);
+        await expect(login.heading()).toBeHidden();
+      });
+
+      // Press 2: the answer is lost, the server did revoke the tokens: CF-5 (useAdminFrame) checks GET /admin/me when the socket
+      // reconnects and the 401 takes the page to the login page by itself; no assertion on the error text, it may flash by.
+      await test.step('the second press loses only the answer', async () => {
+        await loseNextAnswer(teacher, '**/api/v1/admin/logout');
+        await home.logout().click();
       });
 
       await test.step('the teacher ends on the login page, by the page itself or by the second press', async () => {
