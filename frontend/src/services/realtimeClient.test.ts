@@ -191,6 +191,26 @@ describe('createRealtimeClient', () => {
     expect(seen).toEqual(['connecting', 'online', 'reconnecting']);
   });
 
+  // Red when every close is counted (a drop after an open or after disconnect() raises the count), or the open does not reset it.
+  it('CT-13 failed opens in a row are reported as 1, 2, 3; an open reports 0; a drop after an open and a close after disconnect() are not counted', () => {
+    const reported: number[] = [];
+    const client = createRealtimeClient('screen', (failures) => reported.push(failures));
+    client.connect();
+    const stomp = FakeStompClient.last();
+
+    stomp.drop();
+    stomp.drop();
+    stomp.drop();
+    stomp.open();
+    stomp.drop();
+    stomp.drop();
+    stomp.open();
+    client.disconnect();
+    stomp.drop();
+
+    expect(reported).toEqual([1, 2, 3, 0, 1, 0]);
+  });
+
   // Red when a page served over https opens a plain ws:// socket.
   it('T25f the socket URL is wss on an https page and ws on an http page', () => {
     const http = createRealtimeClient('screen');

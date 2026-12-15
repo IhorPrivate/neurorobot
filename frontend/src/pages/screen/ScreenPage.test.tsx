@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { BrowserRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SCREEN_TEXTS } from '@/constants/screenTexts';
 import { ScreenProvider } from '@/context/ScreenContext';
 import { getLeaderboard, getScreenSession, openScreenAccess } from '@/services/screenService';
 import { fakeClients, lastFakeClient, resetFakeRealtime } from '@/test/fakes/fakeRealtime';
@@ -230,5 +231,17 @@ describe('ScreenPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'NeuroRobot' })).toBeInTheDocument();
     expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(fakeClients).toHaveLength(0);
+  });
+
+  // Red when three failed opens with REST answering do not end in the text of a projector that is not connected.
+  it('CT-14 a socket refused three times while REST answers shows SCREEN_TEXTS.NOT_CONNECTED', async () => {
+    await mount(aScreenSession('LOBBY'), null);
+    const report = lastFakeClient().onFailedOpens;
+
+    await act(async () => { report?.(1); await Promise.resolve(); });
+    await act(async () => { report?.(2); await Promise.resolve(); });
+    await act(async () => { report?.(3); await Promise.resolve(); });
+
+    expect(await screen.findByText(SCREEN_TEXTS.NOT_CONNECTED)).toBeInTheDocument();
   });
 });

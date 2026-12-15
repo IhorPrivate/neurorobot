@@ -96,11 +96,14 @@ export class FakeRealtimeClient implements RealtimeClient {
   connectCalls = 0;
   disconnectCalls = 0;
   readonly role: RealtimeRole;
+  /** The callback the code under test gave for the count of failed opens; a test calls it as the real client would. */
+  readonly onFailedOpens: ((failures: number) => void) | undefined;
   private readonly handlers = new Map<symbol, { destination: string; onEvent: (event: NeuroRobotEvent) => void }>();
   private readonly listeners = new Set<(status: ConnectionStatus) => void>();
 
-  constructor(role: RealtimeRole) {
+  constructor(role: RealtimeRole, onFailedOpens?: (failures: number) => void) {
     this.role = role;
+    this.onFailedOpens = onFailedOpens;
   }
 
   connect(): void {
@@ -151,8 +154,8 @@ export class FakeRealtimeClient implements RealtimeClient {
 export const fakeClients: FakeRealtimeClient[] = [];
 
 /** Drop-in of `createRealtimeClient`. */
-export function createFakeRealtimeClient(role: RealtimeRole): FakeRealtimeClient {
-  const client = new FakeRealtimeClient(role);
+export function createFakeRealtimeClient(role: RealtimeRole, onFailedOpens?: (failures: number) => void): FakeRealtimeClient {
+  const client = new FakeRealtimeClient(role, onFailedOpens);
   fakeClients.push(client);
   return client;
 }
