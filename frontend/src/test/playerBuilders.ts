@@ -41,7 +41,7 @@ export function aPlayerWorld(overrides: Partial<WorldViewDto> = {}): WorldViewDt
   const architectures = [[], [2], [3]].map((hiddenLayerSizes) => ({ hiddenLayerSizes }));
   return {
     ...base,
-    title: 'Робот-исследователь',
+    title: 'Робот-дослідник',
     scoring: { collisionPenalty: 10, dangerPenalty: 5, otherPenalty: 2, qualityWeight: 0.5, speedWeight: 0.5 },
     levels: base.levels.map((level) => ({
       ...level,
@@ -50,11 +50,11 @@ export function aPlayerWorld(overrides: Partial<WorldViewDto> = {}): WorldViewDt
       allowedStrategies: level.stageNo === 1 ? ['EXPLORER'] : ['EXPLORER', 'CAUTIOUS', 'REWARD_SEEKER'],
     })),
     strategies: [
-      { strategy: 'EXPLORER', title: 'Исследователь', description: 'Пробует разные ходы.' },
-      { strategy: 'CAUTIOUS', title: 'Осторожный', description: 'Избегает опасных клеток.' },
-      { strategy: 'REWARD_SEEKER', title: 'Охотник за наградой', description: 'Идёт за бонусами.' },
+      { strategy: 'EXPLORER', title: 'Дослідник', description: 'Пробує різні ходи.' },
+      { strategy: 'CAUTIOUS', title: 'Обережний', description: 'Уникає небезпечних клітинок.' },
+      { strategy: 'REWARD_SEEKER', title: 'Мисливець за нагородою', description: 'Йде за бонусами.' },
     ],
-    cta: { title: 'Ещё роботов', text: 'Продолжить дома', url: 'https://example.org/robots' },
+    cta: { title: 'Ще роботів', text: 'Продовжити вдома', url: 'https://example.org/robots' },
     ...overrides,
   };
 }
@@ -190,8 +190,8 @@ export function aShopItem(overrides: Partial<ShopItemDto> = {}): ShopItemDto {
   return {
     key: 'sensor-left',
     kind: 'SENSOR',
-    title: 'Левый датчик',
-    description: 'Видит стену слева.',
+    title: 'Лівий датчик',
+    description: 'Бачить стіну ліворуч.',
     price: 20,
     stages: [2],
     episodes: null,
@@ -235,7 +235,7 @@ export function aPlayerSnapshot(overrides: Partial<PlayerSnapshot> = {}): Player
     session,
     participant: {
       participantId: '44444444-4444-4444-8444-444444444444',
-      alias: 'Мышонок',
+      alias: 'Мишеня',
       robotName: 'Робик',
       avatar: AN_AVATAR,
       status: 'PLAYING',

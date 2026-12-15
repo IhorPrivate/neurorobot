@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type FakeHttp, fakeHttp } from '@/test/fakes/fakeHttp';
+import { aShopItem } from '@/test/playerBuilders';
 
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- the type of a module loaded afresh per test
 type Service = typeof import('./walletService');
@@ -28,7 +29,7 @@ describe('walletService', () => {
             status: 422,
             data: { type: 'urn:neurorobot:problem:insufficient-balance', title: 'Insufficient balance', status: 422, code: 'INSUFFICIENT_BALANCE' },
           }
-        : { status: 200, data: {} },
+        : { status: 200, data: { items: [] } },
     );
 
     await service.getShopCatalogue();
@@ -48,3 +49,15 @@ describe('walletService', () => {
     expect(rejection).toMatchObject({ status: 422, code: 'INSUFFICIENT_BALANCE' });
   });
 });
+
+describe('walletService world texts', () => {
+  // Red when `getShopCatalogue` returns the server's items: the shop would read English item titles.
+  it('X05f getShopCatalogue returns the known items in Ukrainian and an unknown item unchanged', async () => {
+    const service = await load(() => ({ status: 200, data: { stage: 2, walletBalance: 50, items: [aShopItem({ key: 'sensor.hazard_ahead', title: 'Danger sensor' }), aShopItem({ key: 'unlisted', title: 'Other' })] } }));
+
+    const { items } = await service.getShopCatalogue();
+
+    expect(items.map((item) => item.title)).toEqual(['Датчик небезпеки', 'Other']);
+  });
+});
+

@@ -41,8 +41,8 @@ vi.mock('@/services/realtimeClient', async (importOriginal) => {
 });
 
 const START = TRAINER_TEXTS.TRAINING.START;
-const SMALL = aShopItem({ key: 'pack-50', kind: 'TRAINING_PACK', title: 'Малый пакет', description: '50 попыток', price: 10, episodes: 50, stages: [1, 2], observationKey: null });
-const BIG = aShopItem({ key: 'pack-500', kind: 'TRAINING_PACK', title: 'Большой пакет', description: '500 попыток', price: 90, episodes: 500, stages: [1, 2], observationKey: null });
+const SMALL = aShopItem({ key: 'pack-50', kind: 'TRAINING_PACK', title: 'Малий пакет', description: '50 спроб', price: 10, episodes: 50, stages: [1, 2], observationKey: null });
+const BIG = aShopItem({ key: 'pack-500', kind: 'TRAINING_PACK', title: 'Великий пакет', description: '500 спроб', price: 90, episodes: 500, stages: [1, 2], observationKey: null });
 const SENSOR = aShopItem({ key: 'sensor-left', stages: [2] });
 const NO_SUMMARY: TrainingSummaryDto = { meanReward: null, successRate: null, firstQuarterSuccessRate: null, lastQuarterSuccessRate: null, meanSteps: null };
 
@@ -103,23 +103,23 @@ beforeEach(() => {
 describe('TrainingPanel', () => {
   // Red when a strategy carries another name than the specification's, every strategy is enabled at stage 1,
   // or the start sends other keys than the chosen pack and strategy.
-  it('T69 TrainingPanel: the three strategies by the specification\'s names; at stage 1 only "Исследователь" enabled; start sends packKey and strategy', async () => {
+  it('T69 TrainingPanel: the three strategies by the specification\'s names; at stage 1 only "Дослідник" enabled; start sends packKey and strategy', async () => {
     const user = userEvent.setup();
     vi.mocked(startTraining).mockResolvedValue(started(90));
     const stage1 = renderWithPlayer(<TrainingPanel />);
 
-    await screen.findByText(/Малый пакет/);
+    await screen.findByText(/Малий пакет/);
     const names = [STRATEGY_NAMES.EXPLORER, STRATEGY_NAMES.CAUTIOUS, STRATEGY_NAMES.REWARD_SEEKER];
-    expect(names).toEqual(['Исследователь', 'Осторожный', 'Ориентированный на награду']);
+    expect(names).toEqual(['Дослідник', 'Обережний', 'Шукач винагород']);
     const [explorer, cautious, seeker] = names.map((name) => radio(new RegExp(`^${name}`)));
     expect(explorer).toBeEnabled();
     expect(explorer).toBeChecked();
     expect(cautious).toBeDisabled();
     expect(seeker).toBeDisabled();
     expect(screen.getAllByText(TRAINER_TEXTS.TRAINING.STRATEGY_LOCKED)).toHaveLength(2);
-    expect(screen.queryByText(/Левый датчик/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Лівий датчик/)).not.toBeInTheDocument();
 
-    await user.click(radio(/Большой пакет/));
+    await user.click(radio(/Великий пакет/));
     await user.click(screen.getByRole('button', { name: START }));
 
     expect(startTraining).toHaveBeenCalledTimes(1);
@@ -136,7 +136,7 @@ describe('TrainingPanel', () => {
 
     // Stage 2 opens all three.
     renderWithPlayer(<TrainingPanel />, { snapshot: aPlayerSnapshot({ stage: 2, stages: [aStageProgress(1, { status: 'CLOSED' }), aStageProgress(2, { status: 'OPEN' })] }) });
-    await screen.findByText(/Малый пакет/);
+    await screen.findByText(/Малий пакет/);
     names.forEach((name) => {
       expect(radio(new RegExp(`^${name}`))).toBeEnabled();
     });
@@ -221,21 +221,21 @@ describe('TrainingPanel', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(TRAINER_TEXTS.TRAINING.FAILED(90));
     // The panel does not print the balance; the refunded balance shows in what can be bought again.
-    expect(radio(/Большой пакет/)).toBeEnabled();
+    expect(radio(/Великий пакет/)).toBeEnabled();
     expect(screen.getByRole('button', { name: START })).toBeEnabled();
   });
 
   // Red when the affordability test is inverted (`<` for `>`), or a server 422 shows nothing.
-  it('T72 TrainingPanel: a pack dearer than the balance is disabled with "не хватает очков"; a server 422 shows its text', async () => {
+  it('T72 TrainingPanel: a pack dearer than the balance is disabled with "не вистачає очок"; a server 422 shows its text', async () => {
     const user = userEvent.setup();
     vi.mocked(startTraining).mockRejectedValue(aProblem(422, 'INSUFFICIENT_BALANCE'));
     const poor = renderWithPlayer(<TrainingPanel />, { snapshot: aPlayerSnapshot({ walletBalance: 50 }) });
-    await screen.findByText(/Малый пакет/);
+    await screen.findByText(/Малий пакет/);
 
-    expect(radio(/Большой пакет/)).toBeDisabled();
-    expect(radio(/Большой пакет/).closest('label')).toHaveTextContent(TRAINER_TEXTS.TRAINING.NOT_ENOUGH);
-    expect(radio(/Малый пакет/)).toBeEnabled();
-    expect(radio(/Малый пакет/)).toBeChecked();
+    expect(radio(/Великий пакет/)).toBeDisabled();
+    expect(radio(/Великий пакет/).closest('label')).toHaveTextContent(TRAINER_TEXTS.TRAINING.NOT_ENOUGH);
+    expect(radio(/Малий пакет/)).toBeEnabled();
+    expect(radio(/Малий пакет/)).toBeChecked();
 
     await user.click(screen.getByRole('button', { name: START }));
 
@@ -243,15 +243,15 @@ describe('TrainingPanel', () => {
     poor.unmount();
 
     renderWithPlayer(<TrainingPanel />, { snapshot: aPlayerSnapshot({ walletBalance: 5 }) });
-    await screen.findByText(/Малый пакет/);
-    expect(radio(/Малый пакет/)).toBeDisabled();
+    await screen.findByText(/Малий пакет/);
+    expect(radio(/Малий пакет/)).toBeDisabled();
     expect(screen.getByRole('button', { name: START })).toBeDisabled();
     expect(screen.getByRole('button', { name: START })).toHaveAccessibleDescription(TRAINER_TEXTS.SHOP.NOT_ENOUGH);
   });
 
   // Red when a failed catalogue hides the "no packs" text, a stale catalogue overwrites the newer one,
   // or a finished job in the live state keeps the panel in progress (no outcome, start off).
-  it('T116 TrainingPanel: failed catalogue shows "Пакеты обучения сейчас недоступны"; a stale answer is ignored; a finished job in the live state shows the outcome and enables start', async () => {
+  it('T116 TrainingPanel: failed catalogue shows "Пакети навчання зараз недоступні"; a stale answer is ignored; a finished job in the live state shows the outcome and enables start', async () => {
     let late: (value: ShopCatalogueResponse) => void = () => undefined;
     vi.mocked(getShopCatalogue)
       .mockImplementationOnce(() => new Promise((resolve) => { late = resolve; }))
@@ -264,12 +264,12 @@ describe('TrainingPanel', () => {
     );
     const view = render(at(7));
     view.rerender(at(8));
-    expect(await screen.findByText(/Малый пакет/)).toBeVisible();
+    expect(await screen.findByText(/Малий пакет/)).toBeVisible();
     await act(async () => {
       late({ stage: 1, walletBalance: 100, items: [BIG] });
       await Promise.resolve();
     });
-    expect(screen.queryByText(/Большой пакет/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Великий пакет/)).not.toBeInTheDocument();
     view.rerender(at(9));
     await vi.waitFor(() => {
       expect(getShopCatalogue).toHaveBeenCalledTimes(3);
@@ -277,7 +277,7 @@ describe('TrainingPanel', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(screen.getByText(/Малый пакет/)).toBeVisible();
+    expect(screen.getByText(/Малий пакет/)).toBeVisible();
     view.unmount();
 
     vi.mocked(getShopCatalogue).mockRejectedValue(new Error('offline'));
@@ -333,7 +333,7 @@ describe('TrainingPanel', () => {
   });
 
   // Red when `comparable: false` reads as "weights did not change" in the training summary.
-  it('T134 TrainingPanel: the summary of a job whose diff is not comparable shows NOT_COMPARABLE, never "Веса не изменились"', async () => {
+  it('T134 TrainingPanel: the summary of a job whose diff is not comparable shows NOT_COMPARABLE, never "Ваги не змінилися"', async () => {
     const done = aTrainingJob({ status: 'COMPLETED', completedEpisodes: 100, outputModelId: 'out' });
     const snapshot = aPlayerSnapshot({ lastTraining: done });
     vi.mocked(getModelDiff).mockResolvedValue(aDiff({ comparable: false, changedCount: 0, weights: [], biases: [], toModelId: snapshot.currentModel.id }));

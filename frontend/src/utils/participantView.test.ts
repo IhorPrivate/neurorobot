@@ -14,7 +14,7 @@ describe('participantView', () => {
     const row = aRow('Anna', { stage: 2, stages: [aStageProgress(1, { attemptsUsed: 3 }), aStageProgress(2, { attemptsUsed: 1, maxAttempts: 4 })] });
     const view = participantRowView(row, 'Тренер', adminInspectorPath);
 
-    expect(view).toMatchObject({ alias: 'Anna', status: ADMIN_BOARD_TEXTS.STATUS.PLAYING, presence: T.ONLINE, online: true, stage: 'Тренер', attempts: '1 из 4', activity: T.NONE });
+    expect(view).toMatchObject({ alias: 'Anna', status: ADMIN_BOARD_TEXTS.STATUS.PLAYING, presence: T.ONLINE, online: true, stage: 'Тренер', attempts: '1 з 4', activity: T.NONE });
     expect(view.inspectorPath).toBe('/admin/participants/p-Anna');
     expect(view.inspectorLabel).toContain('Anna');
     expect(participantRowView({ ...row, participant: { ...row.participant, online: false } }, null, adminInspectorPath).presence).toBe(T.OFFLINE);
@@ -29,14 +29,14 @@ describe('participantView', () => {
     expect(stageLabel(0, 'x')).toBe(T.LOBBY);
     expect(stageLabel(3, 'x')).toBe(T.FINAL_STAGE);
     expect(stageLabel(2, null)).toBe(T.STAGE(2));
-    expect(stageLabel(1, 'Архитектор')).toBe('Архитектор');
+    expect(stageLabel(1, 'Архітектор')).toBe('Архітектор');
     expect(activityLabel(aRow('A', { activeAttemptId: 'a', activeTrainingJobId: 'j' }))).toBe(`${T.ATTEMPT_RUNNING} · ${T.TRAINING}`);
     expect(activityLabel(aRow('A', { activeTrainingJobId: 'j' }))).toBe(T.TRAINING);
   });
 
   it('T16c versionRowView and attemptRowView give texts only', () => {
-    const version = versionRowView(aVersion('v1', 2, { origin: 'TRAINED', hiddenLayerSizes: [] , current: true}), 'Архитектор');
-    expect(version).toMatchObject({ id: 'v1', label: ADMIN_BOARD_TEXTS.INSPECTOR.REVISION(2), origin: ADMIN_BOARD_TEXTS.ORIGIN.TRAINED, stage: 'Архитектор', hidden: ADMIN_BOARD_TEXTS.INSPECTOR.HIDDEN([]), current: true });
+    const version = versionRowView(aVersion('v1', 2, { origin: 'TRAINED', hiddenLayerSizes: [] , current: true}), 'Архітектор');
+    expect(version).toMatchObject({ id: 'v1', label: ADMIN_BOARD_TEXTS.INSPECTOR.REVISION(2), origin: ADMIN_BOARD_TEXTS.ORIGIN.TRAINED, stage: 'Архітектор', hidden: ADMIN_BOARD_TEXTS.INSPECTOR.HIDDEN([]), current: true });
 
     const done = attemptRowView(anAttempt('a1', { status: 'FAILURE', endReason: 'LOOP', best: true }), null);
     expect(done.status).toBe(`${ADMIN_BOARD_TEXTS.ATTEMPT_STATUS.FAILURE}: ${ADMIN_BOARD_TEXTS.END_REASON.LOOP}`);

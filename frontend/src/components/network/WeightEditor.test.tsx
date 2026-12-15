@@ -57,7 +57,7 @@ describe('WeightEditor', () => {
   });
 
   // Red when the math is open by default, or the toggle does not reveal input and contribution.
-  it('T48 math is hidden by default; «Показать математику» reveals input, contribution and, for a bias, the sum line', async () => {
+  it('T48 math is hidden by default; «Показати математику» reveals input, contribution and, for a bias, the sum line', async () => {
     const user = userEvent.setup();
     const { unmount } = renderEditor();
     expect(screen.queryByText(NETWORK_TEXTS.INPUT_SIGNAL)).not.toBeInTheDocument();
@@ -81,7 +81,7 @@ describe('WeightEditor', () => {
   });
 
   // Red when a missing trace crashes the editor or the bias target is named like a weight.
-  it('T49 without a trace «Нет данных проверочного шага»; a bias target uses the «Смещение» wording', async () => {
+  it('T49 without a trace «Немає даних перевірного кроку»; a bias target uses the «Зсув» wording', async () => {
     const user = userEvent.setup();
     const { unmount } = renderEditor({ trace: null });
     await user.click(screen.getByRole('button', { name: NETWORK_TEXTS.SHOW_MATH }));
@@ -89,7 +89,7 @@ describe('WeightEditor', () => {
     unmount();
 
     const bias = renderEditor({ trace: { ...trace, layers: [], edges: [] }, target: { kind: 'bias', neuron: { layer: 2, index: 1 } } });
-    expect(screen.getByRole('heading', { name: `${NETWORK_TEXTS.BIAS}: Ход 2` })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: `${NETWORK_TEXTS.BIAS}: Хід 2` })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: NETWORK_TEXTS.SHOW_MATH }));
     expect(screen.getByText(NETWORK_TEXTS.NO_TRACE)).toBeInTheDocument();
     bias.unmount();
@@ -101,13 +101,13 @@ describe('WeightEditor', () => {
 
   // Red when disabledReason is ignored: slider and save must stay locked and the reason visible.
   it('T50 disabledReason disables slider and save and shows the reason; save is disabled when not dirty; pending disables the controls', () => {
-    const reason = 'Сессия на паузе';
-    const locked = renderEditor({ dirty: true, disabledReason: reason, error: 'Не сохранилось' });
+    const reason = 'Сесія на паузі';
+    const locked = renderEditor({ dirty: true, disabledReason: reason, error: 'Не збереглося' });
 
     expect(screen.getByRole('slider')).toBeDisabled();
     expect(screen.getByRole('button', { name: NETWORK_TEXTS.SAVE })).toBeDisabled();
     expect(screen.getByRole('note')).toHaveTextContent(reason);
-    expect(screen.getByRole('alert')).toHaveTextContent('Не сохранилось');
+    expect(screen.getByRole('alert')).toHaveTextContent('Не збереглося');
     locked.unmount();
 
     const clean = renderEditor({ dirty: false });
@@ -148,7 +148,7 @@ describe('WeightEditor', () => {
   });
 
   // Red when the saving state is not announced to assistive technology or has no text.
-  it('T50b pending sets aria-busy and shows «Подождите…»; not pending has aria-busy false and no text', () => {
+  it('T50b pending sets aria-busy and shows «Зачекайте…»; not pending has aria-busy false and no text', () => {
     const busy = renderEditor({ pending: true, dirty: true });
     expect(screen.getByRole('region')).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByText(UI_TEXTS.COMMON.PENDING)).toBeInTheDocument();

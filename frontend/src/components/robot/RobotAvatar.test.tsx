@@ -9,12 +9,12 @@ import type { RobotState } from '@/types/scene';
 import { RobotAvatar } from './RobotAvatar';
 
 const RUSSIAN: Record<RobotState, string> = {
-  IDLE: 'Ждёт',
-  THINKING: 'Думает',
-  MOVING: 'Едет',
-  SUCCESS: 'Получилось!',
-  MISTAKE: 'Нейросеть попробовала другой маршрут',
-  TRAINING: 'Учится',
+  IDLE: 'Чекає',
+  THINKING: 'Думає',
+  MOVING: 'Їде',
+  SUCCESS: 'Вийшло!',
+  MISTAKE: 'Нейромережа спробувала інший маршрут',
+  TRAINING: 'Навчається',
   PAUSED: 'Пауза',
 };
 
@@ -47,7 +47,7 @@ describe('RobotAvatar', () => {
     expect(parts({ ...base, detail: 'ANTENNA' })).toEqual({ eyes: 3, strokes: 1 });
     expect(parts({ ...base, detail: 'STRIPES' })).toEqual({ eyes: 2, strokes: 2 });
     expect(parts({ ...base, detail: 'BOLTS' })).toEqual({ eyes: 4, strokes: 0 });
-    render(<RobotAvatar avatar={AN_AVATAR} state="MOVING" title="Бип" heading="S" />);
-    expect(screen.getByRole('img', { name: `Бип: ${ROBOT_STATES.MOVING}` })).toBeInTheDocument();
+    render(<RobotAvatar avatar={AN_AVATAR} state="MOVING" title="Біп" heading="S" />);
+    expect(screen.getByRole('img', { name: `Біп: ${ROBOT_STATES.MOVING}` })).toBeInTheDocument();
   });
 });

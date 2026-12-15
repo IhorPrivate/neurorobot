@@ -14,7 +14,7 @@ const T = SHELL_TEXTS.LOBBY;
 
 describe('LobbyView', () => {
   // Red when the toggle always sends `ready: true`: a ready pupil could never step back.
-  it('T37 "Я готов" sends ready: true with the expected version; a READY pupil sees the other label and sends false', async () => {
+  it('T37 "Я готовий" sends ready: true with the expected version; a READY pupil sees the other label and sends false', async () => {
     const user = userEvent.setup();
     const snapshot = aPlayerSnapshot();
     const ok = { stateVersion: 8, participant: { ...snapshot.participant, status: 'READY' as const }, stages: snapshot.stages };

@@ -150,11 +150,11 @@ export function aWorldSummary(overrides: Partial<WorldSummaryDto> = {}): WorldSu
   return {
     worldKey: 'robotics',
     worldVersion: '1.0.0',
-    title: 'Робот-исследователь',
-    description: 'Робот ищет выход из лабиринта',
+    title: 'Робот-дослідник',
+    description: 'Робот шукає вихід із лабіринту',
     type: 'GRID_NAVIGATION',
     levels: [
-      { stageNo: 1, name: 'Архитектор' },
+      { stageNo: 1, name: 'Архітектор' },
       { stageNo: 2, name: 'Тренер' },
     ],
     ...overrides,

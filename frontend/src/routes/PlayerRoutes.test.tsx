@@ -57,6 +57,6 @@ describe('PlayerRoutes', () => {
   it.each(['/player', '/player/unknown'])('T108 shows the not-found page for %s', async (path) => {
     renderPlayerApp(path);
 
-    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Сторінку не знайдено' })).toBeVisible();
   });
 });

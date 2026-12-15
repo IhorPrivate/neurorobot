@@ -68,9 +68,9 @@ describe('useScreenBoard', () => {
     await act(async () => { await result.current.sync.fetchSnapshot(); });
 
     act(() => {
-      result.current.sync.applyEvent(anEvent('session.paused', 6, { session: { ...aSession(6), paused: true, pauseMessage: 'Смотрим' } }));
+      result.current.sync.applyEvent(anEvent('session.paused', 6, { session: { ...aSession(6), paused: true, pauseMessage: 'Дивимось' } }));
     });
-    expect(result.current.screen?.session).toMatchObject({ paused: true, pauseMessage: 'Смотрим' });
+    expect(result.current.screen?.session).toMatchObject({ paused: true, pauseMessage: 'Дивимось' });
 
     const board = aLongBoard(2, { version: 9 });
     act(() => {
