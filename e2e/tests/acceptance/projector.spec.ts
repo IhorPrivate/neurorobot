@@ -218,7 +218,9 @@ test.describe('A38-3 token rotation with the panel in the same browser', () => {
   test(
     'A38-3 after "Новая ссылка для проектора" the old tab says so, the new link shows the board and a live update',
     { tag: ['@stack', '@acceptance', '@handover'] },
-    async ({ teacher, session, playwright, baseURL }) => {
+    async ({ teacher, session, pupilApis, playwright, baseURL }) => {
+      // The head count is of joined pupils: the fixture is requested so that exactly one pupil is in the lobby.
+      expect(pupilApis).toHaveLength(1);
       // On purpose one context for the panel and both projector tabs (plan D9): the defect is about the shared cookie jar.
       const context = teacher.context();
       const home = new AdminHomePage(teacher);
@@ -230,7 +232,12 @@ test.describe('A38-3 token rotation with the panel in the same browser', () => {
           await home.open();
           await expect(home.rotate()).toBeEnabled();
           await oldTab.goto(session.screenPath);
-          await expect(oldScreen.headCount(1), `the projector tab shows: ${await oldTab.locator('body').innerText()}`).toBeVisible({ timeout: WAIT.live * 2 });
+          try {
+            await expect(oldScreen.headCount(1)).toBeVisible({ timeout: WAIT.live * 2 });
+          } catch (error) {
+            const shown = await oldTab.locator('body').innerText();
+            throw new Error(`the projector tab shows: ${shown}`, { cause: error });
+          }
         });
 
         const newPath = await test.step('the teacher rotates the link', async () => {

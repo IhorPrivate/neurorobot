@@ -448,18 +448,21 @@ test.describe('A40-4 a 401 in the middle of a lesson and a failed logout', () =>
         await teacherApi.ensureLoggedIn();
       });
 
-      await test.step('a logout whose answer is lost shows an error and keeps the panel', async () => {
+      // The lost answer still reached the server, so the tokens are revoked: CF-5 (useAdminFrame) checks GET /admin/me when the
+      // socket reconnects and the 401 takes the page to the login page by itself. Either order is right: the error text, then
+      // the login page without a second press; or, if the page has not noticed yet, the second press does it.
+      await test.step('a logout whose answer is lost shows an error', async () => {
         await expect(home.logout()).toBeVisible();
         await loseNextAnswer(teacher, '**/api/v1/admin/logout');
         await home.logout().click();
         await expect(teacher.getByText('Нет связи с сервером. Повторите.')).toBeVisible();
-        await expect(home.title()).toBeVisible();
-        await expect(login.heading()).toBeHidden();
       });
 
-      await test.step('the second press logs out', async () => {
-        await home.logout().click();
-        await expect(login.heading()).toBeVisible();
+      await test.step('the teacher ends on the login page, by the page itself or by the second press', async () => {
+        await expect(async () => {
+          if (await home.logout().isVisible()) await home.logout().click({ timeout: 1000 }).catch(() => undefined);
+          await expect(login.heading()).toBeVisible({ timeout: 1000 });
+        }).toPass({ timeout: 20_000, intervals: [500, 1000] });
       });
     },
   );
