@@ -46,7 +46,7 @@ import ua.nure.neurorobot.training.repository.TrainingJobRepository;
 import ua.nure.neurorobot.worlds.robotics.RoboticsWorld;
 import ua.nure.neurorobot.worlds.sdk.TrainingStrategy;
 
-/** Rows U36 to U40: the database side of the pool, every branch with mocked repositories. */
+/** Rows U36 to U40, U46 and U47: the database side of the pool, every branch with mocked repositories. */
 @SuppressWarnings("unchecked")
 class JobStoreTest {
 
@@ -195,6 +195,64 @@ class JobStoreTest {
         assertThat(store.claimNext()).isPresent();
 
         assertThat(job.getStartedAt()).isEqualTo(earlier);
+    }
+
+    @Test
+    @DisplayName("U46 claimNext: an older PAUSED job of the session blocks a younger runnable claim; when the younger job heads the line it is claimed")
+    void U46_olderWaitingJobBlocksTheClaim() {
+        // red when tryClaim drops the firstInLine check, or WAITING holds QUEUED only: B is claimed while A is PAUSED
+        UUID jobA = UUID.randomUUID();
+        UUID jobB = UUID.randomUUID();
+        UUID otherParticipant = UUID.randomUUID();
+        TrainingJob b = queued(jobB);
+        when(directory.idsBySession(sessionId)).thenReturn(List.of(participantId, otherParticipant));
+        when(jobs.findIdsInClaimOrder(List.of(participantId, otherParticipant),
+                List.of(TrainingJobStatus.QUEUED, TrainingJobStatus.PAUSED))).thenReturn(List.of(jobA, jobB));
+
+        assertThat(store.claimNext()).isEmpty();
+
+        assertThat(b.getStatus()).isEqualTo(TrainingJobStatus.QUEUED);
+        verify(jobs, never()).save(any());
+        verify(publisher, never()).publishAfterCommit(any());
+
+        when(jobs.findIdsInClaimOrder(List.of(participantId, otherParticipant),
+                List.of(TrainingJobStatus.QUEUED, TrainingJobStatus.PAUSED))).thenReturn(List.of(jobB));
+
+        Optional<ClaimedJob> claimed = store.claimNext();
+
+        assertThat(claimed).isPresent();
+        assertThat(claimed.get().jobId()).isEqualTo(jobB);
+        assertThat(claimed.get().runnable()).isTrue();
+        assertThat(b.getStatus()).isEqualTo(TrainingJobStatus.RUNNING);
+        verify(publisher).publishAfterCommit(any(RealtimeMessage.class));
+    }
+
+    @Test
+    @DisplayName("U47 claimNext: a closed stage or a finished session claims the job not runnable even when an older job waits")
+    void U47_lineCheckAppliesToRunnableClaimsOnly() {
+        // red when firstInLine is applied before the sessionOpen && stageOpen condition: the finalising claim is refused and the job stays QUEUED
+        UUID jobA = UUID.randomUUID();
+        UUID jobB = UUID.randomUUID();
+        TrainingJob b = queued(jobB);
+        when(directory.idsBySession(sessionId)).thenReturn(List.of(participantId));
+        when(jobs.findIdsInClaimOrder(List.of(participantId), List.of(TrainingJobStatus.QUEUED, TrainingJobStatus.PAUSED)))
+                .thenReturn(List.of(jobA, jobB));
+
+        // stage 1 closed, the session is on stage 2
+        when(sessions.lockForPlayerCommand(sessionId)).thenReturn(new SessionState(SessionStatus.ACTIVE, 2, false, 4L));
+        Optional<ClaimedJob> closedStage = store.claimNext();
+        assertThat(closedStage).isPresent();
+        assertThat(closedStage.get().jobId()).isEqualTo(jobB);
+        assertThat(closedStage.get().runnable()).isFalse();
+        assertThat(b.getStatus()).isEqualTo(TrainingJobStatus.RUNNING);
+
+        // a finished session
+        b.setStatus(TrainingJobStatus.QUEUED);
+        when(sessions.lockForPlayerCommand(sessionId)).thenReturn(new SessionState(SessionStatus.FINISHED, 2, false, 5L));
+        Optional<ClaimedJob> finished = store.claimNext();
+        assertThat(finished).isPresent();
+        assertThat(finished.get().runnable()).isFalse();
+        verify(publisher, never()).publishAfterCommit(any());
     }
 
     private TrainingCheckpoint checkpoint(int completed) {
