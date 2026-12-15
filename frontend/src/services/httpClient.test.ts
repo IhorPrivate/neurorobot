@@ -192,6 +192,101 @@ describe('ensureCsrf', () => {
   });
 });
 
+const csrfInvalid: ProblemDetail = {
+  type: 'urn:neurorobot:problem:csrf-invalid',
+  title: 'Forbidden',
+  status: 403,
+  detail: 'The CSRF token is missing or wrong',
+  code: 'CSRF_INVALID',
+};
+
+/** Answers like `handler`, but fails with a network error after ten requests: a retry loop then ends in a red test, not a hang. */
+function guarded(handler: FakeHandler): FakeHandler {
+  let received = 0;
+  return (config) => {
+    received += 1;
+    if (received > 10) throw networkError(config);
+    return handler(config);
+  };
+}
+
+/** `method url` of every request the fake backend received. */
+function sent(): string[] {
+  return fake.requests.map((request) => `${String(request.method)} ${String(request.url)}`);
+}
+
+describe('recovery from CSRF_INVALID', () => {
+  // Red when the bootstrap is not forgotten (no second GET /csrf), or the request is not repeated (the call rejects).
+  it('CT-6 a POST refused with CSRF_INVALID is repeated once after a new GET /csrf, with the same url, method and body', async () => {
+    let posts = 0;
+    await load((config) => {
+      if (config.url === '/csrf') return { status: 200, data: {} };
+      posts += 1;
+      return posts === 1 ? { status: 403, data: csrfInvalid } : { status: 200, data: { stateVersion: 9 } };
+    });
+    await client.ensureCsrf();
+
+    const response = await client.http.post<{ stateVersion: number }>('/player/ready', { commandId: client.newCommandId() });
+
+    expect(response.data).toEqual({ stateVersion: 9 });
+    expect(sent()).toEqual(['get /csrf', 'post /player/ready', 'get /csrf', 'post /player/ready']);
+    const [first, second] = fake.requests.filter((request) => request.method === 'post');
+    expect(second?.url).toBe(first?.url);
+    expect(second?.data).toBe(first?.data);
+    expect(String(second?.data)).toContain('commandId');
+  });
+
+  // Red when the repeated request may be repeated again (the `csrfRetried` check is dropped): the calls never end.
+  it('CT-7 a POST refused with CSRF_INVALID every time rejects with that problem after exactly three requests', async () => {
+    await load(guarded((config) => (config.url === '/csrf' ? { status: 200, data: {} } : { status: 403, data: csrfInvalid })));
+
+    const error = await rejection(client.http.post('/player/ready', {}));
+
+    expect(client.isApiProblem(error, 'CSRF_INVALID')).toBe(true);
+    expect(sent()).toEqual(['post /player/ready', 'get /csrf', 'post /player/ready']);
+  });
+
+  // Red when every 403 is repeated whatever its code, or a failed GET /csrf is swallowed and the POST goes out again.
+  it.each([
+    ['403 FORBIDDEN', { status: 403, data: { type: 'urn:neurorobot:problem:forbidden', title: 'Forbidden', status: 403, code: 'FORBIDDEN' } }],
+    ['409 conflict', { status: 409, data: conflict }],
+  ])('CT-8 %s is not repeated: one request', async (_name, reply) => {
+    await load(guarded(() => reply));
+
+    const error = await rejection(client.http.post('/player/ready', {}));
+
+    expect(client.isApiProblem(error)).toBe(true);
+    expect(sent()).toEqual(['post /player/ready']);
+  });
+
+  it('CT-8 a network error is not repeated: one request', async () => {
+    await load((config) => {
+      throw networkError(config);
+    });
+
+    const error = await rejection(client.http.post('/player/ready', {}));
+
+    expect(client.isApiProblem(error)).toBe(false);
+    expect(sent()).toEqual(['post /player/ready']);
+  });
+
+  it('CT-8 a GET /csrf that fails during the recovery rejects with its problem and the POST is not sent again', async () => {
+    const limited: ProblemDetail = {
+      type: 'urn:neurorobot:problem:rate-limited',
+      title: 'Too many requests',
+      status: 429,
+      code: 'RATE_LIMITED',
+      retryAfterSeconds: 2,
+    };
+    await load((config) => (config.url === '/csrf' ? { status: 429, data: limited } : { status: 403, data: csrfInvalid }));
+
+    const error = await rejection(client.http.post('/player/ready', {}));
+
+    expect(client.isApiProblem(error, 'RATE_LIMITED')).toBe(true);
+    expect(sent()).toEqual(['post /player/ready', 'get /csrf']);
+  });
+});
+
 describe('newCommandId', () => {
   it('returns a new UUID on every call', () => {
     const first = client.newCommandId();

@@ -60,6 +60,8 @@ export const PROBLEM_TEXTS: Record<ProblemCode, string> = {
 export const COMMAND_TEXTS = {
   NETWORK: 'Нет связи. Действие не потеряно: нажми ещё раз, когда связь вернётся.',
   CONFLICT: 'Данные обновились. Мы показали новое состояние, повтори действие.',
+  /** A refusal whose code has no text of its own. */
+  FAILED: 'Не удалось выполнить действие. Попробуй ещё раз.',
   /** `Слишком много запросов. Подожди {seconds} с.` */
   RATE_LIMITED: (seconds: number): string => `Слишком много запросов. Подожди ${String(seconds)} с.`,
 } as const;
