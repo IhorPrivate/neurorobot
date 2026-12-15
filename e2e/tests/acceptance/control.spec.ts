@@ -181,17 +181,42 @@ test.describe('A39-2 the inspector opened during a run', () => {
         await expect(home.participant(pupil.info.alias)).toBeVisible();
       });
 
-      await test.step('the run starts and the teacher opens the inspector in the middle of it', async () => {
+      /** Steps the server holds for the running attempt (the pupil's own snapshot: stepNo is the number of the last recorded step). */
+      const serverSteps = async (): Promise<number> => (await pupil.snapshot()).activeAttempt?.stepNo ?? -1;
+
+      await test.step('the run starts, goes on for a few steps and the teacher pauses it in the middle', async () => {
         expectStatus(await pupil.startAttempt(), 201, 'pupil starts the attempt');
+        await expect.poll(serverSteps, { intervals: [...POLL.intervals], timeout: WAIT.live, message: 'the run has stepped' }).toBeGreaterThanOrEqual(3);
+        await home.pause().click();
+        await expect(home.pauseNotice()).toBeVisible();
+        expect(await serverSteps(), 'the run was in the middle when it was paused').toBeLessThan(REF_DIRECT.expected.ticks);
+      });
+
+      const pausedAt = await serverSteps();
+
+      await test.step('the inspector opened on the paused run lists exactly the steps the server holds', async () => {
+        // No event can arrive while the run is paused: the steps listed come only from the stored steps loaded when the section opens.
         await home.inspectorLink(pupil.info.alias).click();
         await expect(inspector.live(), 'the live section of a running attempt').toBeVisible({ timeout: WAIT.live });
-        await expect.poll(stepsShown, { intervals: [...POLL.intervals], timeout: WAIT.live, message: 'steps so far are listed' }).toBeGreaterThanOrEqual(1);
+        await expect
+          .poll(async () => (await stepsShown()) === (await serverSteps()) && (await stepsShown()) >= 3, {
+            intervals: [...POLL.intervals],
+            timeout: WAIT.live,
+            message: 'the inspector shows the stored steps of the run in progress',
+          })
+          .toBe(true);
+      });
+
+      await test.step('the run goes on: more steps arrive and the count stays the server count', async () => {
+        await inspector.back().click();
+        await expect(home.resume()).toBeEnabled();
+        await home.resume().click();
+        await home.inspectorLink(pupil.info.alias).click();
+        await expect(inspector.live()).toBeVisible({ timeout: WAIT.live });
       });
 
       await test.step('more steps arrive, then the settled row holds the result', async () => {
-        const first = await stepsShown();
-        expect(first, 'the inspector was opened before the run ended').toBeLessThan(REF_DIRECT.expected.ticks);
-        await expect.poll(stepsShown, { intervals: [...POLL.intervals], timeout: WAIT.level2Run, message: 'more steps arrive' }).toBeGreaterThan(first);
+        await expect.poll(stepsShown, { intervals: [...POLL.intervals], timeout: WAIT.level2Run, message: 'more steps arrive' }).toBeGreaterThan(pausedAt);
         const row = inspector.attemptRows().first();
         await expect(row.getByRole('cell').nth(1)).toContainText('Успех', { timeout: WAIT.level2Run });
         await expect(row.getByRole('cell').nth(2)).toHaveText(String(REF_DIRECT.expected.ticks));
@@ -256,11 +281,13 @@ test.describe('A40-1 unlock and finish from the teacher panel', () => {
       const home = new AdminHomePage(teacher);
       const screen = new ScreenPage(projector);
 
-      await test.step('pupil 1 has a settled level-1 run on screen', async () => {
-        const started = expectStatus(await settledPupil.startAttempt(), 201, 'pupil 1 starts');
-        await settledPupil.waitAttempt(started.attempt.id, WAIT.level1Run);
+      await test.step('the pages are open; pupil 1 runs level 1 and the page sees the run settle live', async () => {
+        // The pages open first and the run starts after, so pupil 1's page holds a finished LIVE attempt of stage 1 when the unlock
+        // comes (a card read from the history would not prove that the attempt panel drops the live attempt of another stage).
         await Promise.all([settledPlay.open(), runningPlay.open(), home.open()]);
         await expect(settledPlay.level('Архитектор')).toBeVisible();
+        const started = expectStatus(await settledPupil.startAttempt(), 201, 'pupil 1 starts');
+        await settledPupil.waitAttempt(started.attempt.id, WAIT.level1Run);
         await expect(settledPlay.resultCard()).toBeVisible({ timeout: WAIT.level1Run });
         await expect(home.unlock()).toBeEnabled();
       });
