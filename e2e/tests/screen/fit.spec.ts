@@ -4,7 +4,7 @@ import { ScreenPage } from '../../pages/ScreenPage';
 import { LANGS, type Lang } from '../../support/language';
 
 /*
- * Rows T49 to T53 of the feature 15 test plan: every view of the projector fits the viewport,
+ * Rows T49 to T53 of the feature 15 test plan (and FC-01 of fix-screen-cancelled): every view of the projector fits the viewport,
  * from 1024x768 (4:3) to 2560x1440, with 20 pupils and 20-character names. Layout needs a real browser.
  * The projector sizes run in the desktop project (a phone viewport is not a projector).
  */
@@ -35,6 +35,7 @@ interface Texts {
   speed: RegExp;
   paused: string;
   connecting: string;
+  cancelled: string;
   winners: string;
   robotColumn: string;
   pauseMessage: string;
@@ -52,6 +53,7 @@ const TEXTS: Readonly<Record<Lang, Texts>> = {
     speed: /Швидкість/,
     paused: 'Пауза',
     connecting: 'Підключаємося…',
+    cancelled: 'Вчитель скасував заняття',
     winners: 'Переможці',
     robotColumn: 'Робот',
     pauseMessage: 'Дивимось на дошку: розбираємо приклад',
@@ -68,6 +70,7 @@ const TEXTS: Readonly<Record<Lang, Texts>> = {
     speed: /Speed/,
     paused: 'Paused',
     connecting: 'Connecting…',
+    cancelled: 'The lesson was cancelled by the teacher',
     winners: 'Winners',
     robotColumn: 'Robot',
     pauseMessage: 'Look at the board: we go through an example',
@@ -116,7 +119,7 @@ function board(lang: Lang, final: boolean, tied: boolean, successful: number = P
   };
 }
 
-type Phase = 'LOBBY' | 'ACTIVE' | 'FINISHED';
+type Phase = 'LOBBY' | 'ACTIVE' | 'FINISHED' | 'CANCELLED';
 
 function screenSession(lang: Lang, status: Phase, paused = false): object {
   return {
@@ -349,6 +352,23 @@ test.describe('projector fit', { tag: '@page' }, () => {
             await expectBoardFits(page, lang, 10, T.pageOf(1, 2));
             await page.clock.fastForward(10_000);
             await expect(screen.text(T.pageOf(2, 2))).toBeVisible();
+            await expectBoardFits(page, lang, 10, T.pageOf(2, 2));
+          });
+        }
+
+        for (const socket of [true, false]) {
+          // Red when the cancelled notice spans both columns again (main overflows at 16:9) or loses its slot (notice missing).
+          test(`FC-01 the cancelled view fits: notice and board on page 1 and page 2${socket ? '' : ' with the refused-socket banner'}${sfx}`, async ({ page }) => {
+            const screen = await openScene(page, { status: 'CANCELLED', socket }, lang);
+
+            if (!socket) await expect(screen.text(T.connecting)).toBeVisible();
+            await expect(screen.text(T.cancelled)).toBeVisible();
+            await expect(screen.text(T.pageOf(1, 2))).toBeVisible();
+            await expectInside(page, screen.text(T.cancelled));
+            await expectBoardFits(page, lang, 10, T.pageOf(1, 2));
+            await page.clock.fastForward(10_000);
+            await expect(screen.text(T.pageOf(2, 2))).toBeVisible();
+            await expectInside(page, screen.text(T.cancelled));
             await expectBoardFits(page, lang, 10, T.pageOf(2, 2));
           });
         }
