@@ -44,7 +44,7 @@ function neurons(count: number): string {
  * The choice in words.
  *
  * @param sizes - hidden layer sizes
- * @returns for example `Один скрытый слой: 3 нейрона`
+ * @returns for example `One hidden layer: 3 neurons`
  */
 export function architectureLabel(sizes: readonly number[]): string {
   const [first, ...rest] = sizes;
