@@ -71,7 +71,7 @@ export class TeacherApi {
   async rotateScreenToken(sessionId: string): Promise<{ screenToken: string; screenPath: string }> {
     const issued = expectStatus(await send<ScreenTokenResponse>(this.api, 'POST', `/admin/sessions/${sessionId}/screen-token`), 200, 'rotate screen token');
     const url = new URL(issued.screenUrl);
-    return { screenToken: issued.screenToken, screenPath: `${url.pathname}${url.hash}` };
+    return { screenToken: issued.screenToken, screenPath: `${url.pathname}${url.search}${url.hash}` };
   }
 
   /** `GET /screen/{id}/leaderboard` with the admin cookie; throws on any answer but 200. A frame is 30 to 34 KB for 30 pupils. */

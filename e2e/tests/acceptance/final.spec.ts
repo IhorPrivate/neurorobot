@@ -10,7 +10,7 @@ import { expectMainFits } from '../../support/layout';
 import { POLL, WAIT } from '../../support/poll';
 
 /*
- * Row A46-1 of the feature 16 test plan: the final table is frozen at "Завершить занятие". Scores in
+ * Row A46-1 of the feature 16 test plan: the final table is frozen at "Завершити заняття". Scores in
  * the UI have one decimal and a comma: 40.667 is «40,7».
  */
 
@@ -70,7 +70,7 @@ test.describe('A46-1 the final table is fixed', () => {
 
       const running = await test.step('a fourth run is going when the teacher finishes', async () => {
         await home.finish().click();
-        await expect(home.confirmDialog('Завершить занятие?')).toBeVisible();
+        await expect(home.confirmDialog('Завершити заняття?')).toBeVisible();
         const started = expectStatus(await runner.startAttempt(), 201, 'runner starts');
         await home.confirmYes().click();
         return started.attempt.id;
@@ -78,7 +78,7 @@ test.describe('A46-1 the final table is fixed', () => {
 
       let frozen: LeaderboardView | undefined;
       await test.step('the running attempt is ABORTED, the table is frozen and identical on every read', async () => {
-        await expect(home.status('Занятие завершено')).toBeVisible({ timeout: 5000 });
+        await expect(home.status('Заняття завершено')).toBeVisible({ timeout: 5000 });
         await expect
           .poll(async () => {
             const list = expectStatus(await runner.get<AttemptList>('/player/attempts'), 200, 'attempts');
@@ -100,11 +100,20 @@ test.describe('A46-1 the final table is fixed', () => {
       });
 
       await test.step('pupils see their places out of 4', async () => {
-        for (const [index, place] of ['1 из 4', '2 из 4', '3 из 4'].entries()) {
+        for (const [index, place] of ['1 з 4', '2 з 4', '3 з 4'].entries()) {
           const play = at(plays, index);
           await expect(play.finalHeading()).toBeVisible({ timeout: 5000 });
-          await expect(play.finalPlace('Место в общем рейтинге')).toContainText(place);
+          await expect(play.finalPlace('Місце в загальному рейтингу')).toContainText(place);
         }
+      });
+
+      await test.step('Runner, with no successful run, reads «Успіхи на тренуванні» with a percent or the no-number line and no place', async () => {
+        const page = at(pupils, 3);
+        await expect(at(plays, 3).finalHeading()).toBeVisible({ timeout: 5000 });
+        const main = page.getByRole('main');
+        await expect(main.getByText('Успіхи на тренуванні', { exact: true })).toBeVisible();
+        await expect(main).toContainText(/Робот дійшов до фінішу в \d+ % тренувальних епізодів|Цього разу без фінішу\. Нейромережі вчаться поступово — це нормально\./);
+        await expect(main).not.toContainText(/\d+ з 4/);
       });
 
       await test.step('the projector shows the podium in one row and the final table, also after a reload', async () => {
@@ -115,7 +124,7 @@ test.describe('A46-1 the final table is fixed', () => {
         const tops = new Set<number>();
         for (let index = 0; index < 3; index += 1) tops.add(Math.round((await cards.nth(index).boundingBox())?.y ?? -1));
         expect(tops.size, 'the podium is one row').toBe(1);
-        await expect(screen.overallTable()).toContainText('Итог');
+        await expect(screen.overallTable()).toContainText('Підсумок');
         await expectMainFits(projector);
         const rows = screen.rows(screen.overallTable());
         await expect(rows).toHaveCount(4);
@@ -133,13 +142,13 @@ test.describe('A46-1 the final table is fixed', () => {
         expect(refused.status).toBe(409);
       });
 
-      await test.step('the teacher opens "Итоги занятия" with the same final values', async () => {
+      await test.step('the teacher opens "Підсумки заняття" with the same final values', async () => {
         await home.open();
-        await home.status('Занятие завершено').waitFor();
-        await teacher.getByRole('link', { name: 'Итоги занятия' }).click();
+        await home.status('Заняття завершено').waitFor();
+        await teacher.getByRole('link', { name: 'Підсумки заняття' }).click();
         const board = new AdminBoardPage(teacher);
         await expect(board.heading()).toBeVisible();
-        await expect(board.label(board.overall())).toContainText('Итог');
+        await expect(board.label(board.overall())).toContainText('Підсумок');
         for (const [alias, value] of expectedOverall) await expect(board.score(board.overall(), alias)).toHaveText(shown(value));
       });
     },

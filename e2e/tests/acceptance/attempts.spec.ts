@@ -51,16 +51,16 @@ test.describe('A36-1 three scored runs per level', () => {
             timeout: WAIT.live * 3,
             message: 'the header counts the run (the alerts are what the page told the pupil)',
           })
-          .toMatchObject({ header: `${String(attemptNo)} из 3` });
+          .toMatchObject({ header: `${String(attemptNo)} з 3` });
         await settled(attemptNo);
-        await expect(play.startAttempt()).toHaveText(`Запустить зачёт (осталось ${String(3 - attemptNo)})`);
+        await expect(play.startAttempt()).toHaveText(`Запустити залік (залишилося ${String(3 - attemptNo)})`);
         await expect(play.startAttempt()).toBeEnabled();
       });
     }
 
     await test.step('the third run uses the last attempt and the level is complete', async () => {
       await play.startAttempt().click();
-      await expect(play.attempts()).toHaveText('3 из 3');
+      await expect(play.attempts()).toHaveText('3 з 3');
       await expect(play.waitingHeading()).toBeVisible({ timeout: WAIT.level1Run });
       await settled(3);
     });
@@ -78,18 +78,18 @@ test.describe('A36-1 three scored runs per level', () => {
       await history.open();
       await expect(history.rows()).toHaveCount(3);
       for (const index of [0, 1, 2]) {
-        await expect(history.rows().nth(index)).toContainText(`Попытка ${String(index + 1)}`);
+        await expect(history.rows().nth(index)).toContainText(`Спроба ${String(index + 1)}`);
         await expect(history.replayLink(index)).toBeVisible();
       }
       await history.openReplay(0);
-      await expect(new ReplayPage(page).heading()).toHaveText('Попытка 1');
+      await expect(new ReplayPage(page).heading()).toHaveText('Спроба 1');
     });
 
     await test.step('after the unlock level 2 starts at 0 of 3', async () => {
       expectStatus(await teacherApi.command(session.sessionId, 'unlock'), 200, 'unlock level 2');
       await play.open();
       await expect(play.level('Тренер')).toBeVisible();
-      await expect(play.attempts()).toHaveText('0 из 3');
+      await expect(play.attempts()).toHaveText('0 з 3');
     });
   });
 });
@@ -111,10 +111,10 @@ test.describe('A42-1 a purchase whose answer is lost', () => {
     });
     const lost = await loseNextAnswer(page, '**/api/v1/player/upgrades');
     await play.open();
-    await play.openTab('Мозг');
+    await play.openTab('Мозок');
 
     await test.step('the first answer is dropped; the page repeats the same command by itself and the sensor is bought once', async () => {
-      await play.buy(/Danger sensor/).click();
+      await play.buy(/Датчик небезпеки/).click();
       // The command hook resends the same envelope after 1 s, so the pupil ends at "Куплено" without a second press.
       await expect
         .poll(async () => ({ owned: (await pupil.snapshot()).ownedUpgradeKeys, alerts: await play.message().allTextContents() }), {
@@ -123,11 +123,11 @@ test.describe('A42-1 a purchase whose answer is lost', () => {
           message: 'the server has the purchase (the alerts are what the page told the pupil)',
         })
         .toMatchObject({ owned: ['sensor.hazard_ahead'] });
-      await expect(play.bought(/Danger sensor/)).toBeVisible({ timeout: WAIT.live * 5 });
+      await expect(play.bought(/Датчик небезпеки/)).toBeVisible({ timeout: WAIT.live * 5 });
       expect(lost.lost()).toBe(true);
       await expect(play.message()).toHaveCount(0);
       await expect(play.balance()).toHaveText('60');
-      await expect(play.walletRows().filter({ hasText: 'Покупка датчика' })).toHaveCount(1);
+      await expect(play.walletRows().filter({ hasText: 'Купівля датчика' })).toHaveCount(1);
     });
 
     await test.step('the server shows one purchase, balance 60, one UPGRADE version', async () => {
@@ -170,10 +170,10 @@ test.describe('A42-2 a start sent twice', () => {
     const play = new PlayPage(page);
     await play.open();
 
-    await test.step('a double click on "Запустить зачёт" makes one attempt', async () => {
+    await test.step('a double click on "Запустити залік" makes one attempt', async () => {
       await play.startAttempt().dblclick();
-      await expect(play.resultCard()).toContainText('Робот дошёл до финиша!', { timeout: WAIT.level2Run });
-      await expect(play.attempts()).toHaveText('1 из 3');
+      await expect(play.resultCard()).toContainText('Робот дійшов до фінішу!', { timeout: WAIT.level2Run });
+      await expect(play.attempts()).toHaveText('1 з 3');
       const list = expectStatus(await pupil.get<AttemptList>('/player/attempts'), 200, 'GET /player/attempts');
       expect(list.items).toHaveLength(1);
     });

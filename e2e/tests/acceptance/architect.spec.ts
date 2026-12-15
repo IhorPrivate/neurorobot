@@ -14,7 +14,7 @@ import { POLL, WAIT } from '../../support/poll';
  */
 
 /** Titles of the three actions as the robotics manifest names them, in the order of `ACTION_KEYS`. */
-const ACTION_TITLES = ['Forward', 'Left', 'Right'] as const;
+const ACTION_TITLES = ['Вперед', 'Ліворуч', 'Праворуч'] as const;
 
 /** `formatPlain(value, 2)` of the frontend: a decimal comma, U+2212 for a negative value, no sign for zero. */
 function plain(value: number): string {
@@ -36,15 +36,15 @@ test.describe('A33-1 level 1 on the phone', () => {
     await play.open();
 
     await test.step('the chooser offers the three allowed architectures and 2 hidden neurons is built', async () => {
-      await play.openTab('Мозг');
+      await play.openTab('Мозок');
       await expect(play.architectureChoices()).toHaveCount(3);
-      await play.architectureChoice(/2 нейрона/).check();
+      await play.architectureChoice(/2 нейрони/).check();
       await play.applyArchitecture().click();
-      await expect(play.architectureChoice(/2 нейрона \(сейчас\)/)).toBeVisible();
+      await expect(play.architectureChoice(/2 нейрони \(зараз\)/)).toBeVisible();
 
       // the graph: 4 inputs + 2 hidden + 3 actions
       const graph = play.graph();
-      for (const title of ['Wall ahead', 'Finish in front', 'Finish to the left', 'Finish to the right']) {
+      for (const title of ['Стіна попереду', 'Фініш попереду', 'Фініш ліворуч', 'Фініш праворуч']) {
         await expect(graph.getByText(title, { exact: true })).toBeVisible();
       }
       await expect(graph.getByText('Н1', { exact: true })).toBeVisible();
@@ -68,13 +68,13 @@ test.describe('A33-1 level 1 on the phone', () => {
     });
 
     await test.step('the training panel offers the free demo pack and only the explorer strategy', async () => {
-      await expect(page.getByRole('group', { name: 'Пакет обучения' }).getByRole('radio')).toHaveCount(1);
-      await expect(play.pack(/Demo training/)).toBeChecked();
+      await expect(page.getByRole('group', { name: 'Пакет навчання' }).getByRole('radio')).toHaveCount(1);
+      await expect(play.pack(/Демонстраційне навчання/)).toBeChecked();
       await expect(play.strategies()).toHaveCount(3);
-      await expect(play.strategy('Исследователь')).toBeEnabled();
-      await expect(play.strategy('Исследователь')).toBeChecked();
-      await expect(play.strategy('Осторожный')).toBeDisabled();
-      await expect(play.strategy('Ориентированный на награду')).toBeDisabled();
+      await expect(play.strategy('Дослідник')).toBeEnabled();
+      await expect(play.strategy('Дослідник')).toBeChecked();
+      await expect(play.strategy('Обережний')).toBeDisabled();
+      await expect(play.strategy('Шукач винагород')).toBeDisabled();
     });
 
     await test.step('training ends, with the summary and the curve of the finished job', async () => {
@@ -86,7 +86,7 @@ test.describe('A33-1 level 1 on the phone', () => {
           message: 'the server finishes the job (the alerts are what the page told the pupil)',
         })
         .toMatchObject({ job: 'COMPLETED' });
-      await expect(play.trainingStatus('Обучение завершено')).toBeVisible({ timeout: WAIT.live * 2 });
+      await expect(play.trainingStatus('Навчання завершено')).toBeVisible({ timeout: WAIT.live * 2 });
       await expect(play.trainingSummary()).toBeVisible();
       await expect(play.trainingChart()).toBeVisible();
 
@@ -100,16 +100,16 @@ test.describe('A33-1 level 1 on the phone', () => {
     await test.step('a scored run settles and shows its result card', async () => {
       await play.openTab('Карта');
       await play.startAttempt().click();
-      await expect(play.resultCard()).toContainText(/Робот дошёл до финиша!|Нейросеть попробовала другой маршрут/, { timeout: WAIT.level1Run });
-      await expect(play.attempts()).toHaveText('1 из 3');
+      await expect(play.resultCard()).toContainText(/Робот дійшов до фінішу!|Нейромережа спробувала інший маршрут/, { timeout: WAIT.level1Run });
+      await expect(play.attempts()).toHaveText('1 з 3');
     });
 
     await test.step('the history lists the attempt and its replay opens', async () => {
-      await play.openTab('История');
+      await play.openTab('Історія');
       const history = new HistoryPage(page);
       await expect(history.rows()).toHaveCount(1);
       await history.openReplay(0);
-      await expect(new ReplayPage(page).heading()).toHaveText('Попытка 1');
+      await expect(new ReplayPage(page).heading()).toHaveText('Спроба 1');
     });
   });
 });
@@ -127,19 +127,19 @@ test.describe('A44-1 show math of the static check', () => {
     await pupil.prepare(REF_DIRECT);
     const play = new PlayPage(page);
     await play.open();
-    await play.openTab('Мозг');
+    await play.openTab('Мозок');
 
     await test.step('only "Finish in front" on: the scores equal forward(REF_DIRECT, [0,1,0,0]) and the REST trace', async () => {
       const observation = [0, 1, 0, 0];
       const expected = forward(REF_DIRECT, observation);
       expect(expected).toEqual([0.5, 0.05, 0]);
 
-      await play.sensor('Finish in front').click();
-      await expect(play.sensor('Finish in front')).toHaveAttribute('aria-pressed', 'true');
+      await play.sensor('Фініш попереду').click();
+      await expect(play.sensor('Фініш попереду')).toHaveAttribute('aria-pressed', 'true');
       await play.check().click();
-      await expect(play.checkResult()).toHaveText('Робот выберет: Forward');
+      await expect(play.checkResult()).toHaveText('Робот обере: Вперед');
       await expect(play.checkScores()).toHaveText(ACTION_TITLES.map((title, index) => `${title}: ${plain(expected[index] ?? 0)}`));
-      await expect(play.checkScores()).toHaveText(['Forward: 0,50', 'Left: 0,05', 'Right: 0,00']);
+      await expect(play.checkScores()).toHaveText(['Вперед: 0,50', 'Ліворуч: 0,05', 'Праворуч: 0,00']);
 
       const trace = expectStatus(await pupil.trace({ observation }), 200, 'GET /player/model/trace');
       expect(trace.chosenAction).toBe('MOVE_FORWARD');
@@ -148,26 +148,26 @@ test.describe('A44-1 show math of the static check', () => {
       });
     });
 
-    await test.step('with the bonus sensor, "Bonus beside" is a group of -1, 0, +1 with 0 chosen', async () => {
+    await test.step('with the bonus sensor, "Бонус поруч" is a group of -1, 0, +1 with 0 chosen', async () => {
       await pupil.prepare(REF_BOTH);
       await page.reload();
-      await play.openTab('Мозг');
+      await play.openTab('Мозок');
 
-      const group = play.staticCheck().getByRole('group', { name: 'Bonus beside' });
+      const group = play.staticCheck().getByRole('group', { name: 'Бонус поруч' });
       await expect(group.getByRole('button')).toHaveText(['−1', '0', '+1']);
-      await expect(play.sensorChoice('Bonus beside', '0')).toHaveAttribute('aria-pressed', 'true');
+      await expect(play.sensorChoice('Бонус поруч', '0')).toHaveAttribute('aria-pressed', 'true');
     });
 
     await test.step('"Finish to the left" on and bonus -1: action and scores equal forward(REF_BOTH, [0,0,1,0,0,-1])', async () => {
       const observation = [0, 0, 1, 0, 0, -1];
       const expected = forward(REF_BOTH, observation);
-      await play.sensor('Finish to the left').click();
-      await play.sensorChoice('Bonus beside', '−1').click();
-      await expect(play.sensorChoice('Bonus beside', '−1')).toHaveAttribute('aria-pressed', 'true');
+      await play.sensor('Фініш ліворуч').click();
+      await play.sensorChoice('Бонус поруч', '−1').click();
+      await expect(play.sensorChoice('Бонус поруч', '−1')).toHaveAttribute('aria-pressed', 'true');
       await play.check().click();
 
       const best = expected.indexOf(Math.max(...expected));
-      await expect(play.checkResult()).toHaveText(`Робот выберет: ${ACTION_TITLES[best] ?? ''}`);
+      await expect(play.checkResult()).toHaveText(`Робот обере: ${ACTION_TITLES[best] ?? ''}`);
       await expect(play.checkScores()).toHaveText(ACTION_TITLES.map((title, index) => `${title}: ${plain(expected[index] ?? 0)}`));
 
       const trace = expectStatus<DecisionTraceResponse>(await pupil.trace({ observation }), 200, 'GET /player/model/trace');
@@ -228,9 +228,9 @@ test.describe('A44-2 math of a recorded step', () => {
     await test.step(`the replay page shows step ${String(stepNo)} and its math with the same numbers`, async () => {
       const replayPage = new ReplayPage(page);
       await replayPage.open(run.id);
-      await expect(replayPage.heading()).toHaveText('Попытка 1');
+      await expect(replayPage.heading()).toHaveText('Спроба 1');
       await replayPage.goToStep(stepNo);
-      await expect(replayPage.position()).toHaveText(`Шаг ${String(stepNo)} из ${String(replay.steps.length)}`);
+      await expect(replayPage.position()).toHaveText(`Крок ${String(stepNo)} з ${String(replay.steps.length)}`);
       await expect(replayPage.stepScores()).toHaveCount(3);
       for (const [index, title] of ACTION_TITLES.entries()) {
         await expect(replayPage.stepScores().nth(index)).toHaveText(new RegExp(`^${title}\\s*${plain(expected[index] ?? 0)}`));
