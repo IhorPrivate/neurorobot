@@ -98,9 +98,9 @@ export class AdminHomePage {
     return this.controls().getByText('Занятие на паузе');
   }
 
-  /** The result line of the last command (live region of the controls). */
+  /** The result line of the last command: the second live region of the controls (the first is the pause notice). */
   commandResult(): Locator {
-    return this.controls().getByRole('status');
+    return this.controls().getByRole('status').last();
   }
 
   /** The confirm dialog by its title, for example «Завершить занятие?». */
@@ -131,9 +131,9 @@ export class AdminHomePage {
     return this.page.getByRole('region', { name: 'Время занятия' });
   }
 
-  /** The «Прошло» line, for example «Прошло 00:12». */
+  /** The whole «Прошло» line, for example «Прошло 0:12» (the paragraph: its label is a span of its own, so the parent of the match). */
   elapsed(): Locator {
-    return this.timer().getByText(/Прошло/);
+    return this.timer().getByText(/Прошло/).locator('..');
   }
 
   /** The «Осталось» line. */
