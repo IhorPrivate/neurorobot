@@ -12,11 +12,11 @@ describe('AppShell', () => {
   // Red when a region is not rendered, or is rendered outside the order header, banner, content, tabs, action.
   it('T59b AppShell renders header, banner, content, tabs and action regions in order; absent regions are not drawn', () => {
     const full = render(
-      <AppShell header={<h1>Шапка</h1>} banner={<p>Банер</p>} tabs={<nav>Вкладки</nav>} action={<button type="button">Дія</button>} variant="projector">
+      <AppShell header={<h1>Шапка</h1>} banner={<p>Банер</p>} tabs={<nav>Закладки</nav>} action={<button type="button">Дія</button>} variant="projector">
         <p>Вміст</p>
       </AppShell>,
     );
-    const order = ['Шапка', 'Банер', 'Вміст', 'Вкладки', 'Дія'].map((text) => screen.getByText(text));
+    const order = ['Шапка', 'Банер', 'Вміст', 'Закладки', 'Дія'].map((text) => screen.getByText(text));
     order.forEach((element, i) => {
       const next = order[i + 1];
       if (next) expect(element.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
