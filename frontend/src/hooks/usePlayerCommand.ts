@@ -126,7 +126,8 @@ export function usePlayerCommand<TInput, TResponse>(
           return null;
         }
         kept.current = null;
-        let text = PROBLEM_TEXTS[caught.code];
+        // A code outside the contract has no text: the pupil still reads that the action failed.
+        let text = (PROBLEM_TEXTS as Partial<Record<string, string>>)[caught.code] ?? COMMAND_TEXTS.FAILED;
         if (CONFLICTS.has(caught.code)) {
           await latest.current.resync();
           text = COMMAND_TEXTS.CONFLICT;
