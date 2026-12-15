@@ -11,6 +11,7 @@ import { useSessionControl } from '@/hooks/useSessionControl';
 import { useWorlds } from '@/hooks/useWorlds';
 import type { AdminDashboard, SessionSnapshot, WorldSummaryDto } from '@/types';
 import { isUnauthorised, problemText } from '@/utils/adminProblems';
+import { pupilJoinUrl } from '@/utils/joinLink';
 import { LANGUAGE, withLanguage } from '@/utils/language';
 import { formatClock, lessonClock } from '@/utils/lessonClock';
 import { type ControlKind, controlStates } from '@/utils/sessionControls';
@@ -284,7 +285,7 @@ export function useSessionPanel(): UseSessionPanelResult {
       },
       join: {
         code: session.code,
-        joinUrl: dashboard.joinUrl,
+        joinUrl: pupilJoinUrl(dashboard.joinUrl),
         screenUrl: screenLink === null ? null : withLanguage(screenLink.screenUrl, LANGUAGE),
         onHideScreen: () => {
           setScreenLink(null);

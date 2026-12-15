@@ -18,7 +18,7 @@ function levelName(texts: WorldTexts, stageNo: number, serverName: string): stri
  * @returns a new object: title, description, observations, actions, level names and strategy descriptions
  */
 export function localizeWorldView(world: WorldViewDto, texts: Texts = WORLD_TEXTS): WorldViewDto {
-  const t = texts[world.worldKey];
+  const t = Object.hasOwn(texts, world.worldKey) ? texts[world.worldKey] : undefined;
   if (t === undefined) return world;
   return {
     ...world,
@@ -39,7 +39,7 @@ export function localizeWorldView(world: WorldViewDto, texts: Texts = WORLD_TEXT
  * @returns a new object: title, description and level names
  */
 export function localizeWorldSummary(world: WorldSummaryDto, texts: Texts = WORLD_TEXTS): WorldSummaryDto {
-  const t = texts[world.worldKey];
+  const t = Object.hasOwn(texts, world.worldKey) ? texts[world.worldKey] : undefined;
   if (t === undefined) return world;
   return {
     ...world,
@@ -72,7 +72,7 @@ export function localizeShopItems(catalogue: ShopCatalogueResponse, texts: Texts
   return {
     ...catalogue,
     items: catalogue.items.map((item) => {
-      const found = worlds.find((w) => item.key in w.items)?.items[item.key];
+      const found = worlds.find((w) => Object.hasOwn(w.items, item.key))?.items[item.key];
       return found === undefined ? item : { ...item, title: found.title, description: found.description };
     }),
   };
