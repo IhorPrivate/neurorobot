@@ -65,12 +65,39 @@ function roleOf(page: Page, index: number): string {
   return `page#${String(index)}`;
 }
 
-function observePage(page: Page, index: number, title: string): void {
+/** What the hooks of one case collect. */
+export interface EvidenceSink {
+  /** Print the evidence lines (`E2E_EVIDENCE`). */
+  print: boolean;
+  /** `METHOD path` of every 403 `CSRF_INVALID` a page of the case received. */
+  csrfRefusals: string[];
+  /** Reads in flight; await them before looking at `csrfRefusals`. */
+  pending: Promise<void>[];
+}
+
+function observePage(page: Page, index: number, title: string, sink: EvidenceSink): void {
   const say = (text: string): void => {
-    console.log(`[e2e ${roleOf(page, index)} ${title}] ${mask(text)}`);
+    if (sink.print) console.log(`[e2e ${roleOf(page, index)} ${title}] ${mask(text)}`);
   };
 
+  // The guard of every case, independent of the printing switch: a page that got a CSRF refusal
+  // repeated the request once (the client does), which hides the refusal from the case.
   page.on('response', (response: Response) => {
+    if (response.status() !== 403 || !response.url().includes('/api/')) return;
+    sink.pending.push(
+      (async () => {
+        try {
+          const body = asRecord(await response.json());
+          if (body?.code === 'CSRF_INVALID') sink.csrfRefusals.push(`${response.request().method()} ${pathOf(response.url())}`);
+        } catch {
+          // body gone (the page navigated or closed)
+        }
+      })(),
+    );
+  });
+
+  page.on('response', (response: Response) => {
+    if (!sink.print) return;
     void (async () => {
       const request = response.request();
       const path = pathOf(request.url());
@@ -129,11 +156,11 @@ function observePage(page: Page, index: number, title: string): void {
   });
 }
 
-function observeContext(context: BrowserContext, contextIndex: number, title: string): void {
+function observeContext(context: BrowserContext, contextIndex: number, title: string, sink: EvidenceSink): void {
   let pages = 0;
   const attach = (page: Page): void => {
     pages += 1;
-    observePage(page, contextIndex * 10 + pages, title);
+    observePage(page, contextIndex * 10 + pages, title, sink);
   };
   context.pages().forEach(attach);
   context.on('page', attach);
@@ -141,19 +168,27 @@ function observeContext(context: BrowserContext, contextIndex: number, title: st
 
 /**
  * Hooks every context the case opens with `browser.newContext` (the role fixtures and the cases that
- * open their own) and returns the function that undoes the hook.
+ * open their own). Pages are watched for 403 `CSRF_INVALID` always, and print evidence lines when
+ * `print` is set. Requests made through the REST helpers (`fixtures/`) do not pass a page and are not
+ * watched: the cases that send a missing or wrong CSRF header on purpose do it that way.
+ *
+ * @returns the sink and the function that undoes the hook
  */
-export function installEvidence(browser: Browser, testInfo: TestInfo): () => void {
+export function installEvidence(browser: Browser, testInfo: TestInfo, print: boolean): { sink: EvidenceSink; undo: () => void } {
   const title = testInfo.title.slice(0, 40);
+  const sink: EvidenceSink = { print, csrfRefusals: [], pending: [] };
   const original = browser.newContext.bind(browser);
   let count = 0;
   browser.newContext = async (...args: Parameters<Browser['newContext']>): Promise<BrowserContext> => {
     const context = await original(...args);
     count += 1;
-    observeContext(context, count, title);
+    observeContext(context, count, title, sink);
     return context;
   };
-  return () => {
-    browser.newContext = original;
+  return {
+    sink,
+    undo: () => {
+      browser.newContext = original;
+    },
   };
 }

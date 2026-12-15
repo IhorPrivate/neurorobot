@@ -31,6 +31,11 @@ export interface RoleOptions {
    * An object holds the list on purpose: Playwright reads an array given to `test.use` as `[value, options]` and would pass the first element only.
    */
   pupilNames: { list: { alias: string; robotName?: string }[] } | null;
+  /**
+   * Opt-out of the guard that fails a case when a page of it gets 403 `CSRF_INVALID`; for a case that
+   * makes a page send a missing or wrong CSRF header on purpose. Cases that do it through the REST helpers need no opt-out.
+   */
+  allowCsrfRefusal: boolean;
 }
 
 export interface RoleFixtures {
@@ -62,15 +67,23 @@ export interface RoleWorkerFixtures {
 }
 
 export const test = base.extend<RoleOptions & RoleFixtures & RoleAutoFixtures, RoleWorkerFixtures>({
-  // Evidence lines for the job log (support/evidence.ts): on when E2E_EVIDENCE=true.
+  // Guard and evidence (support/evidence.ts). Always on: a case fails when a page of it received a 403
+  // CSRF_INVALID (the client repeats such a request once, which would hide the refusal), unless the
+  // case sets `allowCsrfRefusal`. The evidence lines for the job log print when E2E_EVIDENCE=true.
   evidence: [
-    async ({ browser }, use, testInfo) => {
-      const undo = evidenceEnabled() ? installEvidence(browser, testInfo) : undefined;
+    async ({ browser, allowCsrfRefusal }, use, testInfo) => {
+      const { sink, undo } = installEvidence(browser, testInfo, evidenceEnabled());
       await use(undefined);
-      undo?.();
+      undo();
+      await Promise.allSettled(sink.pending);
+      if (!allowCsrfRefusal && sink.csrfRefusals.length > 0) {
+        throw new Error(`a page received 403 CSRF_INVALID (the client's one repeat hides it): ${sink.csrfRefusals.join('; ')}`);
+      }
     },
     { auto: true },
   ],
+
+  allowCsrfRefusal: [false, { option: true }],
 
   pupilCount: [2, { option: true }],
   sessionStage: [0, { option: true }],

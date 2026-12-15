@@ -1,4 +1,4 @@
-import { closeSession, createSessionAsTeacher } from '../../fixtures/api';
+import { closeSession, createSessionAsTeacher, send } from '../../fixtures/api';
 import { forward, REF_BOTH, REF_DIRECT, REF_HAZARD, SLOW_CLEAN, TURNING, type ReferenceModel } from '../../fixtures/models';
 import { expect, test } from '../../fixtures/roles';
 import { AdminHomePage } from '../../pages/AdminHomePage';
@@ -100,12 +100,28 @@ test.describe('harness canary', () => {
     });
   });
 
-  test('H03 the shared teacher login recovers after a logout', { tag: ['@stack', '@acceptance', '@handover'] }, async ({ teacherApi }) => {
+  test('H03 the shared teacher login recovers after a logout, and the server revoked the old token', { tag: ['@stack', '@acceptance', '@handover'] }, async ({
+    teacherApi,
+    playwright,
+    baseURL,
+  }) => {
     await teacherApi.ensureLoggedIn();
+    // the client jar forgets the cookie at logout, so 401 from the same context proves nothing: keep the value
+    const before = (await teacherApi.storageState()).cookies.find((cookie) => cookie.name === 'nr_admin');
+    expect(before, 'the teacher cookie nr_admin before the logout').toBeDefined();
 
     const out = await teacherApi.logout();
     expect(out.status).toBe(204);
     expect((await teacherApi.get('/admin/me')).status).toBe(401);
+
+    await test.step('the pre-logout cookie, replayed from a fresh context, is refused', async () => {
+      const replay = await playwright.request.newContext({ baseURL: baseURL ?? '', storageState: { cookies: before ? [before] : [], origins: [] } });
+      try {
+        expect((await send(replay, 'GET', '/admin/me')).status).toBe(401);
+      } finally {
+        await replay.dispose();
+      }
+    });
 
     await teacherApi.ensureLoggedIn();
     expect((await teacherApi.get('/admin/me')).status).toBe(200);
