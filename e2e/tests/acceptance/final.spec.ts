@@ -107,6 +107,15 @@ test.describe('A46-1 the final table is fixed', () => {
         }
       });
 
+      await test.step('Runner, with no successful run, reads «Успіхи на тренуванні» with a percent or the no-number line and no place', async () => {
+        const page = at(pupils, 3);
+        await expect(at(plays, 3).finalHeading()).toBeVisible({ timeout: 5000 });
+        const main = page.getByRole('main');
+        await expect(main.getByText('Успіхи на тренуванні', { exact: true })).toBeVisible();
+        await expect(main).toContainText(/Робот дійшов до фінішу в \d+ % тренувальних епізодів|Цього разу без фінішу\. Нейромережі вчаться поступово — це нормально\./);
+        await expect(main).not.toContainText(/\d+ з 4/);
+      });
+
       await test.step('the projector shows the podium in one row and the final table, also after a reload', async () => {
         await expect(screen.winners()).toBeVisible({ timeout: 5000 });
         await expect(screen.finalPending()).toBeHidden();

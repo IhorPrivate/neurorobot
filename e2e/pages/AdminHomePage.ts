@@ -1,12 +1,32 @@
 import type { Locator, Page } from '@playwright/test';
 
+import type { Lang } from '../support/language';
+
+/** The texts of the controls and the join panel that the English cases use (`ADMIN_TEXTS.CONTROLS`, `.CONFIRM`, `.JOIN` of the dictionaries). */
+const TEXTS = {
+  uk: { controls: 'Керування заняттям', start: 'Почати', pause: 'Пауза для всіх', yes: 'Так', join: 'Підключення до заняття', rotate: 'Нове посилання для проєктора' },
+  en: { controls: 'Lesson controls', start: 'Start', pause: 'Pause for everyone', yes: 'Yes', join: 'Joining the lesson', rotate: 'New projector link' },
+} as const;
+
 /**
  * The teacher's home page `/admin`: create form, session controls with the confirm dialog, lesson
  * timer, join panel, participant table and analytics. Locators and intents only; texts are copied
  * from frontend/src/constants/adminTexts.ts and adminBoardTexts.ts.
  */
 export class AdminHomePage {
-  constructor(private readonly page: Page) {}
+  private readonly t: (typeof TEXTS)[Lang];
+
+  /**
+   * @param page - the page
+   * @param lang - the interface language of the page (Ukrainian by default); only the start and pause buttons, the confirm
+   *   button and the projector link controls also speak English, the rest of this class is Ukrainian
+   */
+  constructor(
+    private readonly page: Page,
+    lang: Lang = 'uk',
+  ) {
+    this.t = TEXTS[lang];
+  }
 
   /** Opens `/admin` by a full page load. */
   async open(): Promise<void> {
@@ -55,17 +75,17 @@ export class AdminHomePage {
   // ---- controls -------------------------------------------------------------------------------
 
   private controls(): Locator {
-    return this.page.getByRole('region', { name: 'Керування заняттям' });
+    return this.page.getByRole('region', { name: this.t.controls });
   }
 
   /** The button «Почати». */
   start(): Locator {
-    return this.controls().getByRole('button', { name: 'Почати', exact: true });
+    return this.controls().getByRole('button', { name: this.t.start, exact: true });
   }
 
   /** The button «Пауза для всіх». */
   pause(): Locator {
-    return this.controls().getByRole('button', { name: 'Пауза для всіх' });
+    return this.controls().getByRole('button', { name: this.t.pause });
   }
 
   /** The button «Продовжити». */
@@ -110,7 +130,7 @@ export class AdminHomePage {
 
   /** The button «Так» of the confirm dialog. */
   confirmYes(): Locator {
-    return this.page.getByRole('button', { name: 'Так', exact: true });
+    return this.page.getByRole('button', { name: this.t.yes, exact: true });
   }
 
   /** The button «Ні, повернутися» of the confirm dialog. */
@@ -144,7 +164,7 @@ export class AdminHomePage {
   // ---- join panel -----------------------------------------------------------------------------
 
   private join(): Locator {
-    return this.page.getByRole('region', { name: 'Підключення до заняття' });
+    return this.page.getByRole('region', { name: this.t.join });
   }
 
   /** The session code in the join panel. */
@@ -174,7 +194,7 @@ export class AdminHomePage {
 
   /** The button «Нове посилання для проєктора» (confirm with {@link confirmYes}). */
   rotate(): Locator {
-    return this.join().getByRole('button', { name: 'Нове посилання для проєктора' });
+    return this.join().getByRole('button', { name: this.t.rotate });
   }
 
   // ---- participants and analytics -------------------------------------------------------------

@@ -1,11 +1,30 @@
 import type { Locator, Page } from '@playwright/test';
 
+import type { Lang } from '../support/language';
+
+/** The texts of the join form in both languages (copied from `SHELL_TEXTS.JOIN` of the dictionaries). */
+const TEXTS = {
+  uk: { heading: 'Вхід у гру', code: 'Код заняття', alias: 'Ігровий нік', robotName: 'Ім’я робота', submit: 'Приєднатися', start: 'Почати' },
+  en: { heading: 'Join the game', code: 'Lesson code', alias: 'Nickname', robotName: 'Robot name', submit: 'Join', start: 'Start' },
+} as const;
+
 /**
  * The join page `/player/join` (and the recovery notice that follows a join): locators and intents only.
- * Texts are copied from frontend/src/constants/playerTexts.ts.
+ * Texts are copied from frontend/src/constants/texts/uk/playerTexts.ts; the form fields and the button also in English.
  */
 export class JoinPage {
-  constructor(private readonly page: Page) {}
+  private readonly t: (typeof TEXTS)[Lang];
+
+  /**
+   * @param page - the page
+   * @param lang - the interface language the page is opened in (Ukrainian by default); the path given to {@link open} carries it
+   */
+  constructor(
+    private readonly page: Page,
+    lang: Lang = 'uk',
+  ) {
+    this.t = TEXTS[lang];
+  }
 
   /** Opens a join path (`SessionInfo.joinPath`) by a full page load, as a scanned QR code does. */
   async open(path: string): Promise<void> {
@@ -14,22 +33,22 @@ export class JoinPage {
 
   /** The heading «Вхід у гру». */
   heading(): Locator {
-    return this.page.getByRole('heading', { level: 1, name: 'Вхід у гру' });
+    return this.page.getByRole('heading', { level: 1, name: this.t.heading });
   }
 
   /** The field «Код заняття». */
   code(): Locator {
-    return this.page.getByLabel('Код заняття');
+    return this.page.getByLabel(this.t.code);
   }
 
   /** The field «Ігровий нік». */
   alias(): Locator {
-    return this.page.getByLabel('Ігровий нік');
+    return this.page.getByLabel(this.t.alias);
   }
 
   /** The field «Ім’я робота». */
   robotName(): Locator {
-    return this.page.getByLabel('Ім’я робота');
+    return this.page.getByLabel(this.t.robotName);
   }
 
   /** One choice of the customizer, by the group («Колір корпусу», «Очі», «Деталь») and the option text. */
@@ -39,7 +58,7 @@ export class JoinPage {
 
   /** The button «Приєднатися». */
   submit(): Locator {
-    return this.page.getByRole('button', { name: 'Приєднатися' });
+    return this.page.getByRole('button', { name: this.t.submit });
   }
 
   /** The error line under the form (`role=alert`), for example «Такий нік уже зайнятий. Вигадай інший.». */
@@ -74,7 +93,7 @@ export class JoinPage {
 
   /** The button «Почати» of the notice. */
   startButton(): Locator {
-    return this.page.getByRole('button', { name: 'Почати', exact: true });
+    return this.page.getByRole('button', { name: this.t.start, exact: true });
   }
 
   /** Fills the three fields (the code only when given; the link of the QR code fills it) and presses «Приєднатися». */

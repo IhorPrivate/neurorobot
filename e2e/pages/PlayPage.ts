@@ -1,15 +1,36 @@
 import type { Locator, Page } from '@playwright/test';
 
+import { withLang, type Lang } from '../support/language';
+
+/** The names of the tabs and levels, by their Ukrainian name, and the header texts, in English (`uiTexts`, `playerTexts` of the dictionaries). */
+const EN = {
+  tabs: { Карта: 'Map', Мозок: 'Brain', Історія: 'History' },
+  levels: { Архітектор: 'Architect', Тренер: 'Trainer' },
+  level: 'Level: ',
+  attempts: 'Scored runs',
+  balance: 'Development points',
+  start: /^Start scored run/,
+  paused: 'Paused',
+} as const;
+
 /**
  * The pupil's play page `/player/play`: lobby, the two levels, waiting and final views. Locators and
  * intents only; texts are copied from frontend/src/constants (playerTexts, architectTexts, trainerTexts, networkTexts).
  */
 export class PlayPage {
-  constructor(private readonly page: Page) {}
+  /**
+   * @param page - the page
+   * @param lang - the interface language of the page (Ukrainian by default); the tabs, the level line, the header labels and the
+   *   start button of the attempt panel also speak English, the rest of this class is Ukrainian
+   */
+  constructor(
+    private readonly page: Page,
+    private readonly lang: Lang = 'uk',
+  ) {}
 
-  /** Opens the page by a full page load. */
+  /** Opens the page by a full page load (English adds `?lang=en`; Ukrainian is the default and keeps the plain path). */
   async open(): Promise<void> {
-    await this.page.goto('/player/play');
+    await this.page.goto(this.lang === 'en' ? withLang('/player/play', 'en') : '/player/play');
   }
 
   // ---- header -------------------------------------------------------------------------------
@@ -26,7 +47,7 @@ export class PlayPage {
 
   /** The level line «Рівень: Архітектор» or «Рівень: Тренер». */
   level(title: 'Архітектор' | 'Тренер'): Locator {
-    return this.page.getByText(`Рівень: ${title}`);
+    return this.lang === 'en' ? this.page.getByText(`${EN.level}${EN.levels[title]}`) : this.page.getByText(`Рівень: ${title}`);
   }
 
   private stat(label: string): Locator {
@@ -35,19 +56,19 @@ export class PlayPage {
 
   /** The value of «Залікові запуски», for example «1 з 3». */
   attempts(): Locator {
-    return this.stat('Залікові запуски');
+    return this.stat(this.lang === 'en' ? EN.attempts : 'Залікові запуски');
   }
 
   /** The value of «Очки розвитку» (the balance). */
   balance(): Locator {
-    return this.stat('Очки розвитку');
+    return this.stat(this.lang === 'en' ? EN.balance : 'Очки розвитку');
   }
 
   // ---- shell: tabs, pause, connection, locks --------------------------------------------------
 
   /** One tab of «Розділи гри»: «Карта», «Мозок» or «Історія». */
   tab(name: 'Карта' | 'Мозок' | 'Історія'): Locator {
-    return this.page.getByRole('tab', { name });
+    return this.page.getByRole('tab', { name: this.lang === 'en' ? EN.tabs[name] : name });
   }
 
   /** Opens a tab. */
@@ -57,7 +78,7 @@ export class PlayPage {
 
   /** The pause overlay: the live region that shows «Пауза» and the teacher's message. */
   pauseOverlay(): Locator {
-    return this.page.getByRole('status').filter({ hasText: 'Пауза' });
+    return this.page.getByRole('status').filter({ hasText: this.lang === 'en' ? EN.paused : 'Пауза' });
   }
 
   /** The lock reason shown under a disabled button because of the pause. */
@@ -101,7 +122,7 @@ export class PlayPage {
 
   /** The start button «Запустити залік» (with «(залишилося N)» once a run was used). */
   startAttempt(): Locator {
-    return this.page.getByRole('button', { name: /^Запустити залік/ });
+    return this.page.getByRole('button', { name: this.lang === 'en' ? EN.start : /^Запустити залік/ });
   }
 
   /** The text «Робот їде сам» while a run goes. */
