@@ -69,9 +69,9 @@ export const TRAINER_TEXTS = {
     /** Stopped because the stage closed. */
     CANCELLED: (n: number): string => `Навчання зупинено — очки повернено: ${String(n)}`,
     CANCELLED_NO_REFUND: 'Навчання зупинено',
-    CHART_TITLE: 'Нагорода й успіхи під час навчання',
+    CHART_TITLE: 'Винагорода й успіхи під час навчання',
     NO_GUARANTEE: 'Результат не гарантовано',
-    NO_GUARANTEE_NOTE: 'Робот міг навчитися краще, а міг і гірше: перевір його на заліковому запуску.',
+    NO_GUARANTEE_NOTE: 'Робот міг навчитися краще, а міг і гірше: перевір його в заліковому запуску.',
     BEFORE_AFTER: 'Що змінилося у вагах',
     /** `Змінено значень: {n}`. */
     CHANGED: (n: number): string => `Змінено значень: ${String(n)}`,
@@ -103,7 +103,7 @@ export const TRAINER_TEXTS = {
   },
   VERSIONS: {
     HEADING: 'Версії моделі',
-    EMPTY: 'Версій поки немає',
+    EMPTY: 'Версій поки що немає',
     LOADING: 'Завантажуємо версії…',
     CURRENT: 'Поточна',
     ROLLBACK: 'Повернути цю версію',
@@ -118,13 +118,13 @@ export const TRAINER_TEXTS = {
     REVISION: (n: number): string => `Версія ${String(n)}`,
     /** `приховані шари: 3, 2`, or `без прихованих шарів`. */
     HIDDEN: (sizes: readonly number[]): string =>
-      sizes.length === 0 ? 'без прихованих шарів' : `приховані шари: ${sizes.join(', ')}`,
+      sizes.length === 0 ? 'без прихованих шарів' : `${sizes.length === 1 ? 'прихований шар' : 'приховані шари'}: ${sizes.join(', ')}`,
     /** `входів: {n}`. */
     INPUTS: (n: number): string => `входів: ${String(n)}`,
   },
   WALLET: {
     HEADING: 'Історія очок',
-    EMPTY: 'Операцій поки немає',
+    EMPTY: 'Операцій поки що немає',
     LOADING: 'Завантажуємо історію…',
     /** `Баланс: {n}`. */
     BALANCE: (n: number): string => `Баланс: ${String(n)}`,

@@ -39,7 +39,7 @@ export const TRAINER_TEXTS = {
     GRAPH_TITLE: 'Diagram of the robot’s neural network',
     SHEET_TITLE: 'Change a value',
     NO_MODEL: 'The model has not loaded yet',
-    NOT_EDITABLE: 'You cannot change weights by hand at this stage',
+    NOT_EDITABLE: 'You cannot change weights by hand on this level',
     /** `Unsaved changes: {n}`. */
     DRAFT: (n: number): string => `Unsaved changes: ${String(n)}`,
     NO_DRAFT: 'No unsaved changes',
@@ -52,7 +52,7 @@ export const TRAINER_TEXTS = {
     NO_PACKS: 'No training packs are available right now',
     NO_PACK_CHOSEN: 'Choose a pack',
     NO_STRATEGY_CHOSEN: 'Choose a strategy',
-    STRATEGY_LOCKED: 'not available at this stage',
+    STRATEGY_LOCKED: 'not available on this level',
     BUSY: 'Training is already in progress',
     NOT_ENOUGH: 'not enough points',
     /** `{n} episodes`. */
@@ -70,7 +70,7 @@ export const TRAINER_TEXTS = {
     CANCELLED_NO_REFUND: 'Training was stopped',
     CHART_TITLE: 'Reward and successes during training',
     NO_GUARANTEE: 'The result is not guaranteed',
-    NO_GUARANTEE_NOTE: 'The robot may have learned better or worse: test it in a scored run.',
+    NO_GUARANTEE_NOTE: 'The robot may have got better or worse: test it in a scored run.',
     BEFORE_AFTER: 'What changed in the weights',
     /** `Values changed: {n}`. */
     CHANGED: (n: number): string => `Values changed: ${String(n)}`,
@@ -105,7 +105,7 @@ export const TRAINER_TEXTS = {
     EMPTY: 'No versions yet',
     LOADING: 'Loading versions…',
     CURRENT: 'Current',
-    ROLLBACK: 'Go back to this version',
+    ROLLBACK: 'Restore this version',
     COMPARE: 'Compare',
     HIDE_COMPARE: 'Hide comparison',
     FREE: 'Going back is free: earlier versions are kept.',

@@ -15,7 +15,7 @@ export const NETWORK_TEXTS = {
   DISCARD: 'Cancel',
   NO_TRACE: 'No data for the check step',
   BEFORE_AFTER: 'Before → after',
-  NOT_COMPARABLE: 'The layouts differ — weights cannot be compared',
+  NOT_COMPARABLE: 'The architectures differ — weights cannot be compared',
   LAYER_INPUT: 'Inputs',
   LAYER_HIDDEN: 'Hidden layer',
   LAYER_OUTPUT: 'Actions',

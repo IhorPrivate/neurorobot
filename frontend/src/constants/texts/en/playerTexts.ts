@@ -12,7 +12,7 @@ export const PROBLEM_TEXTS: Record<ProblemCode, string> = {
   UNAUTHENTICATED: 'Please join the game again.',
   INVALID_CREDENTIALS: 'Those details did not match.',
   RECOVERY_FAILED: 'That recovery code did not work. Check the lesson code and the recovery code.',
-  SCREEN_TOKEN_INVALID: 'This screen link no longer works.',
+  SCREEN_TOKEN_INVALID: 'This projector link no longer works.',
   FORBIDDEN: 'This action is not available right now.',
   CSRF_INVALID: 'This page is out of date. Refresh it and try again.',
   SESSION_NOT_FOUND: 'No lesson with this code was found. Check the code.',
@@ -37,7 +37,7 @@ export const PROBLEM_TEXTS: Record<ProblemCode, string> = {
   ATTEMPT_LIMIT_REACHED: 'No scored runs are left on this level.',
   NO_MODEL: 'The robot has no neural network yet.',
   INSUFFICIENT_BALANCE: 'Not enough development points.',
-  ARCHITECTURE_NOT_ALLOWED: 'You cannot choose this layout on this level.',
+  ARCHITECTURE_NOT_ALLOWED: 'You cannot choose this architecture on this level.',
   WEIGHT_NOT_EDITABLE: 'You cannot change weights on this level.',
   WEIGHT_INDEX_OUT_OF_RANGE: 'There is no such connection in the network.',
   MODEL_VERSION_LIMIT: 'Too many versions of the neural network are saved.',
@@ -45,11 +45,11 @@ export const PROBLEM_TEXTS: Record<ProblemCode, string> = {
   OBSERVATION_SIZE_MISMATCH: 'This set of sensor values does not fit this network.',
   OBSERVATION_OUT_OF_RANGE: 'The sensor value is outside the allowed range.',
   PACK_NOT_AVAILABLE: 'This training pack is not available right now.',
-  PACK_LIMIT_REACHED: 'This pack has already been bought the most times allowed.',
+  PACK_LIMIT_REACHED: 'You have already bought this pack as many times as allowed.',
   STRATEGY_NOT_ALLOWED: 'You cannot choose this strategy on this level.',
   UPGRADE_NOT_AVAILABLE: 'This upgrade is not available right now.',
   UPGRADE_ALREADY_OWNED: 'You already have this upgrade.',
-  ALIAS_REJECTED: 'This nickname will not do. Think of another game nickname.',
+  ALIAS_REJECTED: 'This nickname cannot be used. Think of another one.',
   SESSION_FULL: 'There are no free places in this lesson.',
   WORLD_NOT_ACTIVE: 'This game world is not available right now.',
   RATE_LIMITED: 'Too many tries in a row. Wait a little.',
@@ -77,7 +77,7 @@ export const LOCK = {
 /** What a model version came from. */
 export const MODEL_ORIGIN_TEXTS: Record<ModelOrigin, string> = {
   INITIAL: 'First version',
-  ARCHITECTURE: 'New layout',
+  ARCHITECTURE: 'New architecture',
   MANUAL_WEIGHTS: 'Weights changed by hand',
   TRAINED: 'After training',
   ROLLBACK: 'Back to an earlier version',
@@ -94,7 +94,7 @@ export const CURRENCY = 'Development points';
 export const SHELL_TEXTS = {
   LOADING: 'Loading the game…',
   LOAD_FAILED: 'The game did not load',
-  LOAD_FAILED_HINT: 'Check your internet. We will try again by ourselves.',
+  LOAD_FAILED_HINT: 'Check your internet. We will keep trying.',
   RETRY: 'Try again',
   JOIN: {
     HEADING: 'Join the game',
@@ -130,7 +130,7 @@ export const SHELL_TEXTS = {
     HEADING: 'Back to the game',
     CODE: 'Lesson code',
     RECOVERY_CODE: 'Recovery code',
-    SUBMIT: 'Go back',
+    SUBMIT: 'Rejoin',
     RECOVERY_CODE_HINT: 'Format XXXX-XXXX.',
     CODE_INVALID: 'The lesson code is six characters.',
     RECOVERY_CODE_INVALID: 'A recovery code looks like this: XXXX-XXXX.',
@@ -159,9 +159,9 @@ export const SHELL_TEXTS = {
   STAGE_COMPLETE: {
     ASK: 'Finish the level',
     CONFIRM: 'Yes, finish',
-    CANCEL: 'I’ll play more',
+    CANCEL: 'Keep playing',
     WARNING: 'You will not be able to come back to this level: next we wait for the teacher.',
-    NEED_ATTEMPT: 'First make at least one scored run.',
+    NEED_ATTEMPT: 'First do at least one scored run.',
   },
   WAITING: {
     HEADING: 'Level complete',
@@ -191,7 +191,7 @@ export const SHELL_TEXTS = {
         : `The robot reached the finish in ${String(percent)} % of training episodes`,
     LEARNED: 'What your robot learned',
     LEARNED_UP: (first: number, last: number): string =>
-      `At the start of training the successes were ${String(first)} %, at the end ${String(last)} %.`,
+      `At the start of training ${String(first)} % of episodes were successful, at the end ${String(last)} %.`,
     LEARNED_FLAT: 'Training does not always give a visible result at once — that is normal for neural networks.',
     NEXT: 'Next step',
     HISTORY_LINK: 'Open attempt history',
@@ -204,7 +204,7 @@ export const SHELL_TEXTS = {
     SENSOR_ON: 'on',
     SENSOR_OFF: 'off',
     RESULT: 'The robot will choose',
-    SCORES: 'Action scores',
+    SCORES: 'Action values',
     FAILED: 'The check did not work. Please try again.',
   },
 } as const;

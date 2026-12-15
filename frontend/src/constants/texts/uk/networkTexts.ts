@@ -21,8 +21,8 @@ export const NETWORK_TEXTS = {
   LAYER_OUTPUT: 'Дії',
   /** `{n}` is the 1-based number of the hidden neuron. */
   HIDDEN_NEURON: 'Н{n}',
-  SIGN_POSITIVE: 'додатний',
-  SIGN_NEGATIVE: 'від’ємний',
+  SIGN_POSITIVE: 'додатне значення',
+  SIGN_NEGATIVE: 'від’ємне значення',
   SIGN_NEUTRAL: 'близько до нуля',
   CHOSEN: 'Обрано',
   NETWORK_INVALID: 'Схему мережі не вдалося побудувати',

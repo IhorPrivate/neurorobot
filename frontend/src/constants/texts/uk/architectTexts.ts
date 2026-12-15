@@ -6,7 +6,7 @@ export const ARCHITECT_TEXTS = {
     /** `Запустити залік (залишилося N)`. */
     START_LEFT: (left: number): string => `Запустити залік (залишилося ${String(left)})`,
     RUNNING: 'Робот їде сам',
-    NO_ATTEMPTS_LEFT: 'Залікові спроби закінчилися',
+    NO_ATTEMPTS_LEFT: 'Залікові запуски закінчилися',
     /** `Крок {k}`. */
     STEP: (k: number): string => `Крок ${String(k)}`,
     LAST_ACTION: (title: string): string => `Остання дія: ${title}`,
@@ -16,17 +16,17 @@ export const ARCHITECT_TEXTS = {
     NO_LEVEL: 'Для цього рівня залікового запуску немає',
   },
   RULES: {
-    TITLE: 'Як рахуються бали',
+    TITLE: 'Нарахування балів',
     SUCCESS: 'Спроба успішна, якщо робот дійшов до фінішу.',
     QUALITY: (collision: string, danger: string, other: string): string =>
-      `Якість: 100 − ${collision} за кожне зіткнення − ${danger} за кожне небезпечне рішення − ${other} за кожну іншу помилку, але не менше 0.`,
+      `Якість: 100 − ${collision} за кожне зіткнення − ${danger} за кожне небезпечне рішення − ${other} за кожну іншу помилку, але не менше ніж 0.`,
     SPEED: (minTicks: number): string =>
-      `Швидкість: 100 × мінімальна кількість кроків для цієї карти (${String(minTicks)}) ÷ кількість кроків робота, але не більше 100.`,
+      `Швидкість: 100 × мінімальна кількість кроків для цієї карти (${String(minTicks)}) ÷ кількість кроків робота, але не більше ніж 100.`,
     COMBINED: (quality: string, speed: string): string =>
       `Бали спроби: ${quality} % якості та ${speed} % швидкості.`,
     FAILURE: 'Якщо робот не дійшов до фінішу, за спробу 0 балів, але вона зберігається в історії.',
     BEST: (max: number): string =>
-      `Усього залікових спроб: ${String(max)}. До заліку йде одна найкраща спроба повністю.`,
+      `Усього залікових запусків: ${String(max)}. У залік іде одна найкраща спроба цілком.`,
   },
   RESULT: {
     QUALITY: 'Якість',
@@ -69,7 +69,7 @@ export const ARCHITECT_TEXTS = {
     CHOOSE: 'Обери архітектуру',
     APPLY: 'Зібрати мережу',
     CURRENT: 'зараз',
-    DIRECT: 'Без прихованого шару: входи зв’язані одразу з діями',
+    DIRECT: 'Без прихованого шару: входи з’єднані безпосередньо з діями',
     ONE_HIDDEN: (units: string): string => `Один прихований шар: ${units}`,
     MANY_HIDDEN: (units: string): string => `Приховані шари: ${units}`,
     NOTE: 'У нової мережі нові ваги, попередня версія збережеться. Більше нейронів не означає краще.',
@@ -80,7 +80,7 @@ export const ARCHITECT_TEXTS = {
   HISTORY: {
     TITLE: 'Мої спроби',
     LOADING: 'Завантажуємо спроби…',
-    EMPTY: 'Спроб поки немає',
+    EMPTY: 'Спроб поки що немає',
     BEST: 'Найкраща',
     OPEN: 'Повтор',
     OPEN_LABEL: (title: string): string => `Відкрити повтор: ${title}`,
@@ -106,7 +106,7 @@ export const ARCHITECT_TEXTS = {
     SCORES: 'Оцінка кожної дії (Q)',
     SCORES_NOTE: 'Q — оцінка, а не ймовірність: робот обирає дію з найбільшим значенням.',
     CHOSEN: 'обрано',
-    MATH_NO_STEP: 'Обери крок, щоб побачити, як мережа його порахувала.',
+    MATH_NO_STEP: 'Обери крок, щоб побачити, як мережа його обчислила.',
     MATH_LOADING: 'Рахуємо…',
     MATH_ERROR: 'Не вдалося отримати розрахунок цього кроку.',
     MATH_GRAPH_TITLE: (k: number): string => `Розрахунок мережі на кроці ${String(k)}`,

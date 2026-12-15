@@ -38,7 +38,7 @@ export const UI_TEXTS = {
   },
   COMMON: {
     CLOSE: 'Закрити',
-    PENDING: 'Зачекайте…',
+    PENDING: 'Хвилинку…',
     LOADING: 'Завантаження…',
   },
   LANGUAGE: {
@@ -55,7 +55,7 @@ export const UI_TEXTS = {
     OVERALL: 'Загальний рейтинг',
     QUALITY: 'Якість',
     SPEED: 'Швидкість',
-    EMPTY: 'Поки немає результатів',
+    EMPTY: 'Поки що немає результатів',
     COLUMN_PLACE: 'Місце',
     COLUMN_PLAYER: 'Гравець',
     COLUMN_ROBOT: 'Робот',
@@ -64,7 +64,7 @@ export const UI_TEXTS = {
     QR_HINT: 'Наведіть камеру телефона',
   },
   CHART: {
-    MEAN_REWARD: 'Середня нагорода',
+    MEAN_REWARD: 'Середня винагорода',
     SUCCESS_RATE: 'Частка успіхів',
     EPISODE: 'Епізод',
     NO_DATA: 'Навчання ще не почалося',

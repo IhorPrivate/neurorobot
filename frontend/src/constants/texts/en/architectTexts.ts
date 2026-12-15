@@ -13,10 +13,10 @@ export const ARCHITECT_TEXTS = {
     /** `Attempt {n}`. */
     NUMBER: (n: number): string => `Attempt ${String(n)}`,
     MAP_TITLE: (levelName: string): string => `Map of the level “${levelName}”`,
-    NO_LEVEL: 'There is no scored run for this stage',
+    NO_LEVEL: 'There is no scored run for this level',
   },
   RULES: {
-    TITLE: 'How scores are counted',
+    TITLE: 'How scoring works',
     SUCCESS: 'An attempt is successful if the robot reaches the finish.',
     QUALITY: (collision: string, danger: string, other: string): string =>
       `Quality: 100 − ${collision} for each collision − ${danger} for each risky decision − ${other} for each other mistake, but not less than 0.`,
@@ -50,7 +50,7 @@ export const ARCHITECT_TEXTS = {
     GOAL: 'The robot reached the finish.',
     LOOP: 'The robot began going round in circles: the network kept ending up in the same place. Try changing the network.',
     TICK_LIMIT: 'The steps on this map ran out before the robot got to the finish.',
-    STAGE_CLOSED: 'The teacher closed the stage and the run stopped. Your earlier results are saved.',
+    STAGE_CLOSED: 'The teacher closed the level and the run stopped. Your earlier results are saved.',
     SESSION_FINISHED: 'The lesson ended and the run stopped. Your earlier results are saved.',
   },
   EVENTS: {
@@ -64,10 +64,10 @@ export const ARCHITECT_TEXTS = {
     STEP: 'Move',
   } as Readonly<Record<string, string>>,
   ARCHITECT: {
-    TITLE: 'Network layout',
+    TITLE: 'Network architecture',
     GRAPH_TITLE: 'Diagram of the robot’s network',
-    CHOOSE: 'Choose a layout',
-    APPLY: 'Build the network',
+    CHOOSE: 'Choose an architecture',
+    APPLY: 'Build network',
     CURRENT: 'current',
     DIRECT: 'No hidden layer: the inputs connect straight to the actions',
     ONE_HIDDEN: (units: string): string => `One hidden layer: ${units}`,
@@ -103,13 +103,13 @@ export const ARCHITECT_TEXTS = {
     EVENTS: 'What happened',
     NO_EVENTS: 'Nothing special',
     MISTAKES: (n: number): string => `Mistakes on this step: ${String(n)}`,
-    SCORES: 'Score of each action (Q)',
-    SCORES_NOTE: 'Q is a score, not a probability: the robot picks the action with the highest value.',
+    SCORES: 'Value of each action (Q)',
+    SCORES_NOTE: 'Q is a value, not a probability: the robot picks the action with the highest Q.',
     CHOSEN: 'chosen',
     MATH_NO_STEP: 'Choose a step to see how the network worked it out.',
     MATH_LOADING: 'Working it out…',
     MATH_ERROR: 'The calculation for this step did not load.',
     MATH_GRAPH_TITLE: (k: number): string => `Network calculation at step ${String(k)}`,
-    MATH_SCORES: 'Action scores from the calculation',
+    MATH_SCORES: 'Action values from the calculation',
   },
 } as const;
