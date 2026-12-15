@@ -125,7 +125,7 @@ test.describe('A46-1 the final table is fixed', () => {
         await projector.reload();
         await expect(screen.winners()).toBeVisible({ timeout: 5000 });
         await expect(rows).toHaveCount(4);
-        await expect(rows).toHaveText(before);
+        await expect.poll(() => rows.allInnerTexts(), { intervals: [...POLL.intervals], timeout: 5000 }).toEqual(before);
       });
 
       await test.step('a start after the finish is refused', async () => {

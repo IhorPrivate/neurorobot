@@ -230,7 +230,7 @@ test.describe('A38-3 token rotation with the panel in the same browser', () => {
           await home.open();
           await expect(home.rotate()).toBeEnabled();
           await oldTab.goto(session.screenPath);
-          await expect(oldScreen.headCount(1)).toBeVisible({ timeout: WAIT.live * 2 });
+          await expect(oldScreen.headCount(1), `the projector tab shows: ${await oldTab.locator('body').innerText()}`).toBeVisible({ timeout: WAIT.live * 2 });
         });
 
         const newPath = await test.step('the teacher rotates the link', async () => {

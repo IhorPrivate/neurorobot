@@ -114,7 +114,10 @@ test.describe('L2 30 pupils running at once', () => {
 
       await test.step('"Продолжить": all 30 settle with SUCCESS and 94', async () => {
         await home.resume().click();
-        const settled = await Promise.all(pupilApis.map((pupil, index) => pupil.waitAttempt(at(firstRound, index))));
+        // 60 s, not the default 25: run 1 left two of 30 runs RUNNING after 25 s; the measured time tells a stall from a slow ticker
+        const settled = await measure('30 runs settle after the resume', async () =>
+          Promise.all(pupilApis.map((pupil, index) => pupil.waitAttempt(at(firstRound, index), 60_000))),
+        ).then((timed) => timed.result);
         for (const attempt of settled) {
           expect(attempt.status).toBe('SUCCESS');
           expect(attempt.simulatedTicks).toBe(REF_DIRECT.expected.ticks);

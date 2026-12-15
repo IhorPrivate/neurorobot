@@ -88,7 +88,8 @@ test.describe('A39-1 pause, look, continue without loss', () => {
         await expect(traineePlay.pauseLock()).toBeVisible();
         await expect(traineePlay.startAttempt()).toBeDisabled();
         await expect(runnerPlay.startAttempt()).toBeDisabled();
-        await expect(home.pauseNotice()).toBeVisible();
+        // the panel's pause notice shows the teacher's message when there is one; the status heading always says «Пауза»
+        await expect(home.status(/Пауза/)).toBeVisible();
       });
 
       const before = await test.step('values read during the pause', async () => {
@@ -305,6 +306,8 @@ test.describe('A40-1 unlock and finish from the teacher panel', () => {
         await expect(home.confirmDialog('Завершить занятие?')).toContainText('идущие попытки прервутся');
         const { ms } = await measure('finish reaches everyone', async () => {
           await home.confirmYes().click();
+          // the panel first: a refused command (conflict, 401) names itself in the result line
+          await expect(home.status('Занятие завершено'), 'the finish command was applied').toBeVisible({ timeout: 5000 });
           await expect(settledPlay.finalHeading()).toBeVisible({ timeout: 5000 });
           await expect(runningPlay.finalHeading()).toBeVisible({ timeout: 5000 });
           await expect(screen.overallTable()).toContainText('Итог', { timeout: 5000 });
@@ -386,7 +389,7 @@ test.describe('A40-3 a teacher command whose answer is lost', () => {
       await test.step('the answer of the first pause is lost; the panel retries and ends paused', async () => {
         const lost = await loseNextAnswer(teacher, '**/api/v1/admin/sessions/*/pause');
         await home.pause().click();
-        await expect(home.pauseNotice()).toBeVisible({ timeout: 10_000 });
+        await expect(home.status(/Пауза/)).toBeVisible({ timeout: 10_000 });
         expect(lost.lost(), 'the first answer was dropped').toBe(true);
         const dashboard = await teacherApi.dashboard(session.sessionId);
         expect(dashboard.session.paused).toBe(true);
@@ -399,7 +402,7 @@ test.describe('A40-3 a teacher command whose answer is lost', () => {
         await home.resume().click();
         await expect(home.pause()).toBeEnabled();
         await home.pause().click();
-        await expect(home.pauseNotice()).toBeVisible();
+        await expect(home.status(/Пауза/)).toBeVisible();
         await expect(home.commandResult()).toHaveText('');
         const dashboard = await teacherApi.dashboard(session.sessionId);
         expect(dashboard.session.paused).toBe(true);
@@ -430,8 +433,12 @@ test.describe('A40-4 a 401 in the middle of a lesson and a failed logout', () =>
 
       await test.step('the tokens are revoked from the API; the next press brings the login page', async () => {
         expect((await teacherApi.logout()).status).toBe(204);
-        await home.pause().click();
-        await expect(login.heading()).toBeVisible();
+        // The revoked tokens also close the panel's socket, which disables the controls («Нет соединения»): press while a control
+        // is enabled; the login page may also come by itself from the page's next request.
+        await expect(async () => {
+          if (await home.pause().isEnabled()) await home.pause().click();
+          await expect(login.heading()).toBeVisible({ timeout: 1000 });
+        }).toPass({ timeout: 20_000, intervals: [500, 1000] });
       });
 
       await test.step('signing in shows the same live session and stage', async () => {
