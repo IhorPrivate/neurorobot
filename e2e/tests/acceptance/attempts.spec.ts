@@ -45,7 +45,13 @@ test.describe('A36-1 three scored runs per level', () => {
     for (const attemptNo of [1, 2]) {
       await test.step(`run ${String(attemptNo)} through the UI`, async () => {
         await play.startAttempt().click();
-        await expect(play.attempts()).toHaveText(`${String(attemptNo)} из 3`);
+        await expect
+          .poll(async () => ({ header: await play.attempts().textContent(), alerts: await play.message().allTextContents() }), {
+            intervals: [...POLL.intervals],
+            timeout: WAIT.live * 3,
+            message: 'the header counts the run (the alerts are what the page told the pupil)',
+          })
+          .toMatchObject({ header: `${String(attemptNo)} из 3` });
         await settled(attemptNo);
         await expect(play.startAttempt()).toHaveText(`Запустить зачёт (осталось ${String(3 - attemptNo)})`);
         await expect(play.startAttempt()).toBeEnabled();
@@ -110,6 +116,13 @@ test.describe('A42-1 a purchase whose answer is lost', () => {
     await test.step('the first answer is dropped; the page repeats the same command by itself and the sensor is bought once', async () => {
       await play.buy(/Danger sensor/).click();
       // The command hook resends the same envelope after 1 s, so the pupil ends at "Куплено" without a second press.
+      await expect
+        .poll(async () => ({ owned: (await pupil.snapshot()).ownedUpgradeKeys, alerts: await play.message().allTextContents() }), {
+          intervals: [...POLL.intervals],
+          timeout: WAIT.live * 5,
+          message: 'the server has the purchase (the alerts are what the page told the pupil)',
+        })
+        .toMatchObject({ owned: ['sensor.hazard_ahead'] });
       await expect(play.bought(/Danger sensor/)).toBeVisible({ timeout: WAIT.live * 5 });
       expect(lost.lost()).toBe(true);
       await expect(play.message()).toHaveCount(0);

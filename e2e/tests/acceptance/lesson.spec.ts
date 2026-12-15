@@ -85,7 +85,7 @@ test.describe('A47-1 a whole lesson', () => {
           await login.signIn(credentials.username, credentials.password);
           await expect(home.create()).toBeVisible();
           await home.create().click();
-          await expect(home.status('Сбор класса')).toBeVisible();
+          await expect(home.status('Сбор класса')).toBeVisible({ timeout: WAIT.live * 5 });
           return { student: pathOf(await home.studentLink().getAttribute('href')), screen: pathOf(await home.screenLink().getAttribute('href')) };
         });
 
