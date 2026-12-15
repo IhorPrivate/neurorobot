@@ -262,29 +262,29 @@ export class PlayPage {
     return this.page.getByRole('region', { name: 'Ручная настройка весов' });
   }
 
-  /** The editor sheet «Изменение параметра» with the slider, «Сохранить» and «Отменить». */
+  /** The editor sheet «Изменение параметра» (a modal dialog) with the slider, «Сохранить» and «Отменить». */
   editor(): Locator {
-    return this.page.getByRole('dialog').or(this.page.getByRole('region', { name: /Вес|Смещение/ })).first();
+    return this.page.getByRole('dialog', { name: 'Изменение параметра' });
   }
 
   /** The slider of the weight editor. */
   weightSlider(): Locator {
-    return this.page.getByRole('slider').last();
+    return this.editor().getByRole('slider');
   }
 
-  /** The output that shows the value being edited. */
+  /** The output that shows the value being edited, for example «+0,90 (положительный)». */
   weightValue(): Locator {
-    return this.page.getByRole('status').filter({ hasText: /[-+−]?\d[.,]\d/ }).last();
+    return this.editor().locator('output');
   }
 
   /** The button «Сохранить» of the editor. */
   saveWeight(): Locator {
-    return this.page.getByRole('button', { name: 'Сохранить', exact: true });
+    return this.editor().getByRole('button', { name: 'Сохранить', exact: true });
   }
 
   /** The button «Отменить» of the editor. */
   discardWeight(): Locator {
-    return this.page.getByRole('button', { name: 'Отменить', exact: true });
+    return this.editor().getByRole('button', { name: 'Отменить', exact: true });
   }
 
   /** The line «Несохранённых изменений: n» or «Несохранённых изменений нет». */
@@ -292,10 +292,27 @@ export class PlayPage {
     return this.page.getByText(/Несохранённых изменений/);
   }
 
-  /** Selects a connection of the lab graph and sets its value with the slider's keyboard-free `fill`, then saves. */
-  async setWeight(from: string, to: string, value: number): Promise<void> {
-    await this.edge(from, to).click();
-    await this.weightSlider().fill(String(value));
+  /**
+   * Selects a connection of the lab graph with the keyboard (focus and Enter, as the hit line of an edge offers it:
+   * a pointer click may land on a neighbouring hit line where edges cross), which opens the editor sheet.
+   */
+  async selectEdge(from: string, to: string): Promise<void> {
+    await this.edge(from, to).focus();
+    await this.page.keyboard.press('Enter');
+  }
+
+  /**
+   * Selects a connection, moves the slider to `value` with the keyboard and presses «Сохранить».
+   * The slider is a controlled React input: `fill` would set the value behind React's back, so Home and
+   * the arrow keys move it (each press is one `step`, from the minimum -1).
+   */
+  async setWeight(from: string, to: string, value: number, step = 0.05): Promise<void> {
+    await this.selectEdge(from, to);
+    const slider = this.weightSlider();
+    await slider.focus();
+    await slider.press('Home');
+    const presses = Math.round((value + 1) / step);
+    for (let press = 0; press < presses; press += 1) await slider.press('ArrowRight');
     await this.saveWeight().click();
   }
 

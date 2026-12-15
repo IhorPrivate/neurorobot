@@ -59,10 +59,12 @@ export class ReplayPage {
     return this.page.getByRole('button', { name: /математику/ });
   }
 
-  /** The scores of the math view, under «Оценки действий по расчёту». */
+  /**
+   * The scores of the math view, under «Оценки действий по расчёту»: list items of the form «Forward: 0,50».
+   * (The step details list the same numbers as «Forward0,50», without the colon, and the mistake lines have no decimals.)
+   */
   mathScores(): Locator {
-    const heading = this.page.getByRole('heading', { name: 'Оценки действий по расчёту' });
-    return this.page.locator('div').filter({ has: heading }).last().getByRole('listitem');
+    return this.page.getByRole('listitem').filter({ hasText: /^[^:]+: [−]?\d+,\d{2}/ });
   }
 
   /** Moves to the step n (1-based) by pressing «Следующий шаг» from the start. */
