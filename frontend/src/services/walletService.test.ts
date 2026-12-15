@@ -53,7 +53,7 @@ describe('walletService', () => {
 describe('walletService world texts', () => {
   // Red when `getShopCatalogue` returns the server's items: the shop would read English item titles.
   it('X05f getShopCatalogue returns the known items in Ukrainian and an unknown item unchanged', async () => {
-    const service = await load(() => ({ status: 200, data: { balance: 50, items: [aShopItem({ key: 'sensor.hazard_ahead', title: 'Danger sensor' }), aShopItem({ key: 'unlisted', title: 'Other' })] } }));
+    const service = await load(() => ({ status: 200, data: { stage: 2, walletBalance: 50, items: [aShopItem({ key: 'sensor.hazard_ahead', title: 'Danger sensor' }), aShopItem({ key: 'unlisted', title: 'Other' })] } }));
 
     const { items } = await service.getShopCatalogue();
 

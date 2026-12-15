@@ -10,7 +10,7 @@ import { aDashboard, aMe, aSessionOf, aSummary, aWorldSummary } from '@/test/adm
 import { lastFakeClient, resetFakeRealtime } from '@/test/fakes/fakeRealtime';
 import { renderAdmin } from '@/test/renderAdmin';
 
-vi.mock(import('@/utils/language'), async (orig) => ({ ...(await orig()), LANGUAGE: 'en', DECIMAL_SEPARATOR: '.' }));
+vi.mock(import('@/utils/language'), async (orig) => ({ ...(await orig()), LANGUAGE: 'en' as const, DECIMAL_SEPARATOR: '.' }));
 vi.mock('@/services/realtimeClient', async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>();
   const fakes = await import('@/test/fakes/fakeRealtime');

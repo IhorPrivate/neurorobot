@@ -279,4 +279,12 @@ describe('JoinPage', () => {
       view.unmount();
     }
   });
+
+  // Red when the switch is removed from `JoinPage`: a pupil on the first page could not change the language.
+  it('C03 the switch is present on the join page', async () => {
+    renderJoin();
+
+    await screen.findByText(/4 з 30/);
+    expect(screen.getByTestId('language-switch')).toBeVisible();
+  });
 });

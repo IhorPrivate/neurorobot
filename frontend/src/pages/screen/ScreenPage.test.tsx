@@ -231,4 +231,12 @@ describe('ScreenPage', () => {
     expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(fakeClients).toHaveLength(0);
   });
+
+  // Red when the switch is added to `ScreenHeader`: the projector must show no controls.
+  it('C04 the projector page has no language switch', async () => {
+    await mount(aScreenSession('LOBBY'), null);
+
+    await screen.findByText('ABC234');
+    expect(screen.queryByTestId('language-switch')).not.toBeInTheDocument();
+  });
 });

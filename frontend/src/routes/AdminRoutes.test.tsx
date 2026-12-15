@@ -246,4 +246,13 @@ describe('AdminRoutes logout and create failures', () => {
     await user.click(screen.getByRole('button', { name: ADMIN_TEXTS.LOGIN.SUBMIT }));
     expect(await screen.findByRole('heading', { name: ADMIN_TEXTS.PANEL.NEW_SESSION })).toBeInTheDocument();
   });
+
+  // Red when the switch is removed from `AdminHeader`: the teacher could not change the language inside the frame.
+  it('C03 the switch is present in the header of the admin frame', async () => {
+    vi.mocked(getAdminMe).mockResolvedValue(aMe());
+    renderAdmin('/admin');
+
+    await screen.findByRole('heading', { name: ADMIN_TEXTS.PANEL.NEW_SESSION });
+    expect(within(screen.getByRole('banner')).getByTestId('language-switch')).toBeVisible();
+  });
 });

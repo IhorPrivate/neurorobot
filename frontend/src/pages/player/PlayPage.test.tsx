@@ -416,4 +416,35 @@ describe('PlayPage', () => {
     await user.click(screen.getByRole('tab', { name: 'Історія' }));
     expect(screen.queryByRole('button', { name: START })).not.toBeInTheDocument();
   });
+
+  // Red when the switch is removed from `PlayerHeader`: the pupil could not change the language on the play page.
+  it('C03 the switch is present in the header of the play page', async () => {
+    renderPlayerApp('/player/play');
+
+    await screen.findByRole('button', { name: START });
+    expect(within(screen.getByRole('banner')).getByTestId('language-switch')).toBeVisible();
+  });
+
+  // Red when `disabled={paused}` is passed to the switch: the language is not a game command and must stay usable.
+  it('C05 while paused and offline the switch buttons stay enabled', async () => {
+    renderPlayerApp('/player/play');
+    await screen.findByRole('button', { name: START });
+    const client = await goOnline();
+    const topic = `/topic/session.${server.sessionId}`;
+    server = { ...server, session: sessionWith({ paused: true, pauseMessage: 'Зараз повернемось' }, 6) };
+    act(() => {
+      client.emit(topic, anEvent('session.paused', 6, { session: server.session }));
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: START })).toBeDisabled();
+    });
+    act(() => {
+      client.setStatus('offline');
+    });
+    await screen.findByText(NETWORK_TEXTS.OFFLINE);
+
+    const buttons = within(screen.getByTestId('language-switch')).getAllByRole('button');
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) expect(button).toBeEnabled();
+  });
 });
