@@ -103,7 +103,7 @@ export function useJoinSession(code: string): UseJoinSessionResult {
     [code],
   );
 
-  // A second join while one runs shares its outcome instead of failing as "Нет связи" (R1-11).
+  // A second join while one runs shares its outcome instead of failing as "Немає зв’язку" (R1-11).
   const join = useCallback(
     (form: JoinForm): Promise<JoinResponse> => {
       if (running.current !== null) return running.current;

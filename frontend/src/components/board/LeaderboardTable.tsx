@@ -19,7 +19,7 @@ export interface LeaderboardTableProps {
   variant?: 'phone' | 'projector';
 }
 
-/** One table of the leaderboard with its caption and the Предварительно / Итог label. */
+/** One table of the leaderboard with its caption and the Попередньо / Підсумок label. */
 export function LeaderboardTable({ board, table, highlightParticipantId = null, limit, variant = 'phone' }: LeaderboardTableProps) {
   const view = useLeaderboardTable({ board, table, highlightParticipantId, limit: limit ?? null });
   return (

@@ -22,7 +22,7 @@ export interface MathRow {
 
 /** View model of `WeightEditor`. */
 export interface WeightEditorView {
-  /** Heading: `Вес: A → B` or `Смещение: B`. */
+  /** Heading: `Вага: A → B` or `Зсув: B`. */
   title: string;
   /** Current value with sign and two decimals. */
   valueText: string;

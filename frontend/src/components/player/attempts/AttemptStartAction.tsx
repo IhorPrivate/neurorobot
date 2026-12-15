@@ -4,7 +4,7 @@ import { PrimaryButton } from '@/components/layout/PrimaryButton';
 import { CommandMessage } from '@/components/player/shell/CommandMessage';
 import { useAttemptStart } from '@/hooks/useAttemptStart';
 
-/** "Запустить зачёт (осталось N)" in the bottom action area of the Map tab, with its refusal text. */
+/** "Запустити залік (залишилося N)" in the bottom action area of the Map tab, with its refusal text. */
 export function AttemptStartAction(): ReactElement {
   const vm = useAttemptStart();
   return (

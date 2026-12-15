@@ -16,7 +16,7 @@ export interface UseReplayControlsInput {
 
 /** View model of `ReplayControls`. */
 export interface ReplayControlsView {
-  /** `Начало` at index 0, otherwise `Шаг k из n`. */
+  /** `Початок` at index 0, otherwise `Крок k з n`. */
   position: string;
   toggleLabel: string;
   index: number;
