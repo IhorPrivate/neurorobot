@@ -24,9 +24,9 @@ export class HistoryPage {
     return this.rows().filter({ hasText: 'Найкраща' });
   }
 
-  /** The empty-state text «Спроб поки немає». */
+  /** The empty-state text «Спроб поки що немає». */
   empty(): Locator {
-    return this.page.getByText('Спроб поки немає');
+    return this.page.getByText('Спроб поки що немає');
   }
 
   /** The link «Повтор» of the n-th row (0-based). */

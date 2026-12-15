@@ -271,7 +271,7 @@ test.describe('A40-1 unlock and finish from the teacher panel', () => {
 
   // Red when useAttemptPanel keeps a finished live attempt of another stage: the stage-1 step line and result card stay on the Trainer level.
   test(
-    'A40-1 "Відкрити рівень 2" switches both phones without a reload, "Завершити заняття" ends the lesson everywhere',
+    'A40-1 "Відкрити етап 2" switches both phones without a reload, "Завершити заняття" ends the lesson everywhere',
     { tag: ['@stack', '@acceptance', '@p40'] },
     async ({ teacher, pupils, pupilApis, projector, session }) => {
       const runningPupil = at(pupilApis, 1);
@@ -298,9 +298,9 @@ test.describe('A40-1 unlock and finish from the teacher panel', () => {
 
       const running = await test.step('the teacher asks to unlock; pupil 2 starts a run while the dialog is open', async () => {
         await home.unlock().click();
-        const dialog = home.confirmDialog('Відкрити рівень 2?');
+        const dialog = home.confirmDialog('Відкрити етап 2?');
         await expect(dialog).toBeVisible();
-        await expect(dialog).toContainText('Перший рівень закриється');
+        await expect(dialog).toContainText('Перший етап закриється');
         return expectStatus(await runningPupil.startAttempt(), 201, 'pupil 2 starts');
       });
 

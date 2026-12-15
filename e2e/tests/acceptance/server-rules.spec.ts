@@ -346,7 +346,7 @@ test.describe('A48-1 the client draws the texts of the world', () => {
           if (snapshot.world.observations.find((observation) => observation.key === key) === undefined) throw new Error(`no title for ${key}`);
           // the pupil's page draws the Ukrainian text of the world; the REST snapshot carries the server's English one
           const title = worldTitleUk('observations', key);
-          await expect(check.getByRole('button', { name: new RegExp(`^${escape(title)}\\s*(увімкнений|вимкнений)$`) })).toHaveCount(1);
+          await expect(check.getByRole('button', { name: new RegExp(`^${escape(title)}\\s*(увімкнено|вимкнено)$`) })).toHaveCount(1);
         }
       });
 

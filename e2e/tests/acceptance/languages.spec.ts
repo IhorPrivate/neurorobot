@@ -45,7 +45,7 @@ test.describe('E01 the whole walk-through in English', () => {
   test(
     'E01 teacher, pupil and projector in English: join, start, scored run with a decimal point, pause, projector link with lang=en',
     { tag: ['@stack', '@acceptance', '@lang'] },
-    async ({ browser, session }) => {
+    async ({ browser, session: _session }) => {
       test.setTimeout(240_000);
       const contexts: BrowserContext[] = [];
       try {
@@ -66,8 +66,28 @@ test.describe('E01 the whole walk-through in English', () => {
           await expect(teacher.locator('html')).toHaveAttribute('lang', 'en');
         });
 
-        await test.step('the pupil opens the join link with lang=en and joins with «Join»', async () => {
-          await join.open(withLang(session.joinPath, 'en'));
+        const link = await test.step('«New projector link»: the href carries lang=en', async () => {
+          await home.rotate().click();
+          await home.confirmDialog('Issue a new projector link?').waitFor();
+          await home.confirmYes().click();
+          await expect(home.screenLink()).toBeVisible();
+          await expect(home.screenLink()).toHaveAttribute('href', /[?&]lang=en(&|#|$)/);
+          return pathOf(await home.screenLink().getAttribute('href'));
+        });
+
+        const projector = await openPage(browser, contexts, devices['Desktop Chrome']);
+        const screen = new ScreenPage(projector, 'en');
+        const printed = await test.step('the link opened in a fresh context shows the lobby in English with the join URL printed', async () => {
+          await projector.goto(link);
+          await expect(projector.locator('html')).toHaveAttribute('lang', 'en');
+          const url = projector.getByText(/\/player\/join\?code=/);
+          await expect(url).toBeVisible({ timeout: WAIT.live * 5 });
+          await expect(url).toContainText('lang=en');
+          return pathOf((await url.innerText()).trim());
+        });
+
+        await test.step('the pupil opens the join URL exactly as the projector prints it (no switch touched, no lang added) and joins with «Join»', async () => {
+          await join.open(printed);
           await expect(join.heading()).toBeVisible();
           await expect(pupil.locator('html')).toHaveAttribute('lang', 'en');
           await join.join('Fox', 'Fox robot');
@@ -105,19 +125,8 @@ test.describe('E01 the whole walk-through in English', () => {
           await expect(play.pauseOverlay()).toContainText('Paused');
         });
 
-        const link = await test.step('«New projector link»: the href carries lang=en', async () => {
-          await home.rotate().click();
-          await home.confirmDialog('Issue a new projector link?').waitFor();
-          await home.confirmYes().click();
-          await expect(home.screenLink()).toBeVisible();
-          await expect(home.screenLink()).toHaveAttribute('href', /[?&]lang=en(&|#|$)/);
-          return pathOf(await home.screenLink().getAttribute('href'));
-        });
-
-        await test.step('the link opened in a fresh context shows the board «Overall» in English', async () => {
-          const projector = await openPage(browser, contexts, devices['Desktop Chrome']);
-          await projector.goto(link);
-          await expect(new ScreenPage(projector, 'en').overallTable()).toBeVisible({ timeout: WAIT.live * 5 });
+        await test.step('the same projector shows the board «Overall» in English', async () => {
+          await expect(screen.overallTable()).toBeVisible({ timeout: WAIT.live * 5 });
           await expect(projector.locator('html')).toHaveAttribute('lang', 'en');
         });
       } finally {

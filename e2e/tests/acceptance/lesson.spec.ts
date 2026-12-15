@@ -95,7 +95,7 @@ test.describe('A47-1 a whole lesson', () => {
           await expect(screen.headCount(0)).toBeVisible({ timeout: WAIT.live * 3 });
         });
 
-        await test.step('three pupils open the student link, join and press "Я готовий"', async () => {
+        await test.step('three pupils open the student link, join and press "Готово"', async () => {
           await Promise.all(
             pupilSides.map(async (side, index) => {
               const name = names[index];
@@ -107,10 +107,10 @@ test.describe('A47-1 a whole lesson', () => {
               await join.startButton().click();
               await expect(play(index).robotLine(name.robotName)).toBeVisible();
               await play(index).readyButton().click();
-              await expect(play(index).readyButton()).toHaveText('Я ще не готовий');
+              await expect(play(index).readyButton()).toHaveText('Ще не готово');
             }),
           );
-          for (const { alias } of names) await expect(home.participant(alias)).toContainText('Готовий', { timeout: WAIT.live * 3 });
+          for (const { alias } of names) await expect(home.participant(alias)).toContainText('Готово', { timeout: WAIT.live * 3 });
           await expect(screen.headCount(3)).toBeVisible({ timeout: WAIT.live * 3 });
         });
 
@@ -134,7 +134,7 @@ test.describe('A47-1 a whole lesson', () => {
 
         await test.step('the teacher opens level 2 and confirms', async () => {
           await home.unlock().click();
-          await expect(home.confirmDialog('Відкрити рівень 2?')).toBeVisible();
+          await expect(home.confirmDialog('Відкрити етап 2?')).toBeVisible();
           await home.confirmYes().click();
           for (const index of [0, 1, 2]) await expect(play(index).level('Тренер')).toBeVisible({ timeout: WAIT.live * 3 });
         });
