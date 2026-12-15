@@ -126,6 +126,29 @@ describe('playerReducer', () => {
     expect(old.snapshot?.version).toBe(7);
   });
 
+  // Red when `onFinished` lays the payload over a snapshot of the same version (the A46-1 interleaving of the finish).
+  it('T08b attempt/finished of the abort by the finish, applied after the refetch of session.finished at the same stateVersion, keeps the finalStanding of the snapshot', () => {
+    const standing = { participantCount: 4, overallPosition: 4, qualityPosition: 4, speedPosition: 4 };
+    const beforeFinish = run([loaded(running(2, { version: 8 })), step(1), step(2)]);
+    const refetched = run(
+      [loaded(aPlayerSnapshot({ version: 9, scores: { stages: [], overallScore: 0, finalStanding: standing } }))],
+      beforeFinish,
+    );
+    const aborted = finishedData({
+      stateVersion: 9,
+      attempt: anAttempt({ id: ATTEMPT_ID, status: 'ABORTED' }),
+      newBest: false,
+      coinsEarned: 0,
+      scores: { stages: [], overallScore: 0, finalStanding: null },
+    });
+
+    const after = run([{ type: 'attempt/finished', data: aborted }], refetched);
+
+    expect(after.snapshot).toBe(refetched.snapshot);
+    expect(after.snapshot?.scores.finalStanding).toEqual(standing);
+    expect(after.snapshot?.activeAttempt).toBeNull();
+  });
+
   // Red when the version comparison is dropped: a late answer of an old command would overwrite newer state.
   it('T09 state/patched is ignored when stateVersion is below the snapshot version; a patch with activeAttempt rebuilds the live attempt', () => {
     const state = run([loaded(aPlayerSnapshot())]);
