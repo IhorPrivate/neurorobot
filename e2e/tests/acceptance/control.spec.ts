@@ -269,12 +269,11 @@ test.describe('A39-3 the inspector compares across an architecture change', () =
 test.describe('A40-1 unlock and finish from the teacher panel', () => {
   test.use({ sessionStage: 1, pupilCount: 2 });
 
-  // Red when useAttemptPanel keeps a finished live attempt of another stage: the stage-1 result card stays on the Trainer level.
+  // Red when useAttemptPanel keeps a finished live attempt of another stage: the stage-1 step line and result card stay on the Trainer level.
   test(
     'A40-1 "Открыть уровень 2" switches both phones without a reload, "Завершить занятие" ends the lesson everywhere',
     { tag: ['@stack', '@acceptance', '@p40'] },
     async ({ teacher, pupils, pupilApis, projector }) => {
-      const settledPupil = at(pupilApis, 0);
       const runningPupil = at(pupilApis, 1);
       const [settledPlay, runningPlay] = pupils.map((page) => new PlayPage(page));
       if (settledPlay === undefined || runningPlay === undefined) throw new Error('two pupil pages expected');
@@ -286,9 +285,13 @@ test.describe('A40-1 unlock and finish from the teacher panel', () => {
         // comes (a card read from the history would not prove that the attempt panel drops the live attempt of another stage).
         await Promise.all([settledPlay.open(), runningPlay.open(), home.open()]);
         await expect(settledPlay.level('Архитектор')).toBeVisible();
-        const started = expectStatus(await settledPupil.startAttempt(), 201, 'pupil 1 starts');
-        await settledPupil.waitAttempt(started.attempt.id, WAIT.level1Run);
-        await expect(settledPlay.resultCard()).toBeVisible({ timeout: WAIT.level1Run });
+        // The run is started by pressing Start on the page: only then does the page hold the attempt as its live attempt, kept
+        // through every snapshot reload (playerReducer attemptFrom), which is what useAttemptPanel must drop after the unlock.
+        await expect(settledPlay.startAttempt()).toBeEnabled();
+        await settledPlay.startAttempt().click();
+        await expect(settledPlay.step(), 'the page holds the running attempt').toBeVisible({ timeout: WAIT.live });
+        await expect(settledPlay.resultCard(), 'the page holds the finished attempt').toBeVisible({ timeout: WAIT.level1Run });
+        await expect(settledPlay.step(), 'the step line of the finished stage-1 run').toBeVisible();
         await expect(home.unlock()).toBeEnabled();
       });
 
