@@ -292,6 +292,7 @@ test.describe('A40-1 unlock and finish from the teacher panel', () => {
         await expect(settledPlay.step(), 'the page holds the running attempt').toBeVisible({ timeout: WAIT.live });
         await expect(settledPlay.resultCard(), 'the page holds the finished attempt').toBeVisible({ timeout: WAIT.level1Run });
         await expect(settledPlay.step(), 'the step line of the finished stage-1 run').toBeVisible();
+        await expect(settledPlay.step()).toContainText(/^Шаг [1-9]\d*/);
         await expect(home.unlock()).toBeEnabled();
       });
 
@@ -313,6 +314,10 @@ test.describe('A40-1 unlock and finish from the teacher panel', () => {
       });
 
       await test.step('pupil 1: the stage-1 result card is gone and a clean Trainer level starts', async () => {
+        // The Map tab holds the attempt panel: look there, where the pupil would see the old run.
+        await settledPlay.openTab('Карта');
+        await expect(settledPlay.map()).toBeVisible();
+        await expect(settledPlay.attemptPanel()).toBeVisible();
         await expect(settledPlay.resultCard()).toBeHidden();
         await expect(settledPlay.step()).toBeHidden();
         await expect(settledPlay.attempts()).toHaveText('0 из 3');

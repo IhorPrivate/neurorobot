@@ -109,9 +109,9 @@ export class PlayPage {
     return this.page.getByText('Робот едет сам').first();
   }
 
-  /** The step counter «Шаг k» of a run. */
+  /** The step line «Шаг k» of a run; once a step exists the paragraph reads «Шаг k · действие», so only the beginning is matched. */
   step(): Locator {
-    return this.page.getByText(/^Шаг \d+$/);
+    return this.page.getByText(/^Шаг \d+/);
   }
 
   /** The result card of the last run; its accessible name is the headline. */
