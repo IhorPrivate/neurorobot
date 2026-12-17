@@ -12,7 +12,7 @@ variable "app" {
 variable "aws_region" {
   description = "Region of every resource."
   type        = string
-  default     = "eu-central-1"
+  default     = "eu-west-1"
 }
 
 variable "domain_name" {
