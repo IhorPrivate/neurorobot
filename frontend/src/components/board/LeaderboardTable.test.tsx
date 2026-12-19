@@ -14,7 +14,7 @@ const bodyRows = (): HTMLElement[] => {
 
 describe('LeaderboardTable', () => {
   // Red when the rows are ordered by alias instead of by place.
-  it('T60a LeaderboardTable: rows by position per table, «Предварительно»/«Итог», the highlighted row has aria-current, empty text', () => {
+  it('T60a LeaderboardTable: rows by position per table, «Попередньо»/«Підсумок», the highlighted row has aria-current, empty text', () => {
     const preliminary = render(<LeaderboardTable board={aBoard()} table="overall" highlightParticipantId="p-Anna" />);
     expect(bodyRows().map((row) => within(row).getAllByRole('cell')[1]?.textContent)).toEqual(['Zoya', 'Anna', 'Boris']);
     expect(within(bodyRows()[0] ?? document.body).getAllByRole('cell')[3]).toHaveTextContent('80,0');

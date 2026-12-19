@@ -4,6 +4,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { PrimaryButton } from '@/components/layout/PrimaryButton';
 import { JoinForm } from '@/components/player/join/JoinForm';
 import { RecoveryCodeNotice } from '@/components/player/join/RecoveryCodeNotice';
+import { LanguageSwitch } from '@/components/ui/LanguageSwitch';
 import { SHELL_TEXTS } from '@/constants/playerTexts';
 import { useJoinPage } from '@/hooks/useJoinPage';
 
@@ -19,6 +20,7 @@ export function JoinPage(): ReactElement {
           <RecoveryCodeNotice recoveryCode={vm.recoveryCode} onStart={vm.start} />
         ) : (
           <>
+            <LanguageSwitch />
             <h1 className={styles.title}>{SHELL_TEXTS.JOIN.HEADING}</h1>
             {vm.continueLine === null ? null : (
               <section className={styles.continue} aria-label={SHELL_TEXTS.JOIN.CONTINUE}>

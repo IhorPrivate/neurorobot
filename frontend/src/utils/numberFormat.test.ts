@@ -23,4 +23,15 @@ describe('numberFormat', () => {
     expect(formatPlain(-0.4, 2)).toBe('−0,40');
     expect(formatPlain(-0.001, 2)).toBe('0,00');
   });
+
+  // Red when the `separator` argument is ignored: an English page would show a comma, or a Ukrainian call with '.' a comma.
+  it('N01 formatSigned and formatPlain take the separator per call: (0.7, 2) +0,70/+0.70; (-0.4, 2) −0,40/−0.40; zero 0,00/0.00; (2.5, 1) plain 2,5/2.5; the default is the comma', () => {
+    expect([',', '.'].map((separator) => formatSigned(0.7, 2, separator))).toEqual(['+0,70', '+0.70']);
+    expect([',', '.'].map((separator) => formatSigned(-0.4, 2, separator))).toEqual(['−0,40', '−0.40']);
+    expect([',', '.'].map((separator) => formatSigned(0, 2, separator))).toEqual(['0,00', '0.00']);
+    expect([',', '.'].map((separator) => formatSigned(-0.004, 2, separator))).toEqual(['0,00', '0.00']);
+    expect([',', '.'].map((separator) => formatPlain(2.5, 1, separator))).toEqual(['2,5', '2.5']);
+    expect(formatSigned(0.7, 2)).toBe('+0,70');
+    expect(formatPlain(2.5, 1)).toBe('2,5');
+  });
 });

@@ -13,7 +13,7 @@ import { NetworkGraph } from './NetworkGraph';
 const arch = anArchitecture([4, 3, 3]);
 /** Edge input 0 -> hidden 0 is +0.7, input 1 -> hidden 0 is -0.4, every other weight is almost 0. */
 const parameters = someParameters(arch, (layer, to, from) => (layer === 0 && to === 0 ? [0.7, -0.4][from] ?? 0.03 : 0.03), 0.9);
-const TITLE = 'Сеть робота';
+const TITLE = 'Мережа робота';
 
 function renderGraph(props: Partial<NetworkGraphProps> = {}): ReturnType<typeof render> {
   const element: ReactElement = (
@@ -24,7 +24,7 @@ function renderGraph(props: Partial<NetworkGraphProps> = {}): ReturnType<typeof 
   return render(element);
 }
 
-const edgeButtons = (): HTMLElement[] => screen.queryAllByRole('button', { name: /вес/ });
+const edgeButtons = (): HTMLElement[] => screen.queryAllByRole('button', { name: /вага/ });
 
 describe('NetworkGraph', () => {
   // Red when the label is drawn without its sign, or without data-sign.
@@ -47,8 +47,8 @@ describe('NetworkGraph', () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
     renderGraph({ onSelect, selected: { kind: 'weight', edge: { layer: 0, from: 1, to: 0 } } });
-    const strong = screen.getByRole('button', { name: /вес \+0,7/ });
-    const weak = screen.getByRole('button', { name: /вес −0,4/ });
+    const strong = screen.getByRole('button', { name: /вага \+0,7/ });
+    const weak = screen.getByRole('button', { name: /вага −0,4/ });
 
     await user.click(strong);
     weak.focus();
@@ -80,7 +80,7 @@ describe('NetworkGraph', () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
     renderGraph({ onSelect });
-    const edge = screen.getByRole('button', { name: /вес \+0,7/ });
+    const edge = screen.getByRole('button', { name: /вага \+0,7/ });
     edge.focus();
 
     await user.keyboard('a');
@@ -108,7 +108,7 @@ describe('NetworkGraph', () => {
   });
 
   // Red when the view is ignored: the why view must hide the weak edges and keep the chosen action.
-  it("T44 view='why' shows only top contributions and «Выбрано» on the chosen action; full shows all edges, biases, activations; why without trace is full", () => {
+  it("T44 view='why' shows only top contributions and «Обрано» on the chosen action; full shows all edges, biases, activations; why without trace is full", () => {
     const trace = aTrace(arch, parameters);
     const { unmount } = renderGraph({ onSelect: vi.fn(), trace, view: 'why' });
 
@@ -151,7 +151,7 @@ describe('NetworkGraph', () => {
   });
 
   // Red when every edge pulses instead of the trace edges only; or a bad shape is drawn.
-  it('T46 pulse with a trace sets data-pulse on the trace edges only; mismatched parameters show «Схему сети не удалось построить»', () => {
+  it('T46 pulse with a trace sets data-pulse on the trace edges only; mismatched parameters show «Схему мережі не вдалося побудувати»', () => {
     const trace = aTrace(arch, parameters);
     const partial = { ...trace, edges: trace.edges.slice(0, 2) };
     const { container, unmount } = renderGraph({ trace: partial, pulse: true });
@@ -168,17 +168,17 @@ describe('NetworkGraph', () => {
   });
 
   // Red when the accessible name loses before and after, a changed bias is not marked, or crowded labels are not shortened.
-  it('T45c a changed weight reads +0,70 → +0,20 and says было → стало in its name; a changed bias marks its node; a crowded diff keeps the after value', () => {
+  it('T45c a changed weight reads +0,70 → +0,20 and says було → стало in its name; a changed bias marks its node; a crowded diff keeps the after value', () => {
     const one = renderGraph({ onSelect: vi.fn(), diff: aDiff() });
     expect(screen.getByText('+0,70 → +0,20')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /было → стало \+0,70 → \+0,20$/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /було → стало \+0,70 → \+0,20$/ })).toBeInTheDocument();
     one.unmount();
 
     const bias = renderGraph({
       onSelect: vi.fn(),
       diff: aDiff({ weights: [], biases: [{ layer: 0, index: 1, before: 0.5, after: 0.1, delta: -0.4 }] }),
     });
-    const node = screen.getByRole('button', { name: /^Смещение .*было → стало \+0,50 → \+0,10$/ });
+    const node = screen.getByRole('button', { name: /^Зсув .*було → стало \+0,50 → \+0,10$/ });
     expect(node).toHaveAttribute('data-changed', 'true');
     expect(bias.container.querySelectorAll('circle[data-changed="true"]')).toHaveLength(1);
     bias.unmount();
@@ -271,7 +271,7 @@ describe('NetworkGraph', () => {
 
       Reflect.deleteProperty(SVGSVGElement.prototype, 'getScreenCTM');
       vi.unstubAllGlobals();
-      fireEvent.click(screen.getAllByRole('button', { name: /вес/ })[5] ?? svg);
+      fireEvent.click(screen.getAllByRole('button', { name: /вага/ })[5] ?? svg);
       expect(onSelect).toHaveBeenCalledWith({ kind: 'weight', edge: { layer: 0, from: 1, to: 1 } });
       unmount();
 

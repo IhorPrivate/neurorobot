@@ -5,6 +5,7 @@ import { expect, test } from '../../fixtures/roles';
 import type { ModelDiffResponse, ModelDto, ModelHistory } from '../../fixtures/types';
 import { AdminHomePage } from '../../pages/AdminHomePage';
 import { PlayPage } from '../../pages/PlayPage';
+import { worldTitleUk } from '../../support/language';
 import { POLL, WAIT } from '../../support/poll';
 
 /*
@@ -12,7 +13,7 @@ import { POLL, WAIT } from '../../support/poll';
  * Numbers on screen: `formatPlain` / `formatSigned` of frontend/src/utils/numberFormat.ts (decimal comma, U+2212).
  */
 
-const ACTION_TITLES = ['Forward', 'Left', 'Right'] as const;
+const ACTION_TITLES = ['Вперед', 'Ліворуч', 'Праворуч'] as const;
 
 function plain(value: number): string {
   const text = Math.abs(value).toFixed(2).replace('.', ',');
@@ -44,7 +45,7 @@ async function expectTrained(play: PlayPage, pupil: PupilApi, finishedBefore: st
       { intervals: [...POLL.intervals], timeout: WAIT.job, message: 'the server finishes the job (the alerts are what the page told the pupil)' },
     )
     .toMatchObject({ job: 'COMPLETED' });
-  await expect(play.trainingStatus('Обучение завершено')).toBeVisible({ timeout: WAIT.live * 2 });
+  await expect(play.trainingStatus('Навчання завершено')).toBeVisible({ timeout: WAIT.live * 2 });
 }
 
 test.describe('A34-1 level 2 by hand', () => {
@@ -59,7 +60,7 @@ test.describe('A34-1 level 2 by hand', () => {
     if (page === undefined || pupil === undefined) throw new Error('no pupil');
     const play = new PlayPage(page);
     await play.open();
-    await play.openTab('Мозг');
+    await play.openTab('Мозок');
 
     const before = expectStatus(await pupil.get<ModelDto>('/player/model'), 200, 'GET /player/model');
     const keys = before.architecture.observationKeys;
@@ -69,12 +70,12 @@ test.describe('A34-1 level 2 by hand', () => {
     const saved = tensor.values[from] ?? 0; // row 0 is MOVE_FORWARD
     const target = saved >= 0 ? -0.9 : 0.9;
 
-    await test.step('the weight "Finish in front -> Forward" is set with the editor and saved', async () => {
+    await test.step('the weight "Фініш попереду -> Вперед" is set with the editor and saved', async () => {
       await expect(play.weightLab()).toBeVisible();
-      await play.setWeight('Finish in front', 'Forward', target);
-      await expect(play.draft()).toHaveText('Несохранённых изменений нет');
-      await expect(play.version(/Веса изменены вручную/)).toBeVisible();
-      await page.getByRole('button', { name: 'Закрыть' }).click();
+      await play.setWeight('Фініш попереду', 'Вперед', target);
+      await expect(play.draft()).toHaveText('Незбережених змін немає');
+      await expect(play.version(/Ваги змінено вручну/)).toBeVisible();
+      await page.getByRole('button', { name: 'Закрити' }).click();
     });
 
     const edited = await test.step('the server holds the value and one MANUAL_WEIGHTS version', async () => {
@@ -92,12 +93,12 @@ test.describe('A34-1 level 2 by hand', () => {
     await test.step('the static check shows the new arithmetic', async () => {
       const observation = keys.map((key) => (key === 'goal_ahead' ? 1 : 0));
       const expected = forward(paramsOf(edited), observation);
-      await play.sensor('Finish in front').click();
+      await play.sensor('Фініш попереду').click();
       await play.check().click();
       await expect(play.checkScores()).toHaveText(ACTION_TITLES.map((title, index) => `${title}: ${plain(expected[index] ?? 0)}`));
     });
 
-    await test.step('after training "Что изменилось в весах" matches the diff of the trained version', async () => {
+    await test.step('after training "Що змінилося у вагах" matches the diff of the trained version', async () => {
       await play.startTraining().click();
       await expectTrained(play, pupil);
       await expect(play.weightChanges()).toBeVisible();
@@ -117,10 +118,10 @@ test.describe('A34-1 level 2 by hand', () => {
       expect(diff.comparable).toBe(true);
       expect(diff.changedCount).toBeGreaterThan(0);
 
-      await expect(page.getByText(`Изменено значений: ${String(diff.changedCount)}`)).toBeVisible();
+      await expect(page.getByText(`Змінено значень: ${String(diff.changedCount)}`)).toBeVisible();
       const biggest = [...diff.weights].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))[0];
       if (biggest === undefined) throw new Error('the diff lists no weight');
-      await expect(page.getByRole('img', { name: 'Схема робота: что изменилось после обучения' })).toContainText(signed(biggest.after));
+      await expect(page.getByRole('img', { name: 'Схема робота: що змінилося після навчання' })).toContainText(signed(biggest.after));
     });
   });
 });
@@ -141,20 +142,20 @@ test.describe('A34-2 no reload between actions', () => {
 
     await test.step('the first run settles and the start button is back with 2 runs left', async () => {
       await play.startAttempt().click();
-      await expect(play.resultCard()).toContainText('Робот дошёл до финиша!', { timeout: WAIT.level2Run });
-      await expect(play.startAttempt()).toHaveText('Запустить зачёт (осталось 2)');
+      await expect(play.resultCard()).toContainText('Робот дійшов до фінішу!', { timeout: WAIT.level2Run });
+      await expect(play.startAttempt()).toHaveText('Запустити залік (залишилося 2)');
       await expect(play.startAttempt()).toBeEnabled();
       await expect(play.running()).toHaveCount(0);
     });
 
     await test.step('a training job finishes and both training and the weight lab are usable again', async () => {
-      await play.openTab('Мозг');
+      await play.openTab('Мозок');
       await expect(play.startTraining()).toBeEnabled();
       await play.startTraining().click();
       await expectTrained(play, pupil);
       await expect(play.startTraining()).toBeEnabled();
 
-      await play.selectEdge('Finish in front', 'Forward');
+      await play.selectEdge('Фініш попереду', 'Вперед');
       await expect(play.editor()).toBeVisible();
       await expect(play.weightSlider()).toBeEnabled();
     });
@@ -176,11 +177,11 @@ test.describe('A34-3 compare across a sensor purchase', () => {
 
     const play = new PlayPage(page);
     await play.open();
-    await play.openTab('Мозг');
-    await play.compare(new RegExp(`Версия ${String(earlier.revision)}(?!\\d)`)).click();
+    await play.openTab('Мозок');
+    await play.compare(new RegExp(`Версія ${String(earlier.revision)}(?!\\d)`)).click();
 
-    await expect(play.compareSummary(/Эти версии сравнить по весам нельзя/)).toBeVisible();
-    await expect(page.getByText('Веса не изменились')).toHaveCount(0);
+    await expect(play.compareSummary(/Ці версії не можна порівняти за вагами/)).toBeVisible();
+    await expect(page.getByText('Ваги не змінилися')).toHaveCount(0);
 
     const diff = expectStatus(await pupil.get<ModelDiffResponse>(`/player/model/diff?from=${earlier.id}`), 200, 'GET /player/model/diff');
     expect(diff.comparable).toBe(false);
@@ -203,29 +204,30 @@ test.describe('A35-1 three strategies', () => {
     const play = new PlayPage(page);
     await play.open();
 
-    await test.step('level 1 offers only "Исследователь"', async () => {
-      await play.openTab('Мозг');
+    await test.step('level 1 offers only "Дослідник"', async () => {
+      await play.openTab('Мозок');
       await expect(play.strategies()).toHaveCount(3);
-      await expect(play.strategy('Исследователь')).toBeEnabled();
-      await expect(play.strategy('Осторожный')).toBeDisabled();
-      await expect(play.strategy('Ориентированный на награду')).toBeDisabled();
+      await expect(play.strategy('Дослідник')).toBeEnabled();
+      await expect(play.strategy('Обережний')).toBeDisabled();
+      await expect(play.strategy('Шукач винагород')).toBeDisabled();
     });
 
     await test.step('level 2 offers three, each with the description of the world', async () => {
       expectStatus(await teacherApi.command(session.sessionId, 'unlock'), 200, 'unlock level 2');
       await expect(play.level('Тренер')).toBeVisible();
-      await play.openTab('Мозг');
-      await expect(play.strategy('Исследователь')).toBeEnabled();
-      await expect(play.strategy('Осторожный')).toBeEnabled();
-      await expect(play.strategy('Ориентированный на награду')).toBeEnabled();
+      await play.openTab('Мозок');
+      await expect(play.strategy('Дослідник')).toBeEnabled();
+      await expect(play.strategy('Обережний')).toBeEnabled();
+      await expect(play.strategy('Шукач винагород')).toBeEnabled();
       const world = (await first.snapshot()).world;
       expect(world.strategies).toHaveLength(3);
-      for (const strategy of world.strategies) await expect(page.getByText(strategy.description, { exact: true })).toBeVisible();
+      // the page shows the Ukrainian text of the world; the REST snapshot carries the server's English one
+      for (const strategy of world.strategies) await expect(page.getByText(worldTitleUk('strategies', strategy.strategy), { exact: true })).toBeVisible();
     });
 
-    await test.step('pupil 1 trains "Short training" with the explorer through the UI, pupils 2 and 3 through REST', async () => {
-      await play.pack(/Short training/).check();
-      await play.strategy('Исследователь').check();
+    await test.step('pupil 1 trains "Коротке навчання" with the explorer through the UI, pupils 2 and 3 through REST', async () => {
+      await play.pack(/Коротке навчання/).check();
+      await play.strategy('Дослідник').check();
       await play.startTraining().click();
       await expectTrained(play, first);
 
@@ -264,7 +266,7 @@ test.describe('A35-1 three strategies', () => {
 
       const home = new AdminHomePage(teacher);
       await home.open();
-      for (const label of ['Исследователь', 'Осторожный', 'Ориентированный на награду']) {
+      for (const label of ['Дослідник', 'Обережний', 'Шукач винагород']) {
         await expect(home.analyticsLine(label)).toHaveText(new RegExp(`${label}\\s*1$`), { timeout: WAIT.live * 3 });
       }
     });

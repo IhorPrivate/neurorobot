@@ -32,7 +32,7 @@ const robotTransform = (container: HTMLElement): string => container.querySelect
 
 describe('ReplayControls', () => {
   // Red when onSeek ignores its argument: the position text and the robot would not move to step 2.
-  it('T55 useReplayPlayer + ReplayControls + GameMap: seeking to step 2 moves the robot to the cell of step 2 and shows «Шаг 2 из N»', async () => {
+  it('T55 useReplayPlayer + ReplayControls + GameMap: seeking to step 2 moves the robot to the cell of step 2 and shows «Крок 2 з N»', async () => {
     const user = userEvent.setup();
     const { container } = render(<Replay />);
     expect(robotTransform(container)).toBe('translate(0px, 192px)');
@@ -91,10 +91,10 @@ describe('ReplayControls', () => {
   });
 
   // Red when the group is named by the text of the play button.
-  it('T56d the replay group is named «Управление повтором», not by the play button text', () => {
+  it('T56d the replay group is named «Керування повтором», not by the play button text', () => {
     render(<ReplayControls index={0} total={3} playing={false} onPlay={vi.fn()} onPause={vi.fn()} onSeek={vi.fn()} />);
 
-    expect(UI_TEXTS.REPLAY.CONTROLS).toBe('Управление повтором');
+    expect(UI_TEXTS.REPLAY.CONTROLS).toBe('Керування повтором');
     expect(screen.getByRole('group', { name: UI_TEXTS.REPLAY.CONTROLS })).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: UI_TEXTS.REPLAY.PLAY })).not.toBeInTheDocument();
   });

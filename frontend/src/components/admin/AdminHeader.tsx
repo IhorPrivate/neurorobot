@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { NavLink } from 'react-router';
 
+import { LanguageSwitch } from '@/components/ui/LanguageSwitch';
 import { ADMIN_TEXTS } from '@/constants/adminTexts';
 import type { AdminNavLink } from '@/hooks/useAdminFrame';
 
@@ -15,7 +16,7 @@ export interface AdminHeaderProps {
   logoutError?: string | null;
 }
 
-/** Header of the guarded tree: title, the two sections, the teacher's name and the logout button. */
+/** Header of the guarded tree: title, the two sections, the teacher's name, the language switch and the logout button. */
 export function AdminHeader({ username, links, onLogout, logoutError = null }: AdminHeaderProps): ReactElement {
   return (
     <div className={styles.header}>
@@ -28,6 +29,7 @@ export function AdminHeader({ username, links, onLogout, logoutError = null }: A
         ))}
       </nav>
       <span className={styles.user}>{username}</span>
+      <LanguageSwitch />
       <button type="button" className={styles.logout} onClick={onLogout}>
         {ADMIN_TEXTS.FRAME.LOGOUT}
       </button>

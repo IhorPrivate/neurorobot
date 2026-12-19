@@ -20,6 +20,7 @@ import { aDashboard, aMe, aProblem, aSessionOf, aSummary, aWorldSummary } from '
 import { lastFakeClient, resetFakeRealtime } from '@/test/fakes/fakeRealtime';
 import { deferred, renderAdmin } from '@/test/renderAdmin';
 import { anEvent } from '@/test/uiKitBuilders';
+import { qrMatrix, qrPath } from '@/utils/qrMatrix';
 
 vi.mock('@/services/realtimeClient', async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>();
@@ -49,6 +50,8 @@ vi.mock('@/services/worldService', () => ({ listWorlds: vi.fn() }));
 const LOBBY = aSessionOf(5, { status: 'LOBBY', startedAt: null, stage: 0 });
 const ACTIVE = aSessionOf(5, { stage: 1 });
 const LINK = { sessionId: 's1', screenUrl: 'https://neurorobot.test/screen/s1#token=SECRET', screenToken: 'SECRET' };
+/** The link as the teacher sees it: the server's URL with the teacher's language before the fragment. */
+const SHOWN = 'https://neurorobot.test/screen/s1?lang=uk#token=SECRET';
 
 /** What the fake server holds: the dashboard answer follows it. */
 let server = LOBBY;
@@ -57,7 +60,7 @@ beforeEach(() => {
   resetFakeRealtime();
   server = LOBBY;
   vi.mocked(getAdminMe).mockResolvedValue(aMe());
-  vi.mocked(listWorlds).mockResolvedValue({ items: [aWorldSummary(), aWorldSummary({ worldKey: 'maze', title: 'Лабиринт' })] });
+  vi.mocked(listWorlds).mockResolvedValue({ items: [aWorldSummary(), aWorldSummary({ worldKey: 'maze', title: 'Лабіринт' })] });
   vi.mocked(listAdminSessions).mockResolvedValue({ items: [] });
   vi.mocked(getAdminDashboard).mockImplementation(() => Promise.resolve(aDashboard({ session: server })));
 });
@@ -85,12 +88,12 @@ describe('SessionPanel creation', () => {
     });
     renderAdmin('/admin');
 
-    expect(await screen.findByRole('radio', { name: /Робот-исследователь/ })).toBeChecked();
-    expect(screen.getByRole('radio', { name: /Лабиринт/ })).not.toBeChecked();
-    expect(screen.getAllByText(ADMIN_TEXTS.PANEL.LEVELS(['Архитектор', 'Тренер']))).toHaveLength(2);
+    expect(await screen.findByRole('radio', { name: /Робот-дослідник/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /Лабіринт/ })).not.toBeChecked();
+    expect(screen.getAllByText(ADMIN_TEXTS.PANEL.LEVELS(['Архітектор', 'Тренер']))).toHaveLength(2);
     expect(screen.getByText(ADMIN_TEXTS.PANEL.DURATION)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('radio', { name: /Лабиринт/ }));
+    await user.click(screen.getByRole('radio', { name: /Лабіринт/ }));
     await user.click(button(ADMIN_TEXTS.PANEL.CREATE));
     await waitFor(() => { expect(lastFakeClient()).toBeDefined(); });
     act(() => { lastFakeClient().setStatus('online'); });
@@ -103,7 +106,7 @@ describe('SessionPanel creation', () => {
     const user = userEvent.setup();
     vi.mocked(createSession).mockRejectedValue(aProblem('ACTIVE_SESSION_EXISTS', 409));
     renderAdmin('/admin');
-    await screen.findByRole('radio', { name: /Лабиринт/ });
+    await screen.findByRole('radio', { name: /Лабіринт/ });
     await user.click(button(ADMIN_TEXTS.PANEL.CREATE));
     expect(await screen.findByText(ADMIN_TEXTS.PROBLEM.ACTIVE_SESSION_EXISTS)).toBeInTheDocument();
   });
@@ -133,21 +136,21 @@ describe('SessionPanel creation', () => {
   });
 
   // Red when the link is read from the dashboard instead of the create answer.
-  it('T44 the screen link shows once after create; «Скрыть» removes it; a fresh mount shows only rotate', async () => {
+  it('T44 the screen link shows once after create; «Сховати» removes it; a fresh mount shows only rotate', async () => {
     const user = userEvent.setup();
     vi.mocked(createSession).mockImplementation(() => {
       vi.mocked(listAdminSessions).mockResolvedValue({ items: [aSummary(LOBBY)] });
       return Promise.resolve({ session: LOBBY, joinUrl: 'u', screenUrl: LINK.screenUrl, screenToken: LINK.screenToken });
     });
     const first = renderAdmin('/admin');
-    await screen.findByRole('radio', { name: /Робот-исследователь/ });
+    await screen.findByRole('radio', { name: /Робот-дослідник/ });
     await user.click(button(ADMIN_TEXTS.PANEL.CREATE));
     await waitFor(() => { expect(lastFakeClient()).toBeDefined(); });
     act(() => { lastFakeClient().setStatus('online'); });
 
-    expect(await screen.findByRole('link', { name: LINK.screenUrl })).toHaveAttribute('href', LINK.screenUrl);
+    expect(await screen.findByRole('link', { name: SHOWN })).toHaveAttribute('href', SHOWN);
     await user.click(button(ADMIN_TEXTS.JOIN.HIDE));
-    expect(screen.queryByRole('link', { name: LINK.screenUrl })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: SHOWN })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: ADMIN_TEXTS.JOIN.ROTATE })).toBeEnabled();
     first.unmount();
 
@@ -155,6 +158,28 @@ describe('SessionPanel creation', () => {
     await openSession(LOBBY);
     expect(screen.queryByText(ADMIN_TEXTS.JOIN.SCREEN_LINK)).not.toBeInTheDocument();
     expect(screen.queryByText(new RegExp(LINK.screenToken))).not.toBeInTheDocument();
+  });
+
+  // Red when the hook passes the server URL unchanged (`screenLink?.screenUrl ?? null`): the projector would open in its own stored language.
+  it('K01 after «Створити заняття» the projector link has ?lang=uk before #token=; the token is unchanged; rotate gives the same form', async () => {
+    const user = userEvent.setup();
+    vi.mocked(createSession).mockImplementation(() => {
+      vi.mocked(listAdminSessions).mockResolvedValue({ items: [aSummary(LOBBY)] });
+      return Promise.resolve({ session: LOBBY, joinUrl: 'u', screenUrl: LINK.screenUrl, screenToken: LINK.screenToken });
+    });
+    vi.mocked(rotateScreenToken).mockResolvedValueOnce({ ...LINK, screenUrl: 'https://neurorobot.test/screen/s1#token=NEW' });
+    renderAdmin('/admin');
+    await screen.findByRole('radio', { name: /Робот-дослідник/ });
+    await user.click(button(ADMIN_TEXTS.PANEL.CREATE));
+    await waitFor(() => { expect(lastFakeClient()).toBeDefined(); });
+    act(() => { lastFakeClient().setStatus('online'); });
+
+    expect(await screen.findByRole('link', { name: /token=SECRET/ })).toHaveAttribute('href', 'https://neurorobot.test/screen/s1?lang=uk#token=SECRET');
+
+    await user.click(button(ADMIN_TEXTS.JOIN.ROTATE));
+    const dialog = await screen.findByRole('dialog', { name: ADMIN_TEXTS.CONFIRM.ROTATE_TITLE });
+    await user.click(within(dialog).getByRole('button', { name: ADMIN_TEXTS.CONFIRM.YES }));
+    expect(await screen.findByRole('link', { name: /token=NEW/ })).toHaveAttribute('href', 'https://neurorobot.test/screen/s1?lang=uk#token=NEW');
   });
 });
 
@@ -165,11 +190,21 @@ describe('SessionPanel live', () => {
 
     expect(screen.getByText('ABC234')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: ADMIN_TEXTS.JOIN.QR_LABEL })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'https://neurorobot.test/player/join?code=ABC234' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'https://neurorobot.test/player/join?code=ABC234&lang=uk' })).toBeInTheDocument();
     expect(screen.getByText(ADMIN_TEXTS.PANEL.STATUS_LOBBY)).toBeInTheDocument();
     expect(button(ADMIN_TEXTS.CONTROLS.START)).toBeEnabled();
     expect(screen.queryByRole('button', { name: ADMIN_TEXTS.CONTROLS.PAUSE })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: ADMIN_TEXTS.CONTROLS.UNLOCK })).not.toBeInTheDocument();
+  });
+
+  // Red when the panel shows the server's join URL (`joinUrl: dashboard.joinUrl`): the pupil would open the page in the default language.
+  it('J02 LOBBY: the link text, its href and the QR hold the join URL with lang=uk', async () => {
+    await openSession(LOBBY);
+    const expected = 'https://neurorobot.test/player/join?code=ABC234&lang=uk';
+
+    const link = screen.getByRole('link', { name: expected });
+    expect(link).toHaveAttribute('href', expected);
+    expect(screen.getByRole('img', { name: ADMIN_TEXTS.JOIN.QR_LABEL }).querySelector('path')?.getAttribute('d')).toBe(qrPath(qrMatrix(expected)));
   });
 
   it('T45b start sends the command and the panel shows the running stage', async () => {
@@ -226,16 +261,16 @@ describe('SessionPanel live', () => {
   it('T48 pause with a message sends it; the paused state shows resume; an emitted session.resumed brings pause back', async () => {
     const user = userEvent.setup();
     vi.mocked(pauseSession).mockImplementation(() => {
-      server = aSessionOf(6, { paused: true, pauseMessage: 'Тише' });
+      server = aSessionOf(6, { paused: true, pauseMessage: 'Тихіше' });
       return Promise.resolve(server);
     });
     await openSession(ACTIVE);
 
-    await user.type(screen.getByLabelText(ADMIN_TEXTS.CONTROLS.PAUSE_MESSAGE), 'Тише');
+    await user.type(screen.getByLabelText(ADMIN_TEXTS.CONTROLS.PAUSE_MESSAGE), 'Тихіше');
     await user.click(button(ADMIN_TEXTS.CONTROLS.PAUSE));
-    expect(pauseSession).toHaveBeenCalledWith('s1', expect.objectContaining({ message: 'Тише', expectedStateVersion: 5 }));
+    expect(pauseSession).toHaveBeenCalledWith('s1', expect.objectContaining({ message: 'Тихіше', expectedStateVersion: 5 }));
     expect(await screen.findByRole('button', { name: ADMIN_TEXTS.CONTROLS.RESUME })).toBeEnabled();
-    expect(screen.getByText('Тише', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.getByText('Тихіше', { selector: 'p' })).toBeInTheDocument();
     expect(screen.getByText(new RegExp(ADMIN_TEXTS.PANEL.STATUS_PAUSED))).toBeInTheDocument();
 
     // The refetch a session event starts is held back, so only the event itself can bring the button back.

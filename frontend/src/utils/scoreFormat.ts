@@ -1,27 +1,31 @@
 import { UI_TEXTS } from '@/constants/uiTexts';
+import { DECIMAL_SEPARATOR } from '@/utils/language';
 
 const MINUS = '−';
 
 /**
- * Score for display: one decimal, comma separator.
+ * Score for display: one decimal, decimal separator of the language.
  *
  * @param value - score, or null when there is none yet
+ * @param separator - decimal separator, default that of the interface language
  * @returns for example `72,5`; the dash text for null or a non-finite number
  */
-export function formatScore(value: number | null): string {
+export function formatScore(value: number | null, separator: string = DECIMAL_SEPARATOR): string {
   if (value === null || !Number.isFinite(value)) return UI_TEXTS.BOARD.NO_SCORE;
-  return value.toFixed(1).replace('.', ',');
+  return value.toFixed(1).replace('.', separator);
 }
 
 /**
  * Reward for display, always with its sign: `+1,25`, `−0,40`, `0,00`.
  *
  * @param value - reward
- * @returns two decimals, comma separator, U+2212 for a negative value
+ * @param separator - decimal separator, default that of the interface language
+ * @returns two decimals, the separator, U+2212 for a negative value
  */
-export function formatReward(value: number): string {
-  const text = Math.abs(value).toFixed(2).replace('.', ',');
-  if (Number(text.replace(',', '.')) === 0) return '0,00';
+export function formatReward(value: number, separator: string = DECIMAL_SEPARATOR): string {
+  const fixed = Math.abs(value).toFixed(2);
+  const text = fixed.replace('.', separator);
+  if (Number(fixed) === 0) return text;
   return `${value < 0 ? MINUS : '+'}${text}`;
 }
 

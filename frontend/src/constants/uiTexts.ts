@@ -1,70 +1,25 @@
+import { LANGUAGE } from '@/utils/language';
+
 import type { RobotState } from '@/types/scene';
+
+import * as en from './texts/en/uiTexts';
+import type { TextShape } from './texts/shape';
+import * as uk from './texts/uk/uiTexts';
+
+const D = LANGUAGE === 'en' ? en : uk;
 
 /** Tabs of the player screen: map, the robot's brain, history of attempts. */
 export const PLAYER_TABS = [
-  { id: 'map', label: 'Карта' },
-  { id: 'brain', label: 'Мозг' },
-  { id: 'history', label: 'История' },
+  { id: 'map', label: D.PLAYER_TAB_LABELS.map },
+  { id: 'brain', label: D.PLAYER_TAB_LABELS.brain },
+  { id: 'history', label: D.PLAYER_TAB_LABELS.history },
 ] as const;
 
 /** Id of a player tab. */
 export type PlayerTabId = (typeof PLAYER_TABS)[number]['id'];
 
 /** Text label of every robot state; shown as text, never only as colour or animation. */
-export const ROBOT_STATES = {
-  IDLE: 'Ждёт',
-  THINKING: 'Думает',
-  MOVING: 'Едет',
-  SUCCESS: 'Получилось!',
-  MISTAKE: 'Нейросеть попробовала другой маршрут',
-  TRAINING: 'Учится',
-  PAUSED: 'Пауза',
-} as const satisfies Record<RobotState, string>;
+export const ROBOT_STATES: Record<RobotState, string> = D.ROBOT_STATES;
 
-/** Russian texts of the map, replay, layout and board components. */
-export const UI_TEXTS = {
-  MAP: {
-    WALL: 'Стена',
-    HAZARD: 'Опасная зона',
-    BONUS: 'Бонус',
-    BONUS_TAKEN: 'Бонус собран',
-    GOAL: 'Финиш',
-    START: 'Старт',
-    MAP_INVALID: 'Карта недоступна',
-  },
-  REPLAY: {
-    /** Accessible name of the replay controls group. */
-    CONTROLS: 'Управление повтором',
-    PLAY: 'Воспроизвести',
-    PAUSE: 'Пауза',
-    PREV: 'Предыдущий шаг',
-    NEXT: 'Следующий шаг',
-    INITIAL: 'Начало',
-    /** `Шаг {k} из {n}`. */
-    STEP: (k: number, n: number): string => `Шаг ${String(k)} из ${String(n)}`,
-  },
-  COMMON: {
-    CLOSE: 'Закрыть',
-    PENDING: 'Подождите…',
-  },
-  BOARD: {
-    PRELIMINARY: 'Предварительно',
-    FINAL: 'Итог',
-    OVERALL: 'Общий рейтинг',
-    QUALITY: 'Качество',
-    SPEED: 'Скорость',
-    EMPTY: 'Пока нет результатов',
-    COLUMN_PLACE: 'Место',
-    COLUMN_PLAYER: 'Игрок',
-    COLUMN_ROBOT: 'Робот',
-    COLUMN_SCORE: 'Баллы',
-    NO_SCORE: '—',
-    QR_HINT: 'Наведите камеру телефона',
-  },
-  CHART: {
-    MEAN_REWARD: 'Средняя награда',
-    SUCCESS_RATE: 'Доля успехов',
-    EPISODE: 'Эпизод',
-    NO_DATA: 'Обучение ещё не началось',
-  },
-} as const;
+/** Texts of the map, replay, layout and board components. */
+export const UI_TEXTS: TextShape<typeof uk.UI_TEXTS> = D.UI_TEXTS;

@@ -37,7 +37,7 @@ async function mount(screenSession: ScreenSessionResponse, board: LeaderboardVie
   act(() => { lastFakeClient().setStatus('online'); });
 }
 
-const overallTable = () => screen.getByRole('table', { name: /Общий рейтинг/ });
+const overallTable = () => screen.getByRole('table', { name: /Загальний рейтинг/ });
 const bodyRows = (table: HTMLElement) => within(table).getAllByRole('row').slice(1);
 const aliases = (table: HTMLElement) => bodyRows(table).map((row) => within(row).getAllByRole('cell')[1]?.textContent);
 
@@ -60,12 +60,12 @@ describe('ScreenPage', () => {
   it('T30 lobby: QR code, code, head count, world title, waiting text, join URL; no buttons', async () => {
     await mount(aScreenSession('LOBBY'), null);
 
-    expect(await screen.findByRole('img', { name: 'QR-код для входа в игру' })).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: 'QR-код для входу в гру' })).toBeInTheDocument();
     expect(screen.getByText('ABC234')).toBeInTheDocument();
-    expect(screen.getByText('Подключились: 3')).toBeInTheDocument();
-    expect(screen.getByText('Робот-лабиринт')).toBeInTheDocument();
-    expect(screen.getByText('Ждём начала занятия')).toBeInTheDocument();
-    expect(screen.getByText('https://neurorobot.example/player/join?code=ABC234')).toBeInTheDocument();
+    expect(screen.getByText('Підключилися: 3')).toBeInTheDocument();
+    expect(screen.getByText('Робот-лабіринт')).toBeInTheDocument();
+    expect(screen.getByText('Чекаємо на початок заняття')).toBeInTheDocument();
+    expect(screen.getByText('https://neurorobot.example/player/join?code=ABC234&lang=uk')).toBeInTheDocument();
     expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
 
@@ -73,30 +73,30 @@ describe('ScreenPage', () => {
   it('T31 active: three tables, 10 overall rows per page, paging every 10 s, nominations cut to 5', async () => {
     await mount(aScreenSession('ACTIVE'), aLongBoard(25));
 
-    expect(await screen.findByText('Страница 1 из 3')).toBeInTheDocument();
-    expect(screen.getByRole('table', { name: /Качество/ })).toBeInTheDocument();
-    expect(screen.getByRole('table', { name: /Скорость/ })).toBeInTheDocument();
-    expect(screen.getAllByText('Предварительно')).toHaveLength(3);
-    expect(screen.getByText('Этап 1 — Архитектор')).toBeInTheDocument();
+    expect(await screen.findByText('Сторінка 1 з 3')).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: /Якість/ })).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: /Швидкість/ })).toBeInTheDocument();
+    expect(screen.getAllByText('Попередньо')).toHaveLength(3);
+    expect(screen.getByText('Етап 1 — Архітектор')).toBeInTheDocument();
     expect(aliases(overallTable())).toEqual(Array.from({ length: 10 }, (_v, i) => `P${String(i + 1)}`));
-    expect(bodyRows(screen.getByRole('table', { name: /Качество/ })).length).toBeLessThanOrEqual(5);
+    expect(bodyRows(screen.getByRole('table', { name: /Якість/ })).length).toBeLessThanOrEqual(5);
 
     await act(() => vi.advanceTimersByTimeAsync(10_500));
 
-    expect(await screen.findByText('Страница 2 из 3')).toBeInTheDocument();
+    expect(await screen.findByText('Сторінка 2 з 3')).toBeInTheDocument();
     expect(aliases(overallTable())).toEqual(Array.from({ length: 10 }, (_v, i) => `P${String(i + 11)}`));
   });
 
   // Red when the banner stays after the resume, or the message is rendered as HTML.
   it('T32 pause shows the banner with the literal message; resume removes it and keeps the board', async () => {
     await mount(aScreenSession('ACTIVE'), aLongBoard(3));
-    await screen.findByRole('table', { name: /Общий рейтинг/ });
+    await screen.findByRole('table', { name: /Загальний рейтинг/ });
     const topic = `/topic/session.${SESSION_ID}`;
 
-    server.screen = aScreenSession('ACTIVE', { session: { version: 6, paused: true, pauseMessage: '<b>Смотрим</b>' } });
+    server.screen = aScreenSession('ACTIVE', { session: { version: 6, paused: true, pauseMessage: '<b>Дивимось</b>' } });
     act(() => { lastFakeClient().emit(topic, anEvent('session.paused', 6, { session: server.screen.session })); });
     expect(await screen.findByText('Пауза')).toBeInTheDocument();
-    expect(screen.getByText('<b>Смотрим</b>')).toBeInTheDocument();
+    expect(screen.getByText('<b>Дивимось</b>')).toBeInTheDocument();
     expect(document.querySelector('b')).toBeNull();
 
     server.screen = aScreenSession('ACTIVE', { session: { version: 7 } });
@@ -110,38 +110,38 @@ describe('ScreenPage', () => {
     const overall = [aBoardRow(1, 'Anna', 90), aBoardRow(1, 'Boris', 90), aBoardRow(3, 'Cleo', 70)];
     await mount(aScreenSession('FINISHED'), aLongBoard(3, { overall, final: true, preliminary: false }));
 
-    const podium = (await screen.findByRole('heading', { name: 'Победители' })).closest('section') ?? document.body;
+    const podium = (await screen.findByRole('heading', { name: 'Переможці' })).closest('section') ?? document.body;
     expect(within(podium).getByText('Anna')).toBeInTheDocument();
     expect(within(podium).getByText('Boris')).toBeInTheDocument();
     expect(within(podium).getByText('Cleo')).toBeInTheDocument();
-    expect(screen.getAllByText('Итог').length).toBeGreaterThan(0);
-    expect(screen.queryByText('Подводим итоги…')).not.toBeInTheDocument();
-    expect(within(podium).getByRole('img', { name: 'Robot Anna: Получилось!' })).toBeInTheDocument();
-    expect(within(podium).queryByText('Ждёт')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Підсумок').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Підбиваємо підсумки…')).not.toBeInTheDocument();
+    expect(within(podium).getByRole('img', { name: 'Robot Anna: Вийшло!' })).toBeInTheDocument();
+    expect(within(podium).queryByText('Чекає')).not.toBeInTheDocument();
   });
 
   // Red when `completedStages > 0` is dropped (0.000 pupils on the podium) or the section renders for an empty podium.
   it('FT-11 finished: no successful pupil shows no podium', async () => {
     const none = Array.from({ length: 5 }, (_v, i) => ({ ...aBoardRow(1, `Z${String(i)}`, 0), completedStages: 0 }));
     await mount(aScreenSession('FINISHED'), aLongBoard(5, { overall: none, final: true, preliminary: false }));
-    expect((await screen.findAllByText('Итог')).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('heading', { name: 'Победители' })).not.toBeInTheDocument();
+    expect((await screen.findAllByText('Підсумок')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('heading', { name: 'Переможці' })).not.toBeInTheDocument();
   });
 
   it('FT-11b one successful pupil gives one podium card with that alias', async () => {
     const overall = [aBoardRow(1, 'Anna', 90), ...Array.from({ length: 4 }, (_v, i) => ({ ...aBoardRow(2, `Z${String(i)}`, 0), completedStages: 0 }))];
     await mount(aScreenSession('FINISHED'), aLongBoard(5, { overall, final: true, preliminary: false }));
 
-    const podium = (await screen.findByRole('heading', { name: 'Победители' })).closest('section') ?? document.body;
+    const podium = (await screen.findByRole('heading', { name: 'Переможці' })).closest('section') ?? document.body;
     expect(within(podium).getAllByRole('listitem')).toHaveLength(1);
     expect(within(podium).getByText('Anna')).toBeInTheDocument();
   });
 
-  it('T33 finished with a non-final board shows Подводим итоги… and no podium', async () => {
+  it('T33 finished with a non-final board shows Підбиваємо підсумки… and no podium', async () => {
     await mount(aScreenSession('FINISHED'), aLongBoard(3));
 
-    expect(await screen.findByText('Подводим итоги…')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Победители' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Підбиваємо підсумки…')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Переможці' })).not.toBeInTheDocument();
   });
 
   // Red when the final pages hold 10 rows (an alias is never seen) or the podium sits outside the left column.
@@ -150,7 +150,7 @@ describe('ScreenPage', () => {
     const seen = new Set<string | null | undefined>();
 
     for (let page = 1; page <= 4; page += 1) {
-      expect(await screen.findByText(`Страница ${String(page)} из 4`)).toBeInTheDocument();
+      expect(await screen.findByText(`Сторінка ${String(page)} з 4`)).toBeInTheDocument();
       const rows = aliases(overallTable());
       expect(rows).toHaveLength(5);
       rows.forEach((alias) => seen.add(alias));
@@ -158,21 +158,21 @@ describe('ScreenPage', () => {
     }
 
     expect(seen.size).toBe(20);
-    const podium = screen.getByRole('heading', { name: 'Победители' });
+    const podium = screen.getByRole('heading', { name: 'Переможці' });
     const before = (a: Node, b: Node): boolean => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
     expect(before(podium, overallTable())).toBe(true);
-    expect(before(overallTable(), screen.getByRole('table', { name: /Качество/ }))).toBe(true);
+    expect(before(overallTable(), screen.getByRole('table', { name: /Якість/ }))).toBe(true);
     const column = overallTable().closest('div');
     expect(column).toContainElement(podium);
-    expect(column).not.toContainElement(screen.getByRole('table', { name: /Качество/ }));
+    expect(column).not.toContainElement(screen.getByRole('table', { name: /Якість/ }));
   });
 
   // Red when only the notice is rendered.
   it('T34 cancelled: the notice and the last board stay', async () => {
     await mount(aScreenSession('CANCELLED'), aLongBoard(3));
 
-    expect(await screen.findByText('Занятие отменено учителем')).toBeInTheDocument();
-    expect(aliases(await screen.findByRole('table', { name: /Общий рейтинг/ }))).toEqual(['P1', 'P2', 'P3']);
+    expect(await screen.findByText('Вчитель скасував заняття')).toBeInTheDocument();
+    expect(aliases(await screen.findByRole('table', { name: /Загальний рейтинг/ }))).toEqual(['P1', 'P2', 'P3']);
   });
 
   // Red when the session id, the token or a participant id is printed.
@@ -182,7 +182,7 @@ describe('ScreenPage', () => {
     ['final', () => aScreenSession('FINISHED'), () => aLongBoard(3, { final: true, preliminary: false })],
   ])('T35 %s shows no token, session id or participant id, and the URL has no fragment', async (name, session, board) => {
     await mount(session(), board());
-    await screen.findByRole(name === 'lobby' ? 'img' : 'table', name === 'lobby' ? { name: /QR/ } : { name: /Общий рейтинг/ });
+    await screen.findByRole(name === 'lobby' ? 'img' : 'table', name === 'lobby' ? { name: /QR/ } : { name: /Загальний рейтинг/ });
 
     const text = document.body.textContent;
     expect(text).not.toContain(TOKEN);
@@ -195,14 +195,14 @@ describe('ScreenPage', () => {
   it('T42 active with a 501 leaderboard shows the empty-board notice and no table', async () => {
     await mount(aScreenSession('ACTIVE'), null);
 
-    expect(await screen.findByText('Пока нет результатов')).toBeInTheDocument();
+    expect(await screen.findByText('Поки що немає результатів')).toBeInTheDocument();
     expect(screen.queryAllByRole('table')).toHaveLength(0);
   });
 
   // Red when an empty message element is rendered.
   it('T43 pause without a message shows the banner alone', async () => {
     await mount(aScreenSession('ACTIVE'), aLongBoard(3));
-    await screen.findByRole('table', { name: /Общий рейтинг/ });
+    await screen.findByRole('table', { name: /Загальний рейтинг/ });
 
     server.screen = aScreenSession('ACTIVE', { session: { version: 6, paused: true, pauseMessage: null } });
     act(() => { lastFakeClient().emit(`/topic/session.${SESSION_ID}`, anEvent('session.paused', 6, { session: server.screen.session })); });
@@ -213,8 +213,8 @@ describe('ScreenPage', () => {
 
   // Red when the raw error message is rendered.
   it.each([
-    ['SCREEN_TOKEN_INVALID', 401, 'Ссылка проектора недействительна: учитель мог выдать новую. Откройте актуальную ссылку в панели учителя.'],
-    ['SESSION_NOT_FOUND', 404, 'Занятие не найдено или уже удалено.'],
+    ['SCREEN_TOKEN_INVALID', 401, 'Посилання для проєктора недійсне: вчитель міг видати нове. Відкрийте актуальне посилання в панелі вчителя.'],
+    ['SESSION_NOT_FOUND', 404, 'Заняття не знайдено або вже видалено.'],
   ] as const)('T36 denied %s shows its text, the title, no button', async (code, status, text) => {
     vi.mocked(openScreenAccess).mockRejectedValue(aProblem(status, code));
     window.history.replaceState(null, '', `/screen/${SESSION_ID}#token=${TOKEN}`);
@@ -230,5 +230,13 @@ describe('ScreenPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'NeuroRobot' })).toBeInTheDocument();
     expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(fakeClients).toHaveLength(0);
+  });
+
+  // Red when the switch is added to `ScreenHeader`: the projector must show no controls.
+  it('C04 the projector page has no language switch', async () => {
+    await mount(aScreenSession('LOBBY'), null);
+
+    await screen.findByText('ABC234');
+    expect(screen.queryByTestId('language-switch')).not.toBeInTheDocument();
   });
 });

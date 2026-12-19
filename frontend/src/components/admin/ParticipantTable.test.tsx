@@ -54,7 +54,7 @@ describe('ParticipantTable', () => {
     expect(row).toHaveTextContent(ADMIN_BOARD_TEXTS.STATUS.PLAYING);
     expect(row).toHaveTextContent(T.ONLINE);
     expect(row).toHaveTextContent('Level 1');
-    expect(row).toHaveTextContent('2 из 3');
+    expect(row).toHaveTextContent('2 з 3');
     expect(within(row).getByRole('link', { name: /Anna, Robot Anna/ })).toHaveAttribute('href', `/admin/participants/${participantIdOf('Anna')}`);
   });
 
@@ -86,19 +86,19 @@ describe('ParticipantTable', () => {
     };
 
     act(() => { client.emit('/topic/admin.s1', aFinished(6, 'Anna', payload, 'first')); });
-    await waitFor(async () => { expect(await rowOf('Anna')).toHaveTextContent('1 из 3'); });
+    await waitFor(async () => { expect(await rowOf('Anna')).toHaveTextContent('1 з 3'); });
     const before = (await rowOf('Anna')).textContent;
 
     act(() => { client.emit('/topic/admin.s1', aFinished(7, 'Anna', payload, 'second')); });
     await act(async () => { await Promise.resolve(); });
     expect((await rowOf('Anna')).textContent).toBe(before);
-    expect(await rowOf('Anna')).toHaveTextContent('1 из 3');
+    expect(await rowOf('Anna')).toHaveTextContent('1 з 3');
   });
 });
 
 describe('ParticipantTable edge states', () => {
   // Red when a missing dashboard breaks the table (`undefined.map`).
-  it('T52c shows «Лобби» for a participant of stage 0 and the empty text when the context has no dashboard', async () => {
+  it('T52c shows «Лобі» for a participant of stage 0 and the empty text when the context has no dashboard', async () => {
     await openAdmin(aDashboard({ session: SESSION, participants: [aRow('Anna', { stage: 0, stages: [] })] }));
     const row = await rowOf('Anna');
     expect(row).toHaveTextContent(T.LOBBY);

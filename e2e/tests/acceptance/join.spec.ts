@@ -24,8 +24,8 @@ interface Joiner {
   robotName: string;
 }
 
-const ALIAS_TAKEN = 'Такой ник уже занят. Придумай другой.';
-const SESSION_NOT_FOUND = 'Занятие с таким кодом не найдено. Проверь код.';
+const ALIAS_TAKEN = 'Такий нік уже зайнятий. Вигадай інший.';
+const SESSION_NOT_FOUND = 'Заняття з таким кодом не знайдено. Перевір код.';
 
 test.describe('A31-1 twenty pupils join at once', () => {
   test.use({ pupilCount: 0 });
@@ -43,7 +43,7 @@ test.describe('A31-1 twenty pupils join at once', () => {
               const number = String(index + 1).padStart(2, '0');
               const context = await browser.newContext({ ...devices['Pixel 7'] });
               const page = await context.newPage();
-              const joiner: Joiner = { context, page, alias: `Ученик ${number}`, robotName: `Робот ${number}` };
+              const joiner: Joiner = { context, page, alias: `Школяр ${number}`, robotName: `Робот ${number}` };
               joiners.push(joiner);
               const join = new JoinPage(page);
               await join.open(session.joinPath);
@@ -57,7 +57,7 @@ test.describe('A31-1 twenty pupils join at once', () => {
           expect(joiners).toHaveLength(PUPILS);
         });
 
-        await test.step('all 20 press "Присоединиться" together', async () => {
+        await test.step('all 20 press "Приєднатися" together', async () => {
           await Promise.all(joiners.map(async ({ page }) => new JoinPage(page).submit().click()));
         });
 
@@ -104,7 +104,7 @@ test.describe('A31-1 twenty pupils join at once', () => {
 });
 
 test.describe('A31-2 a second scan of the link with a live cookie', () => {
-  test.use({ pupilCount: 1, sessionStage: 1, pupilNames: { list: [{ alias: 'Лена', robotName: 'Робот Лены' }] } });
+  test.use({ pupilCount: 1, sessionStage: 1, pupilNames: { list: [{ alias: 'Леся', robotName: 'Робот Лесі' }] } });
 
   test(
     'A31-2 the join page offers to continue as the same pupil; a fresh phone sees only the form',
@@ -115,19 +115,19 @@ test.describe('A31-2 a second scan of the link with a live cookie', () => {
       if (page === undefined || pupil === undefined) throw new Error('no pupil');
       const before = await pupil.snapshot();
 
-      await test.step('the pupil scans the link again: "Ты уже в игре" and "Продолжить игру"', async () => {
+      await test.step('the pupil scans the link again: "Ти вже в грі" and "Продовжити гру"', async () => {
         const join = new JoinPage(page);
         await join.open(session.joinPath);
-        await expect(join.continueLine('Лена')).toBeVisible();
+        await expect(join.continueLine('Леся')).toBeVisible();
         await expect(join.continueButton()).toBeVisible();
       });
 
-      await test.step('"Продолжить игру" opens the play page of the same participant', async () => {
+      await test.step('"Продовжити гру" opens the play page of the same participant', async () => {
         const join = new JoinPage(page);
         await join.continueButton().click();
         await expect(page).toHaveURL(/\/player\/play$/);
         const play = new PlayPage(page);
-        await expect(play.alias('Лена')).toBeVisible();
+        await expect(play.alias('Леся')).toBeVisible();
         await expect(play.balance()).toHaveText(String(before.walletBalance));
         const after = await pupil.snapshot();
         expect(after.participantId).toBe(before.participantId);
@@ -146,7 +146,7 @@ test.describe('A31-2 a second scan of the link with a live cookie', () => {
           await expect(join.code()).toHaveValue(session.joinCode);
           await expect(join.submit()).toBeVisible();
           await expect(join.continueButton()).toHaveCount(0);
-          await expect(join.continueLine('Лена')).toHaveCount(0);
+          await expect(join.continueLine('Леся')).toHaveCount(0);
         } finally {
           await context.close();
         }

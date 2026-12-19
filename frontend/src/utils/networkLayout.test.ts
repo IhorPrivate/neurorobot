@@ -90,7 +90,7 @@ describe('networkLayout', () => {
 
     expect(single.edges).toHaveLength(0);
     expect(single.nodes.map((n) => n.x)).toEqual([180, 180, 180]);
-    // A lone neuron sits in the middle of its column's band (below the headings and title line; the output band keeps a line for «Выбрано»).
+    // A lone neuron sits in the middle of its column's band (below the headings and title line; the output band keeps a line for «Обрано»).
     expect(chain.nodes.map((n) => n.y)).toEqual([155, 155, 149]);
     [...single.nodes, ...chain.nodes].forEach((n) => {
       expect(Number.isFinite(n.x)).toBe(true);

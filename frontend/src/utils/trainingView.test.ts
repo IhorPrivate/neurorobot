@@ -19,8 +19,8 @@ import {
 } from './trainingView';
 
 const PACKS = [
-  aShopItem({ key: 'pack-50', kind: 'TRAINING_PACK', title: 'Малый', price: 10, episodes: 50, stages: [1, 2], observationKey: null }),
-  aShopItem({ key: 'pack-500', kind: 'TRAINING_PACK', title: 'Большой', price: 90, episodes: 500, stages: [1, 2], observationKey: null }),
+  aShopItem({ key: 'pack-50', kind: 'TRAINING_PACK', title: 'Малий', price: 10, episodes: 50, stages: [1, 2], observationKey: null }),
+  aShopItem({ key: 'pack-500', kind: 'TRAINING_PACK', title: 'Великий', price: 90, episodes: 500, stages: [1, 2], observationKey: null }),
 ];
 const NO_DATA = TRAINER_TEXTS.SUMMARY.NO_DATA;
 

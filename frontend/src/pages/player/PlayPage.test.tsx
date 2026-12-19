@@ -131,7 +131,7 @@ beforeEach(() => {
 
 describe('PlayPage', () => {
   // Red when `useControlLock` ignores `paused`: the start button would stay enabled under the teacher's pause.
-  it('T41 session.paused shows the overlay with the teacher message and disables "Запустить зачёт" with LOCK.PAUSED; session.resumed enables it again; tabs stay usable', async () => {
+  it('T41 session.paused shows the overlay with the teacher message and disables "Запустити залік" with LOCK.PAUSED; session.resumed enables it again; tabs stay usable', async () => {
     const user = userEvent.setup();
     renderPlayerApp('/player/play');
     const start = await screen.findByRole('button', { name: START });
@@ -139,18 +139,18 @@ describe('PlayPage', () => {
     const client = await goOnline();
     const topic = `/topic/session.${server.sessionId}`;
 
-    server = { ...server, session: sessionWith({ paused: true, pauseMessage: 'Сейчас вернёмся' }, 6) };
+    server = { ...server, session: sessionWith({ paused: true, pauseMessage: 'Зараз повернемось' }, 6) };
     act(() => {
       client.emit(topic, anEvent('session.paused', 6, { session: server.session }));
     });
 
-    expect(await screen.findByText('Сейчас вернёмся')).toBeVisible();
+    expect(await screen.findByText('Зараз повернемось')).toBeVisible();
     expect(screen.getByText(SHELL_TEXTS.PAUSE.TITLE, { selector: 'strong' })).toBeVisible();
     await waitFor(() => {
       expect(screen.getByRole('button', { name: START })).toBeDisabled();
     });
     expect(screen.getByText(LOCK.PAUSED)).toBeVisible();
-    await user.click(screen.getByRole('tab', { name: 'История' }));
+    await user.click(screen.getByRole('tab', { name: 'Історія' }));
     expect(screen.getByRole('link', { name: SHELL_TEXTS.HISTORY.LINK })).toBeVisible();
     await user.click(screen.getByRole('tab', { name: 'Карта' }));
 
@@ -162,14 +162,14 @@ describe('PlayPage', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: START })).toBeEnabled();
     });
-    expect(screen.queryByText('Сейчас вернёмся')).not.toBeInTheDocument();
+    expect(screen.queryByText('Зараз повернемось')).not.toBeInTheDocument();
   });
 
   // Red when `refetchOnSessionEvent` is false: the event only changes the session, the screen stays on the Architect.
   it("T42 session.updated STAGE_UNLOCKED refetches and shows the Trainer's Brain tab", async () => {
     const user = userEvent.setup();
     renderPlayerApp('/player/play');
-    expect(await screen.findByText(SHELL_TEXTS.HEADER.LEVEL('Архитектор'))).toBeVisible();
+    expect(await screen.findByText(SHELL_TEXTS.HEADER.LEVEL('Архітектор'))).toBeVisible();
     const client = await goOnline();
 
     server = aPlayerSnapshot({
@@ -183,7 +183,7 @@ describe('PlayPage', () => {
 
     expect(await screen.findByText(SHELL_TEXTS.HEADER.LEVEL('Тренер'))).toBeVisible();
     expect(getPlayerSnapshot).toHaveBeenCalledTimes(3);
-    await user.click(screen.getByRole('tab', { name: 'Мозг' }));
+    await user.click(screen.getByRole('tab', { name: 'Мозок' }));
     expect(await screen.findByRole('heading', { name: TRAINER_TEXTS.LAB.HEADING })).toBeVisible();
   });
 
@@ -216,7 +216,7 @@ describe('PlayPage', () => {
   });
 
   // Red when nothing is rendered while the snapshot loads: the pupil would see a white page.
-  it('T44 shows the loading text first; a failed load shows the error with "Повторить", which fetches again', async () => {
+  it('T44 shows the loading text first; a failed load shows the error with "Повторити", which fetches again', async () => {
     const user = userEvent.setup();
     vi.mocked(getPlayerSnapshot).mockRejectedValueOnce(new Error('Network Error'));
     renderPlayerApp('/player/play');
@@ -248,19 +248,19 @@ describe('PlayPage', () => {
 
     server = aPlayerSnapshot();
     const architect = renderPlayerApp('/player/play');
-    await user.click(await screen.findByRole('tab', { name: 'Мозг' }));
+    await user.click(await screen.findByRole('tab', { name: 'Мозок' }));
     expect(await screen.findByRole('heading', { name: ARCHITECT_TEXTS.ARCHITECT.TITLE })).toBeVisible();
     architect.unmount();
 
     server = aPlayerSnapshot({ stage: 2, session: { ...aSession(6), stage: 2 }, stages: [aStageProgress(1, { status: 'CLOSED' }), aStageProgress(2)] });
     renderPlayerApp('/player/play');
-    await user.click(await screen.findByRole('tab', { name: 'Мозг' }));
+    await user.click(await screen.findByRole('tab', { name: 'Мозок' }));
     expect(await screen.findByRole('heading', { name: TRAINER_TEXTS.LAB.HEADING })).toBeVisible();
     expect(screen.queryByRole('heading', { name: ARCHITECT_TEXTS.ARCHITECT.TITLE })).not.toBeInTheDocument();
   });
 
-  // Red when the banner retry is not wired: "Повторить" would do nothing while the connection is lost.
-  it('T106 "Повторить" of the connection banner resyncs; the header robot shows the thinking state while a run has no step and the training state while training', async () => {
+  // Red when the banner retry is not wired: "Повторити" would do nothing while the connection is lost.
+  it('T106 "Повторити" of the connection banner resyncs; the header robot shows the thinking state while a run has no step and the training state while training', async () => {
     const user = userEvent.setup();
     const connected = renderPlayerApp('/player/play');
     await screen.findByRole('button', { name: START });
@@ -277,12 +277,12 @@ describe('PlayPage', () => {
 
     server = aPlayerSnapshot({ activeAttempt: { id: 'a1', stageNo: 1, attemptNo: 1, modelId: 'm1', stepNo: 0, state: aState() } });
     const thinking = renderPlayerApp('/player/play');
-    expect(await screen.findByRole('img', { name: /Робик: Думает/ })).toBeVisible();
+    expect(await screen.findByRole('img', { name: /Робик: Думає/ })).toBeVisible();
     thinking.unmount();
 
     server = aPlayerSnapshot({ activeTraining: aTrainingJob({ status: 'RUNNING' }) });
     renderPlayerApp('/player/play');
-    expect(await screen.findByRole('img', { name: /Робик: Учится/ })).toBeVisible();
+    expect(await screen.findByRole('img', { name: /Робик: Навчається/ })).toBeVisible();
   });
 
   // Red when the error view disappears after a retry that fails again.
@@ -300,7 +300,7 @@ describe('PlayPage', () => {
   });
 
   // Red when `usePlayerSessionGate` does not read the snapshot after a run: the permissions of the start stay ATTEMPT_RUNNING.
-  it('T127 after attempt.finished against a server that denied ATTEMPT_RUNNING during the run the snapshot is read once more; "Запустить зачёт (осталось 2)" and "Собрать сеть" are enabled', async () => {
+  it('T127 after attempt.finished against a server that denied ATTEMPT_RUNNING during the run the snapshot is read once more; "Запустити залік (залишилося 2)" and "Зібрати мережу" are enabled', async () => {
     const user = userEvent.setup();
     startRunning();
     renderPlayerApp('/player/play');
@@ -318,13 +318,13 @@ describe('PlayPage', () => {
       expect(vi.mocked(getPlayerSnapshot).mock.calls.length).toBe(before + 1);
     });
     expect(await screen.findByRole('button', { name: ARCHITECT_TEXTS.ATTEMPT.START_LEFT(2) })).toBeEnabled();
-    await user.click(screen.getByRole('tab', { name: 'Мозг' }));
+    await user.click(screen.getByRole('tab', { name: 'Мозок' }));
     expect(await screen.findByRole('button', { name: ARCHITECT_TEXTS.ARCHITECT.APPLY })).toBeEnabled();
     expect(vi.mocked(getPlayerSnapshot).mock.calls.length).toBe(before + 1);
   });
 
   // Red when the live run of stage 1 is shown on stage 2: a pupil would see an old result card and a step line of a finished run.
-  it('T130 after a finished stage-1 run and STAGE_UNLOCKED to stage 2 the Map tab has no result card, no step line, the map at the start and "осталось 3"', async () => {
+  it('T130 after a finished stage-1 run and STAGE_UNLOCKED to stage 2 the Map tab has no result card, no step line, the map at the start and "залишилося 3"', async () => {
     const user = userEvent.setup();
     startRunning();
     const { container } = renderPlayerApp('/player/play');
@@ -354,14 +354,14 @@ describe('PlayPage', () => {
   });
 
   // Red when the effect watches only `activeAttempt`: after a training job the permissions keep TRAINING_ACTIVE.
-  it('T128 at stage 2 after training.finished against a server that denied TRAINING_ACTIVE during the job "Начать обучение", the weight lab and "Запустить зачёт" are enabled again', async () => {
+  it('T128 at stage 2 after training.finished against a server that denied TRAINING_ACTIVE during the job "Почати навчання", the weight lab and "Запустити залік" are enabled again', async () => {
     const user = userEvent.setup();
     server = aPlayerSnapshot({
       stage: 2,
       session: { ...aSession(6), stage: 2 },
       stages: [aStageProgress(1, { status: 'CLOSED', attemptsUsed: 1 }), aStageProgress(2, { status: 'OPEN' })],
     });
-    const pack = aShopItem({ key: 'pack-50', kind: 'TRAINING_PACK', title: 'Малый пакет', description: '50 попыток', price: 10, episodes: 50, stages: [1, 2], observationKey: null });
+    const pack = aShopItem({ key: 'pack-50', kind: 'TRAINING_PACK', title: 'Малий пакет', description: '50 спроб', price: 10, episodes: 50, stages: [1, 2], observationKey: null });
     vi.mocked(getShopCatalogue).mockResolvedValue({ stage: 2, walletBalance: 100, items: [pack] });
     const done = aTrainingJob({ status: 'COMPLETED', requestedEpisodes: 50, outputModelId: 'm2' });
     vi.mocked(getTrainingJob).mockResolvedValue(done);
@@ -373,7 +373,7 @@ describe('PlayPage', () => {
     });
     renderPlayerApp('/player/play');
     const client = await goOnline();
-    await user.click(await screen.findByRole('tab', { name: 'Мозг' }));
+    await user.click(await screen.findByRole('tab', { name: 'Мозок' }));
     await user.click(await screen.findByRole('button', { name: TRAINER_TEXTS.TRAINING.START }));
     await waitFor(() => {
       expect(screen.getByRole('button', { name: TRAINER_TEXTS.TRAINING.START })).toBeDisabled();
@@ -401,7 +401,7 @@ describe('PlayPage', () => {
   });
 
   // Red when `StageCompleteControl` is back in the action slot: the main action would be a second button under the start.
-  it('T137 on the Map tab "Запустить зачёт" is outside main and "Я закончил уровень" inside it; the Brain and History tabs have no start button', async () => {
+  it('T137 on the Map tab "Запустити залік" is outside main and "Завершити рівень" inside it; the Brain and History tabs have no start button', async () => {
     const user = userEvent.setup();
     server = aPlayerSnapshot({ stages: [aStageProgress(1, { attemptsUsed: 1 }), aStageProgress(2)] });
     renderPlayerApp('/player/play');
@@ -411,9 +411,40 @@ describe('PlayPage', () => {
     expect(main).not.toContainElement(start);
     expect(within(main).getByRole('button', { name: SHELL_TEXTS.STAGE_COMPLETE.ASK })).toBeVisible();
 
-    await user.click(screen.getByRole('tab', { name: 'Мозг' }));
+    await user.click(screen.getByRole('tab', { name: 'Мозок' }));
     expect(screen.queryByRole('button', { name: START })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: 'История' }));
+    await user.click(screen.getByRole('tab', { name: 'Історія' }));
     expect(screen.queryByRole('button', { name: START })).not.toBeInTheDocument();
+  });
+
+  // Red when the switch is removed from `PlayerHeader`: the pupil could not change the language on the play page.
+  it('C03 the switch is present in the header of the play page', async () => {
+    renderPlayerApp('/player/play');
+
+    await screen.findByRole('button', { name: START });
+    expect(within(screen.getByRole('banner')).getByTestId('language-switch')).toBeVisible();
+  });
+
+  // Red when `disabled={paused}` is passed to the switch: the language is not a game command and must stay usable.
+  it('C05 while paused and offline the switch buttons stay enabled', async () => {
+    renderPlayerApp('/player/play');
+    await screen.findByRole('button', { name: START });
+    const client = await goOnline();
+    const topic = `/topic/session.${server.sessionId}`;
+    server = { ...server, session: sessionWith({ paused: true, pauseMessage: 'Зараз повернемось' }, 6) };
+    act(() => {
+      client.emit(topic, anEvent('session.paused', 6, { session: server.session }));
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: START })).toBeDisabled();
+    });
+    act(() => {
+      client.setStatus('offline');
+    });
+    await screen.findByText(NETWORK_TEXTS.OFFLINE);
+
+    const buttons = within(screen.getByTestId('language-switch')).getAllByRole('button');
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) expect(button).toBeEnabled();
   });
 });

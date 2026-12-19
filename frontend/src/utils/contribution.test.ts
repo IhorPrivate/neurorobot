@@ -54,4 +54,16 @@ describe('contribution', () => {
     expect(activate('RELU', -0.5)).toBe(0);
     expect(activate('RELU', 0.5)).toBe(0.5);
   });
+
+  // Red when the compact number keeps testing for a comma (`text.includes(',')`): with a point the trailing zeros would stay.
+  it('N03 mathLine with "," and ".": input 1.50 -> 1,5/1.5, 1.00 -> 1, weights (+0,70)/(+0.70), sum +0,20/+0.20; a zero bias is left out in both', () => {
+    const terms = [
+      { input: 1.5, weight: 0.7, contribution: 1.05 },
+      { input: 1, weight: -0.5, contribution: -0.5 },
+    ];
+
+    expect(mathLine(terms, 0, 0.2, ',')).toBe('1,5 × (+0,70) + 1 × (−0,50) = +0,20');
+    expect(mathLine(terms, 0, 0.2, '.')).toBe('1.5 × (+0.70) + 1 × (−0.50) = +0.20');
+    expect(mathLine(terms, 0.1, 0.3, '.')).toBe('1.5 × (+0.70) + 1 × (−0.50) + (+0.10) = +0.30');
+  });
 });
