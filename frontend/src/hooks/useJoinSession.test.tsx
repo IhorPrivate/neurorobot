@@ -7,7 +7,7 @@ import { useJoinSession } from './useJoinSession';
 
 vi.mock('@/services/participantService');
 
-const FORM: JoinForm = { alias: 'Мышонок', robotName: 'Робик', avatar: { bodyColor: 'TEAL', eyeStyle: 'ROUND', detail: 'ANTENNA' } };
+const FORM: JoinForm = { alias: 'Мишеня', robotName: 'Робик', avatar: { bodyColor: 'TEAL', eyeStyle: 'ROUND', detail: 'ANTENNA' } };
 const JOINED = { participantId: 'p1', sessionId: 's1', recoveryCode: 'KMNP-2345', stateVersion: 1 };
 
 beforeEach(() => {
@@ -59,7 +59,7 @@ describe('useJoinSession', () => {
 
     vi.mocked(joinSession).mockClear().mockResolvedValue(JOINED);
     await act(async () => {
-      await result.current.join({ ...FORM, alias: ' Мышонок ' });
+      await result.current.join({ ...FORM, alias: ' Мишеня ' });
     });
     expect(vi.mocked(joinSession).mock.calls[0]?.[0].commandId).toBe(ids[0]);
   });

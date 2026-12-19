@@ -5,6 +5,7 @@ import type {
   WalletHistoryResponse,
 } from '@/types';
 import { ensureCsrf, http } from '@/services/httpClient';
+import { localizeShopItems } from '@/utils/worldTexts';
 
 /*
  * Module `wallet`: shop catalogue, purchases and the transaction history.
@@ -17,7 +18,7 @@ import { ensureCsrf, http } from '@/services/httpClient';
  * Shop catalogue of the session's world with prices, and what this participant may buy now.
  */
 export function getShopCatalogue(): Promise<ShopCatalogueResponse> {
-  return http.get<ShopCatalogueResponse>('/player/shop').then((r) => r.data);
+  return http.get<ShopCatalogueResponse>('/player/shop').then((r) => localizeShopItems(r.data));
 }
 
 /**

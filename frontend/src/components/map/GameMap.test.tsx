@@ -15,11 +15,11 @@ const robotAt = (container: HTMLElement): { transform: string; heading: string |
 
 describe('GameMap', () => {
   // Red when collectedBonusIds is ignored: the taken bonus would still read «Бонус».
-  it('T53 GameMap labels walls, hazard, bonuses, goal, start; the robot is at the state cell with its heading; a collected bonus is «Бонус собран»', () => {
+  it('T53 GameMap labels walls, hazard, bonuses, goal, start; the robot is at the state cell with its heading; a collected bonus is «Бонус зібрано»', () => {
     const state = aState({ x: 3, y: 1, heading: 'E', collectedBonusIds: ['b2'], visited: [20, 15, 10, 6, 7, 8] });
-    const { container } = render(<GameMap scene={aScene()} state={state} avatar={AN_AVATAR} title="Карта уровня" />);
+    const { container } = render(<GameMap scene={aScene()} state={state} avatar={AN_AVATAR} title="Карта рівня" />);
 
-    expect(screen.getByRole('group', { name: 'Карта уровня' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Карта рівня' })).toBeInTheDocument();
     expect(screen.getAllByLabelText(UI_TEXTS.MAP.WALL)).toHaveLength(1);
     expect(screen.getAllByLabelText(UI_TEXTS.MAP.HAZARD)).toHaveLength(1);
     expect(screen.getAllByLabelText(UI_TEXTS.MAP.BONUS)).toHaveLength(1);

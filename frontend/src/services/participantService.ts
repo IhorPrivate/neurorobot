@@ -11,6 +11,7 @@ import type {
   StageCompleteRequest,
 } from '@/types';
 import { ensureCsrf, http } from '@/services/httpClient';
+import { localizeWorldTitle, localizeWorldView } from '@/utils/worldTexts';
 
 /*
  * Module `participants`: session lookup, join, recovery, snapshot, readiness, presence.
@@ -25,7 +26,9 @@ import { ensureCsrf, http } from '@/services/httpClient';
  * @param code - session code typed by the pupil or read from the QR link
  */
 export function lookupSessionByCode(code: string): Promise<SessionLookupResponse> {
-  return http.get<SessionLookupResponse>(`/sessions/by-code/${encodeURIComponent(code)}`).then((r) => r.data);
+  return http
+    .get<SessionLookupResponse>(`/sessions/by-code/${encodeURIComponent(code)}`)
+    .then((r) => ({ ...r.data, worldTitle: localizeWorldTitle(r.data.worldTitle) }));
 }
 
 /**
@@ -55,7 +58,9 @@ export async function recoverParticipant(body: RecoverRequest): Promise<RecoverR
  * Full authoritative state of the participant, for first load, reconnect and event gaps.
  */
 export function getPlayerSnapshot(): Promise<PlayerSnapshot> {
-  return http.get<PlayerSnapshot>('/player/me/snapshot').then((r) => r.data);
+  return http
+    .get<PlayerSnapshot>('/player/me/snapshot')
+    .then((r) => ({ ...r.data, world: localizeWorldView(r.data.world) }));
 }
 
 /**

@@ -1,5 +1,7 @@
 import { ARCHITECT_TEXTS as T } from '@/constants/architectTexts';
+import { pluralCategory } from '@/constants/texts/shape';
 import type { ArchitectureOptionDto, ModelArchitecture } from '@/types';
+import { LANGUAGE } from '@/utils/language';
 
 /** One choice of the architecture chooser. */
 export interface ArchitectureChoice {
@@ -30,13 +32,11 @@ export function hiddenSizesOf(architecture: ModelArchitecture): number[] {
   return architecture.layers.filter((layer) => layer.kind === 'DENSE').map((layer) => layer.units);
 }
 
-/** Russian plural of "нейрон" for a count. */
+/** The word "neuron" in the form that fits a count, by the plural rule of the interface language. */
 function neurons(count: number): string {
-  const lastTwo = count % 100;
-  const last = count % 10;
-  if (lastTwo >= 11 && lastTwo <= 14) return T.ARCHITECT.NEURON_MANY;
-  if (last === 1) return T.ARCHITECT.NEURON_ONE;
-  if (last >= 2 && last <= 4) return T.ARCHITECT.NEURON_FEW;
+  const category = pluralCategory(count, LANGUAGE);
+  if (category === 'one') return T.ARCHITECT.NEURON_ONE;
+  if (category === 'few') return T.ARCHITECT.NEURON_FEW;
   return T.ARCHITECT.NEURON_MANY;
 }
 
@@ -44,7 +44,7 @@ function neurons(count: number): string {
  * The choice in words.
  *
  * @param sizes - hidden layer sizes
- * @returns for example `Один скрытый слой: 3 нейрона`
+ * @returns for example `One hidden layer: 3 neurons`
  */
 export function architectureLabel(sizes: readonly number[]): string {
   const [first, ...rest] = sizes;

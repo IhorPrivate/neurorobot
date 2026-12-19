@@ -43,7 +43,7 @@ export interface GraphEdgeView {
   labelY: number;
   sign: WeightSign;
   width: number;
-  /** Weight with sign (`+0,7`), or `было → стало` for a changed weight of a diff. */
+  /** Weight with sign (`+0,7`), or `було → стало` for a changed weight of a diff. */
   label: string;
   ariaLabel: string;
   selectable: boolean;
@@ -70,7 +70,7 @@ export interface GraphNodeView {
   /** Centre lines of the activation and the bias inside the circle. */
   activationY: number;
   biasY: number;
-  /** Baseline of «Выбрано» below the circle. */
+  /** Baseline of «Обрано» below the circle. */
   chosenY: number;
   /** Bias with sign; null in the input layer and outside the full view. */
   bias: string | null;
@@ -185,7 +185,7 @@ function changedBiases(diff: ModelDiffResponse | null | undefined): Map<string, 
   return map;
 }
 
-/** `, было → стало +0,70 → +0,20` for the accessible name of a changed weight or bias. */
+/** `, було → стало +0,70 → +0,20` for the accessible name of a changed weight or bias. */
 function changeText(change: { before: number; after: number } | undefined): string {
   return change ? `, ${NETWORK_TEXTS.BEFORE_AFTER.toLowerCase()} ${formatSigned(change.before, 2)} → ${formatSigned(change.after, 2)}` : '';
 }
@@ -266,7 +266,7 @@ export function useNetworkGraph(props: NetworkGraphProps): NetworkGraphView {
         layer === 0 ? NETWORK_TEXTS.LAYER_INPUT : layer === lastLayer ? NETWORK_TEXTS.LAYER_OUTPUT : NETWORK_TEXTS.LAYER_HIDDEN,
     }));
 
-    // Labels avoid the nodes, their titles and «Выбрано», and the column headings.
+    // Labels avoid the nodes, their titles and «Обрано», and the column headings.
     const obstacles: Box[] = [
       ...nodes.map((n) => ({ x: n.x - n.r - 2, y: n.y - n.r - 2, width: 2 * n.r + 4, height: 2 * n.r + 4 })),
       ...nodes.map((n) => anchoredBox(n.labelX, n.labelY - TEXT_LINE / 2 + 3, textWidth(n.label), n.labelAnchor)),

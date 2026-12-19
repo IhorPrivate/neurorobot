@@ -259,7 +259,7 @@ export function aWorld(overrides: Partial<WorldViewDto> = {}): WorldViewDto {
       max: 1,
       base: true,
     })),
-    actions: ['act0', 'act1', 'act2'].map((key, i) => ({ key, title: `Ход ${String(i + 1)}`, description: '' })),
+    actions: ['act0', 'act1', 'act2'].map((key, i) => ({ key, title: `Хід ${String(i + 1)}`, description: '' })),
     levels: [1, 2].map((stageNo) => ({
       stageNo,
       name: `Level ${String(stageNo)}`,

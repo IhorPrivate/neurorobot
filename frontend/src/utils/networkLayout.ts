@@ -16,7 +16,7 @@ const MAX_NODE_GAP = 80;
 /** Band above the nodes for the column headings (baseline at `HEADING_BASELINE`). */
 export const HEADING_BAND = 20;
 export const HEADING_BASELINE = 14;
-/** One line of node text (title above a node, «Выбрано» below an output node). */
+/** One line of node text (title above a node, «Обрано» below an output node). */
 export const TEXT_LINE = 14;
 /** Radius of an input neuron (never selectable; holds only the activation). */
 export const INPUT_RADIUS = 12;
@@ -61,7 +61,7 @@ export function neuronTitle(titles: NeuronTitles): NeuronTitle {
 
 /**
  * Positions neurons in evenly spaced columns, centred per column below the heading band, with a
- * text line above every node for its title and, in the output column, one below for «Выбрано»;
+ * text line above every node for its title and, in the output column, one below for «Обрано»;
  * edges in the order `layer, to, from` (`values[to * cols + from]`).
  *
  * @param architecture - layers of the model

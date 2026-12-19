@@ -31,7 +31,7 @@ function modelWith(value: number, id = 'model-1'): ReturnType<typeof aModel> {
   const parameters = someParameters(ARCH, (layer, to, from) => (layer === 0 && to === 2 && from === 1 ? value : 0.1));
   return aModel({ id, parameters }, [4, 3, 3]);
 }
-const EDGE = /^Датчик 2 → Н3, вес/;
+const EDGE = /^Датчик 2 → Н3, вага/;
 
 function stage2(overrides: Partial<PlayerSnapshot> = {}): PlayerSnapshot {
   return aPlayerSnapshot({
@@ -80,7 +80,7 @@ describe('WeightLab', () => {
     });
     await renderLive(server);
     expect(screen.getByText(TRAINER_TEXTS.LAB.NO_DRAFT)).toBeVisible();
-    expect(screen.getByRole('button', { name: /^Датчик 2 → Н3, вес \+0,3/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Датчик 2 → Н3, вага \+0,3/ })).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: EDGE }));
     const dialog = await screen.findByRole('dialog', { name: TRAINER_TEXTS.LAB.SHEET_TITLE });
@@ -101,7 +101,7 @@ describe('WeightLab', () => {
       biasChanges: [],
     });
     expect(await screen.findByText(TRAINER_TEXTS.LAB.NO_DRAFT)).toBeVisible();
-    expect(screen.getByRole('button', { name: /^Датчик 2 → Н3, вес \+0,8/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Датчик 2 → Н3, вага \+0,8/ })).toBeVisible();
   });
 
   // Red when the pause lets the slider or save work, or when the pause throws the draft away.
@@ -116,7 +116,7 @@ describe('WeightLab', () => {
     expect(await screen.findByText(TRAINER_TEXTS.LAB.DRAFT(1))).toBeVisible();
     expect(within(dialog).getByRole('button', { name: NETWORK_TEXTS.SAVE })).toBeEnabled();
 
-    const session = (paused: boolean, version: number) => ({ ...base.session, paused, pauseMessage: paused ? 'Перерыв' : null, version });
+    const session = (paused: boolean, version: number) => ({ ...base.session, paused, pauseMessage: paused ? 'Перерва' : null, version });
     server.snapshot = { ...base, session: session(true, 6) };
     act(() => {
       lastFakeClient().emit(sessionTopic(base.sessionId), anEvent('session.paused', 6, { session: session(true, 6) }));

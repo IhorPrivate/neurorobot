@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { PAUSE_MESSAGE_MAX } from '@/constants/admin';
+import { ADMIN_BOARD_TEXTS } from '@/constants/adminBoardTexts';
 import { ADMIN_TEXTS } from '@/constants/adminTexts';
 import { ROUTES } from '@/constants/routes';
 import { useAdminContext } from '@/context/AdminContext';
@@ -11,6 +12,8 @@ import { useSessionControl } from '@/hooks/useSessionControl';
 import { useWorlds } from '@/hooks/useWorlds';
 import type { AdminDashboard, SessionSnapshot, WorldSummaryDto } from '@/types';
 import { isUnauthorised, problemText } from '@/utils/adminProblems';
+import { pupilJoinUrl } from '@/utils/joinLink';
+import { LANGUAGE, withLanguage } from '@/utils/language';
 import { formatClock, lessonClock } from '@/utils/lessonClock';
 import { type ControlKind, controlStates } from '@/utils/sessionControls';
 
@@ -139,7 +142,7 @@ function worldId(world: WorldSummaryDto): string {
 function statusLine(session: SessionSnapshot, dashboard: AdminDashboard): string {
   if (session.status === 'LOBBY') return P.STATUS_LOBBY;
   const level = dashboard.world.levels.find((item) => item.stageNo === session.stage);
-  const stage = level?.name ?? ADMIN_TEXTS.TIMER.PHASE;
+  const stage = level?.name ?? ADMIN_BOARD_TEXTS.TABLE.STAGE(session.stage);
   const line = P.STATUS_ACTIVE(stage);
   return session.paused ? `${line} · ${P.STATUS_PAUSED}` : line;
 }
@@ -283,8 +286,8 @@ export function useSessionPanel(): UseSessionPanelResult {
       },
       join: {
         code: session.code,
-        joinUrl: dashboard.joinUrl,
-        screenUrl: screenLink?.screenUrl ?? null,
+        joinUrl: pupilJoinUrl(dashboard.joinUrl),
+        screenUrl: screenLink === null ? null : withLanguage(screenLink.screenUrl, LANGUAGE),
         onHideScreen: () => {
           setScreenLink(null);
         },

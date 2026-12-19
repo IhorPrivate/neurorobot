@@ -9,8 +9,8 @@ test.describe('SPA shell', { tag: '@page' }, () => {
 
     await spa.open('/nowhere');
 
-    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Join a session' })).toHaveAttribute('href', '/player/join');
+    await expect(page.getByRole('heading', { name: 'Сторінку не знайдено' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Приєднатися до заняття' })).toHaveAttribute('href', '/player/join');
   });
 
   test('the page loads without a script error or a missing static file', async ({ page }) => {

@@ -12,22 +12,22 @@ describe('AppShell', () => {
   // Red when a region is not rendered, or is rendered outside the order header, banner, content, tabs, action.
   it('T59b AppShell renders header, banner, content, tabs and action regions in order; absent regions are not drawn', () => {
     const full = render(
-      <AppShell header={<h1>Шапка</h1>} banner={<p>Баннер</p>} tabs={<nav>Вкладки</nav>} action={<button type="button">Действие</button>} variant="projector">
-        <p>Содержимое</p>
+      <AppShell header={<h1>Шапка</h1>} banner={<p>Банер</p>} tabs={<nav>Закладки</nav>} action={<button type="button">Дія</button>} variant="projector">
+        <p>Вміст</p>
       </AppShell>,
     );
-    const order = ['Шапка', 'Баннер', 'Содержимое', 'Вкладки', 'Действие'].map((text) => screen.getByText(text));
+    const order = ['Шапка', 'Банер', 'Вміст', 'Закладки', 'Дія'].map((text) => screen.getByText(text));
     order.forEach((element, i) => {
       const next = order[i + 1];
       if (next) expect(element.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
-    expect(screen.getByRole('main')).toHaveTextContent('Содержимое');
+    expect(screen.getByRole('main')).toHaveTextContent('Вміст');
     expect(full.container.firstElementChild).toHaveAttribute('data-variant', 'projector');
     full.unmount();
 
     const bare = render(
       <AppShell>
-        <p>Только содержимое</p>
+        <p>Лише вміст</p>
       </AppShell>,
     );
     expect(bare.container.querySelectorAll('header, nav')).toHaveLength(0);

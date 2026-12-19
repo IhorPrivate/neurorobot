@@ -26,7 +26,7 @@ export interface LeaderboardRowView {
 /** View model of `LeaderboardTable`. */
 export interface LeaderboardTableView {
   caption: string;
-  /** `Предварительно` while the board is preliminary, `Итог` when final, otherwise empty. */
+  /** `Попередньо` while the board is preliminary, `Підсумок` when final, otherwise empty. */
   status: string;
   rows: LeaderboardRowView[];
   empty: boolean;

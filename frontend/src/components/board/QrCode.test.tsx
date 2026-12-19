@@ -8,14 +8,14 @@ import { QrCode } from './QrCode';
 describe('QrCode', () => {
   // Red when the code is not an image with a name, or draws no modules.
   it('T60c QrCode is an img with its label, draws modules and the hint; a value that does not fit draws only the hint', () => {
-    const ok = render(<QrCode value="https://x/player/join?code=ABC234" label="Код входа" size={200} />);
-    const image = screen.getByRole('img', { name: 'Код входа' });
+    const ok = render(<QrCode value="https://x/player/join?code=ABC234" label="Код входу" size={200} />);
+    const image = screen.getByRole('img', { name: 'Код входу' });
     expect(image).toHaveAttribute('width', '200');
     expect(ok.container.querySelector('path')?.getAttribute('d')?.length).toBeGreaterThan(50);
     expect(screen.getByText(UI_TEXTS.BOARD.QR_HINT)).toBeInTheDocument();
     ok.unmount();
 
-    render(<QrCode value={'x'.repeat(5000)} label="Код входа" />);
+    render(<QrCode value={'x'.repeat(5000)} label="Код входу" />);
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
     expect(screen.getByText(UI_TEXTS.BOARD.QR_HINT)).toBeInTheDocument();
   });

@@ -2,6 +2,7 @@ import { lazy, type ReactElement, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 
 import { ROUTES } from '@/constants/routes';
+import { UI_TEXTS } from '@/constants/uiTexts';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 
 // One chunk per role, so that a pupil's phone does not download the teacher's code.
@@ -15,7 +16,7 @@ const ScreenRoutes = lazy(async () => ({ default: (await import('./ScreenRoutes'
  */
 export function AppRoutes(): ReactElement {
   return (
-    <Suspense fallback={<p role="status">Loading…</p>}>
+    <Suspense fallback={<p role="status">{UI_TEXTS.COMMON.LOADING}</p>}>
       <Routes>
         <Route path={ROUTES.ROOT} element={<Navigate to={ROUTES.PLAYER_JOIN} replace />} />
         <Route path={`${ROUTES.PLAYER}/*`} element={<PlayerRoutes />} />

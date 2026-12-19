@@ -19,8 +19,8 @@ import { ShopPanel } from './ShopPanel';
 vi.mock('@/services/walletService');
 
 const BUY = TRAINER_TEXTS.SHOP.BUY;
-const LEFT = aShopItem({ key: 'sensor-left', title: 'Левый датчик', price: 20 });
-const RIGHT = aShopItem({ key: 'sensor-right', title: 'Правый датчик', price: 30 });
+const LEFT = aShopItem({ key: 'sensor-left', title: 'Лівий датчик', price: 20 });
+const RIGHT = aShopItem({ key: 'sensor-right', title: 'Правий датчик', price: 30 });
 
 /** All providers around the subject; a rerender with another snapshot changes the state version the hooks watch. */
 function Versioned({ snapshot, children }: { snapshot: PlayerSnapshot; children: ReactNode }): ReactElement {
@@ -72,12 +72,12 @@ describe('ShopPanel', () => {
         }),
     );
     const view = renderWithPlayer(<ShopPanel />, { snapshot: aPlayerSnapshot({ stage: 2, walletBalance: 25 }) });
-    await screen.findByText('Левый датчик');
+    await screen.findByText('Лівий датчик');
     expect(view.container).toHaveTextContent(`${TRAINER_TEXTS.SHOP.BALANCE}: ${TRAINER_TEXTS.COMMON.POINTS(25)}`);
-    const left = within(card('Левый датчик')).getByRole('button', { name: BUY });
+    const left = within(card('Лівий датчик')).getByRole('button', { name: BUY });
     expect(left).toBeEnabled();
-    expect(within(card('Правый датчик')).getByRole('button', { name: BUY })).toBeDisabled();
-    expect(within(card('Правый датчик')).getByRole('button', { name: BUY })).toHaveAccessibleDescription(TRAINER_TEXTS.SHOP.NOT_ENOUGH);
+    expect(within(card('Правий датчик')).getByRole('button', { name: BUY })).toBeDisabled();
+    expect(within(card('Правий датчик')).getByRole('button', { name: BUY })).toHaveAccessibleDescription(TRAINER_TEXTS.SHOP.NOT_ENOUGH);
 
     await user.dblClick(left);
 
@@ -94,16 +94,16 @@ describe('ShopPanel', () => {
 
     // Reasons: the server's unavailable reason, an owned sensor (no button), too few points.
     catalogue([
-      aShopItem({ key: 'a', title: 'Закрытый', available: false, unavailableReason: 'UPGRADE_NOT_AVAILABLE' }),
-      aShopItem({ key: 'b', title: 'Купленный', available: false, unavailableReason: 'UPGRADE_ALREADY_OWNED' }),
-      aShopItem({ key: 'c', title: 'Дорогой', price: 500 }),
+      aShopItem({ key: 'a', title: 'Закритий', available: false, unavailableReason: 'UPGRADE_NOT_AVAILABLE' }),
+      aShopItem({ key: 'b', title: 'Куплений', available: false, unavailableReason: 'UPGRADE_ALREADY_OWNED' }),
+      aShopItem({ key: 'c', title: 'Дорогий', price: 500 }),
     ]);
     renderWithPlayer(<ShopPanel />, { snapshot: aPlayerSnapshot({ stage: 2, ownedUpgradeKeys: ['b'] }) });
-    await screen.findByText('Закрытый');
-    expect(within(card('Закрытый')).getByRole('button', { name: BUY })).toHaveAccessibleDescription(PROBLEM_TEXTS.UPGRADE_NOT_AVAILABLE);
-    expect(within(card('Купленный')).queryByRole('button')).not.toBeInTheDocument();
-    expect(card('Купленный')).toHaveTextContent(TRAINER_TEXTS.SHOP.BOUGHT);
-    expect(within(card('Дорогой')).getByRole('button', { name: BUY })).toHaveAccessibleDescription(TRAINER_TEXTS.SHOP.NOT_ENOUGH);
+    await screen.findByText('Закритий');
+    expect(within(card('Закритий')).getByRole('button', { name: BUY })).toHaveAccessibleDescription(PROBLEM_TEXTS.UPGRADE_NOT_AVAILABLE);
+    expect(within(card('Куплений')).queryByRole('button')).not.toBeInTheDocument();
+    expect(card('Куплений')).toHaveTextContent(TRAINER_TEXTS.SHOP.BOUGHT);
+    expect(within(card('Дорогий')).getByRole('button', { name: BUY })).toHaveAccessibleDescription(TRAINER_TEXTS.SHOP.NOT_ENOUGH);
   });
 
   // Red when every click makes a new commandId: a purchase lost to the network would charge twice.
@@ -112,8 +112,8 @@ describe('ShopPanel', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     vi.mocked(purchaseUpgrade).mockRejectedValue(new Error('Network Error'));
     renderWithPlayer(<ShopPanel />, { snapshot: aPlayerSnapshot({ stage: 2 }) });
-    await screen.findByText('Левый датчик');
-    const buy = within(card('Левый датчик')).getByRole('button', { name: BUY });
+    await screen.findByText('Лівий датчик');
+    const buy = within(card('Лівий датчик')).getByRole('button', { name: BUY });
 
     await user.click(buy);
     await act(async () => {
@@ -124,7 +124,7 @@ describe('ShopPanel', () => {
     expect(purchaseUpgrade).toHaveBeenCalledTimes(3);
 
     vi.mocked(purchaseUpgrade).mockResolvedValueOnce(bought(8));
-    await user.click(within(card('Левый датчик')).getByRole('button', { name: BUY }));
+    await user.click(within(card('Лівий датчик')).getByRole('button', { name: BUY }));
 
     expect(purchaseUpgrade).toHaveBeenCalledTimes(4);
     const ids = vi.mocked(purchaseUpgrade).mock.calls.map(([body]) => body.commandId);
@@ -149,12 +149,12 @@ describe('ShopPanel', () => {
     const view = render(at(7));
     expect(screen.getByText(TRAINER_TEXTS.SHOP.LOADING)).toBeVisible();
     view.rerender(at(8));
-    expect(await screen.findByText('Правый датчик')).toBeVisible();
+    expect(await screen.findByText('Правий датчик')).toBeVisible();
     await act(async () => {
       late({ stage: 2, walletBalance: 100, items: [LEFT] });
       await Promise.resolve();
     });
-    expect(screen.queryByText('Левый датчик')).not.toBeInTheDocument();
+    expect(screen.queryByText('Лівий датчик')).not.toBeInTheDocument();
     view.rerender(at(9));
     await vi.waitFor(() => {
       expect(getShopCatalogue).toHaveBeenCalledTimes(3);
@@ -162,7 +162,7 @@ describe('ShopPanel', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(screen.getByText('Правый датчик')).toBeVisible();
+    expect(screen.getByText('Правий датчик')).toBeVisible();
     view.unmount();
 
     vi.mocked(getShopCatalogue).mockRejectedValue(new Error('offline'));
@@ -181,8 +181,8 @@ describe('ShopPanel', () => {
   });
 
   // Red when an item that is not available without a reason shows no text, so the pupil sees a dead button.
-  it('T113 ShopPanel: an item not available without a reason shows "Сейчас недоступно"', async () => {
-    catalogue([aShopItem({ key: 'x', title: 'Скрытый датчик', available: false, unavailableReason: null })]);
+  it('T113 ShopPanel: an item not available without a reason shows "Зараз недоступно"', async () => {
+    catalogue([aShopItem({ key: 'x', title: 'Прихований датчик', available: false, unavailableReason: null })]);
     renderWithPlayer(<ShopPanel />, { snapshot: aPlayerSnapshot({ stage: 2 }) });
 
     expect(await screen.findByRole('button', { name: BUY })).toHaveAccessibleDescription(TRAINER_TEXTS.SHOP.NOT_AVAILABLE);

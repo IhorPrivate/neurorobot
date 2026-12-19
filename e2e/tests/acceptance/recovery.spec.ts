@@ -13,8 +13,8 @@ import { expectStable, WAIT } from '../../support/poll';
  * Scores on the pupil's page have one decimal and a comma (`formatScore`): 94 is "94,0".
  */
 
-const WRONG_RECOVERY = 'Код восстановления не подошёл. Проверь код занятия и код восстановления.';
-const OFFLINE_BANNER = 'Нет интернета. Всё сохранено — продолжим, когда связь вернётся.';
+const WRONG_RECOVERY = 'Код відновлення не підійшов. Перевір код заняття й код відновлення.';
+const OFFLINE_BANNER = 'Немає інтернету. Усе збережено — продовжимо, коли зв’язок повернеться.';
 
 /** REF_DIRECT with the hazard sensor bought and its weights left at 0: the same run (94), a sensor in the model. */
 const DIRECT_WITH_SENSOR: ReferenceModel = {
@@ -67,10 +67,10 @@ test.describe('A41-1 recovery on another device', () => {
         await test.step('same alias, balance, attempts and best', async () => {
           await expect(play.alias('Оля')).toBeVisible();
           await expect(play.balance()).toHaveText(String(expected.walletBalance));
-          await expect(play.attempts()).toHaveText('1 из 3');
-          await expect(play.score('Баллы')).toContainText('94,0');
-          await play.openTab('История');
-          await expect(page.getByRole('listitem').filter({ hasText: 'Лучшая' }).filter({ hasText: '94,0' })).toBeVisible();
+          await expect(play.attempts()).toHaveText('1 з 3');
+          await expect(play.score('Бали')).toContainText('94,0');
+          await play.openTab('Історія');
+          await expect(page.getByRole('listitem').filter({ hasText: 'Найкраща' }).filter({ hasText: '94,0' })).toBeVisible();
         });
       } finally {
         await context.close();
@@ -132,12 +132,12 @@ test.describe('A41-3 reload keeps everything', () => {
       const expectShown = async (): Promise<void> => {
         await expect(page).toHaveURL(/\/player\/play$/);
         await expect(play.balance()).toHaveText(String(expected.walletBalance));
-        await expect(play.attempts()).toHaveText('1 из 3');
-        await expect(play.score('Баллы')).toContainText('94,0');
-        await play.openTab('Мозг');
-        await expect(play.version(new RegExp(`Версия ${String(expected.currentModel.revision)} · Текущая`))).toBeVisible();
-        await play.openTab('История');
-        await expect(page.getByRole('listitem').filter({ hasText: 'Лучшая' }).filter({ hasText: '94,0' })).toBeVisible();
+        await expect(play.attempts()).toHaveText('1 з 3');
+        await expect(play.score('Бали')).toContainText('94,0');
+        await play.openTab('Мозок');
+        await expect(play.version(new RegExp(`Версія ${String(expected.currentModel.revision)} · Поточна`))).toBeVisible();
+        await play.openTab('Історія');
+        await expect(page.getByRole('listitem').filter({ hasText: 'Найкраща' }).filter({ hasText: '94,0' })).toBeVisible();
         await play.openTab('Карта');
       };
 
@@ -196,7 +196,7 @@ test.describe('A41-4 a Wi-Fi drop during a run', () => {
         await expect(page.getByRole('status').filter({ hasText: OFFLINE_BANNER })).toBeVisible();
         await expect(play.startAttempt()).toBeDisabled();
         // the lock reason of the controls that are not busy with the run
-        await play.openTab('Мозг');
+        await play.openTab('Мозок');
         await expect(play.offlineLock()).toBeVisible();
         await play.openTab('Карта');
       });
@@ -210,13 +210,13 @@ test.describe('A41-4 a Wi-Fi drop during a run', () => {
         const settled = await pupil.waitAttempt(attemptId, WAIT.level2Run);
         expect(settled.status).toBe('SUCCESS');
         expect(near(settled.combinedScore, 94)).toBe(true);
-        const paused = await teacherApi.command(session.sessionId, 'pause', { message: 'Перерыв, смотрим на экран' });
+        const paused = await teacherApi.command(session.sessionId, 'pause', { message: 'Перерва, дивимось на екран' });
         expectStatus(paused, 200, 'pause');
       });
 
       await test.step('while the socket is down the page knows nothing of the pause or the result', async () => {
         // an event would arrive within milliseconds; the window is generous for a CI runner
-        const seen = await expectStable(async () => [await play.pauseOverlay().count(), await play.score('Баллы').count()], 3_000);
+        const seen = await expectStable(async () => [await play.pauseOverlay().count(), await play.score('Бали').count()], 3_000);
         expect(seen).toEqual([0, 0]);
         await expect(play.running()).toBeVisible();
       });
@@ -227,9 +227,9 @@ test.describe('A41-4 a Wi-Fi drop during a run', () => {
         await page.context().setOffline(false);
         // the client reconnects with a back-off of 1 s to 10 s, then fetches the snapshot
         await expect(play.pauseOverlay()).toContainText('Пауза', { timeout: 20_000 });
-        await expect(play.pauseOverlay()).toContainText('Перерыв, смотрим на экран');
-        await expect(play.score('Баллы')).toContainText('94,0', { timeout: WAIT.live * 3 });
-        await expect(play.attempts()).toHaveText('1 из 3');
+        await expect(play.pauseOverlay()).toContainText('Перерва, дивимось на екран');
+        await expect(play.score('Бали')).toContainText('94,0', { timeout: WAIT.live * 3 });
+        await expect(play.attempts()).toHaveText('1 з 3');
         await expect(play.balance()).toHaveText(String(expected.walletBalance));
         await expect(play.running()).toHaveCount(0);
       });

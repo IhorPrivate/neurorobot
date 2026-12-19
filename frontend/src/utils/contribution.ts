@@ -1,6 +1,7 @@
 import type { Activation, DecisionTraceResponse, TraceEdgeDto } from '@/types';
 import type { EdgeRef, NeuronRef } from '@/types/network';
 
+import { DECIMAL_SEPARATOR } from './language';
 import { idKey } from './networkLayout';
 import { formatPlain, formatSigned } from './numberFormat';
 
@@ -67,9 +68,12 @@ export function activate(fn: Activation, sum: number): number {
   }
 }
 
-function compact(value: number): string {
-  const text = formatPlain(value, 2);
-  return text.includes(',') ? text.replace(/,?0+$/, '') : text;
+function compact(value: number, separator: string): string {
+  const text = formatPlain(value, 2, separator);
+  if (!text.includes(separator)) return text;
+  const at = text.lastIndexOf(separator);
+  const tail = text.slice(at + 1).replace(/0+$/, '');
+  return tail === '' ? text.slice(0, at) : `${text.slice(0, at)}${separator}${tail}`;
 }
 
 /**
@@ -78,11 +82,17 @@ function compact(value: number): string {
  * @param terms - the terms of the neuron
  * @param bias - the neuron's bias
  * @param sum - the weighted sum
+ * @param separator - decimal separator, default that of the interface language
  */
-export function mathLine(terms: readonly ContributionTerm[], bias: number, sum: number): string {
-  const parts = terms.map((t) => `${compact(t.input)} × (${formatSigned(t.weight, 2)})`);
-  if (formatSigned(bias, 2) !== formatSigned(0, 2)) parts.push(`(${formatSigned(bias, 2)})`);
-  return `${parts.join(' + ')} = ${formatSigned(sum, 2)}`;
+export function mathLine(
+  terms: readonly ContributionTerm[],
+  bias: number,
+  sum: number,
+  separator: string = DECIMAL_SEPARATOR,
+): string {
+  const parts = terms.map((t) => `${compact(t.input, separator)} × (${formatSigned(t.weight, 2, separator)})`);
+  if (formatSigned(bias, 2, separator) !== formatSigned(0, 2, separator)) parts.push(`(${formatSigned(bias, 2, separator)})`);
+  return `${parts.join(' + ')} = ${formatSigned(sum, 2, separator)}`;
 }
 
 /**

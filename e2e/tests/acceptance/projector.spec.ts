@@ -28,11 +28,11 @@ function shown(value: number): string {
   return value.toFixed(1).replace('.', ',');
 }
 
-/** The path and fragment of a link the panel shows (its host is the stack's public one). */
+/** The path, query and fragment of a link the panel shows (its host is the stack's public one; the query carries `lang`). */
 function pathOf(href: string | null): string {
   if (href === null) throw new Error('the link has no href');
   const url = new URL(href);
-  return `${url.pathname}${url.hash}`;
+  return `${url.pathname}${url.search}${url.hash}`;
 }
 
 test.describe('A38-1 the projector is live', () => {
@@ -64,9 +64,9 @@ test.describe('A38-1 the projector is live', () => {
           expect(ms, 'budget of the live update').toBeLessThanOrEqual(WAIT.live);
         });
 
-        await test.step('Вера joins: a row with 0,0', async () => {
-          joined.push(await PupilApi.join(playwright, baseURL ?? '', session.joinCode, { alias: 'Вера' }));
-          const row = screen.row(screen.overallTable(), 'Вера');
+        await test.step('Віра joins: a row with 0,0', async () => {
+          joined.push(await PupilApi.join(playwright, baseURL ?? '', session.joinCode, { alias: 'Віра' }));
+          const row = screen.row(screen.overallTable(), 'Віра');
           await expect(row).toBeVisible({ timeout: WAIT.live });
           await expect(row).toContainText(shown(0));
         });
@@ -136,7 +136,7 @@ test.describe('A38-2 fit with real data', () => {
           await expect(screen.qrCode()).toBeVisible();
           await expectMainFits(projector);
           await expectInside(projector, screen.qrCode());
-          for (const text of [session.joinCode, `Подключились: ${String(PUPILS)}`, 'Ждём начала занятия']) {
+          for (const text of [session.joinCode, `Підключилися: ${String(PUPILS)}`, 'Чекаємо на початок заняття']) {
             await expectInside(projector, screen.text(text));
           }
         }
@@ -216,7 +216,7 @@ test.describe('A38-3 token rotation, the old link dead outside the teacher brows
 
   // Red when rotation does not invalidate the old screen token: a browser without the teacher cookie still gets the board.
   test(
-    'A38-3 after "Новая ссылка для проектора" the old link is dead without the teacher cookie, the new link shows the board and a live update',
+    'A38-3 after "Нове посилання для проєктора" the old link is dead without the teacher cookie, the new link shows the board and a live update',
     { tag: ['@stack', '@acceptance', '@handover'] },
     async ({ teacher, session, pupilApis, browser, playwright, baseURL }) => {
       // The head count is of joined pupils: the fixture is requested so that exactly one pupil is in the lobby.
@@ -242,7 +242,7 @@ test.describe('A38-3 token rotation, the old link dead outside the teacher brows
 
         const newPath = await test.step('the teacher rotates the link', async () => {
           await home.rotate().click();
-          await expect(home.confirmDialog('Выдать новую ссылку для проектора?')).toBeVisible();
+          await expect(home.confirmDialog('Видати нове посилання для проєктора?')).toBeVisible();
           await home.confirmYes().click();
           await expect(home.screenLink()).toBeVisible();
           const path = pathOf(await home.screenLink().getAttribute('href'));
@@ -271,7 +271,7 @@ test.describe('A38-3 token rotation, the old link dead outside the teacher brows
           const newScreen = new ScreenPage(newTab);
           await newTab.goto(newPath);
           await expect(newScreen.headCount(1)).toBeVisible({ timeout: WAIT.live * 2 });
-          joined.push(await PupilApi.join(playwright, baseURL ?? '', session.joinCode, { alias: 'Новичок' }));
+          joined.push(await PupilApi.join(playwright, baseURL ?? '', session.joinCode, { alias: 'Новачок' }));
           await expect(newScreen.headCount(2)).toBeVisible({ timeout: 5000 });
         });
       } finally {
@@ -305,8 +305,8 @@ test.describe('A38-4 the bare projector link in the browser that holds the teach
           await expect(screen.headCount(1)).toBeVisible({ timeout: WAIT.live * 2 });
         });
 
-        await test.step('a pupil joins: «Подключились: 2» comes by the poll within 40 s, the page never says not connected', async () => {
-          joined.push(await PupilApi.join(playwright, baseURL ?? '', session.joinCode, { alias: 'Гость' }));
+        await test.step('a pupil joins: «Підключилися: 2» comes by the poll within 40 s, the page never says not connected', async () => {
+          joined.push(await PupilApi.join(playwright, baseURL ?? '', session.joinCode, { alias: 'Гість' }));
           await expect(screen.headCount(2)).toBeVisible({ timeout: 40_000 });
           await expect(screen.notConnected()).toBeHidden();
         });

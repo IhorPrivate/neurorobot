@@ -1,24 +1,13 @@
-/** Russian texts of the projector page (`/screen/:sessionId`). */
-export const SCREEN_TEXTS = {
-  TITLE: 'NeuroRobot',
-  CONNECTING: 'Подключаем экран…',
-  NOT_CONNECTED: 'Экран не подключён или ссылка устарела. Откройте актуальную ссылку проектора в панели учителя.',
-  TOKEN_INVALID:
-    'Ссылка проектора недействительна: учитель мог выдать новую. Откройте актуальную ссылку в панели учителя.',
-  NOT_FOUND: 'Занятие не найдено или уже удалено.',
-  WAITING: 'Ждём начала занятия',
-  JOIN_HINT: 'Отсканируйте QR-код или откройте ссылку и введите код',
-  JOIN_CODE: 'Код занятия',
-  QR_LABEL: 'QR-код для входа в игру',
-  HEAD_COUNT: (n: number): string => `Подключились: ${String(n)}`,
-  STAGES: { 1: 'Этап 1 — Архитектор', 2: 'Этап 2 — Тренер', 3: 'Финал' },
-  PAUSED: 'Пауза',
-  PAGE: (k: number, n: number): string => `Страница ${String(k)} из ${String(n)}`,
-  WINNERS: 'Победители',
-  PLACE: (n: number): string => `${String(n)} место`,
-  FINAL_PENDING: 'Подводим итоги…',
-  CANCELLED: 'Занятие отменено учителем',
-} as const;
+import { LANGUAGE } from '@/utils/language';
+
+import * as en from './texts/en/screenTexts';
+import type { TextShape } from './texts/shape';
+import * as uk from './texts/uk/screenTexts';
+
+const D = LANGUAGE === 'en' ? en : uk;
+
+/** Texts of the projector page (`/screen/:sessionId`). */
+export const SCREEN_TEXTS: TextShape<typeof uk.SCREEN_TEXTS> = D.SCREEN_TEXTS;
 
 /** Rows of the overall table on one projector page. */
 export const SCREEN_PAGE_SIZE = 10;

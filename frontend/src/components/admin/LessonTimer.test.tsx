@@ -7,7 +7,7 @@ import type { TimerView } from '@/hooks/useSessionPanel';
 import { LessonTimer } from './LessonTimer';
 
 const T = ADMIN_TEXTS.TIMER;
-const view = (overrides: Partial<TimerView> = {}): TimerView => ({ elapsed: '12:05', remaining: '17:55', overtime: false, warning: false, phase: 'Введение', paused: false, ...overrides });
+const view = (overrides: Partial<TimerView> = {}): TimerView => ({ elapsed: '12:05', remaining: '17:55', overtime: false, warning: false, phase: 'Вступ', paused: false, ...overrides });
 
 describe('LessonTimer', () => {
   // Red when elapsed is shown as the remaining time.
@@ -17,7 +17,7 @@ describe('LessonTimer', () => {
     const region = screen.getByRole('region', { name: T.GROUP });
     expect(region).toHaveTextContent(`${T.ELAPSED} 12:05`);
     expect(region).toHaveTextContent(`${T.REMAINING} 17:55`);
-    expect(region).toHaveTextContent(`${T.PHASE} Введение`);
+    expect(region).toHaveTextContent(`${T.PHASE} Вступ`);
     expect(screen.queryByText(T.WARNING)).not.toBeInTheDocument();
   });
 

@@ -1,6 +1,6 @@
 import { SHELL_TEXTS, STAGE_TITLES } from '@/constants/playerTexts';
 import { usePlayerContext } from '@/context/PlayerContext';
-import type { CtaDto, TrainingSummaryDto } from '@/types';
+import type { CtaDto, PlayerSnapshot, TrainingSummaryDto } from '@/types';
 
 /** Result of one level in the final view. */
 export interface FinalStageRow {
@@ -42,6 +42,17 @@ export function learnedLine(summary: TrainingSummaryDto | null): string | null {
 }
 
 /**
+ * The success rate of the pupil's last training as a whole percent; shown instead of the places when no run succeeded.
+ *
+ * @param snapshot - the player snapshot, or null
+ * @returns the rounded percent; null when there is no snapshot, no training or no episode yet
+ */
+export function noSuccessPercent(snapshot: PlayerSnapshot | null): number | null {
+  const rate = snapshot?.lastTraining?.summary.successRate ?? null;
+  return rate === null ? null : Math.round(100 * rate);
+}
+
+/**
  * The pupil's result at the end of the session (or a cancelled one).
  *
  * @returns scores, places, the training line and the one call to action
@@ -61,14 +72,17 @@ export function useFinalResult(): UseFinalResultResult {
       combined: score?.combined ?? null,
     };
   });
-  const places: FinalPlace[] =
-    standing === null
-      ? []
-      : [
-          { label: SHELL_TEXTS.FINAL.PLACE_OVERALL, text: SHELL_TEXTS.FINAL.PLACE(standing.overallPosition, count) },
-          { label: SHELL_TEXTS.FINAL.PLACE_QUALITY, text: SHELL_TEXTS.FINAL.PLACE(standing.qualityPosition, count) },
-          { label: SHELL_TEXTS.FINAL.PLACE_SPEED, text: SHELL_TEXTS.FINAL.PLACE(standing.speedPosition, count) },
-        ];
+  const scored = (snapshot?.scores.stages.length ?? 0) > 0;
+  let places: FinalPlace[] = [];
+  if (standing !== null && scored) {
+    places = [
+      { label: SHELL_TEXTS.FINAL.PLACE_OVERALL, text: SHELL_TEXTS.FINAL.PLACE(standing.overallPosition, count) },
+      { label: SHELL_TEXTS.FINAL.PLACE_QUALITY, text: SHELL_TEXTS.FINAL.PLACE(standing.qualityPosition, count) },
+      { label: SHELL_TEXTS.FINAL.PLACE_SPEED, text: SHELL_TEXTS.FINAL.PLACE(standing.speedPosition, count) },
+    ];
+  } else if (standing !== null) {
+    places = [{ label: SHELL_TEXTS.FINAL.PERCENT_LABEL, text: SHELL_TEXTS.FINAL.PERCENT(noSuccessPercent(snapshot)) }];
+  }
   return {
     cancelled: snapshot?.session.status === 'CANCELLED',
     stages,

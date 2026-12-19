@@ -1,3 +1,5 @@
+import { ADMIN_TEXTS } from '@/constants/adminTexts';
+
 /** Timings, limits and lesson phases of the teacher's panel (feature 14 plan, sections 3 and 8). */
 
 /** Delay of the one automatic retry of a command after a network error. */
@@ -31,10 +33,10 @@ export interface LessonPhaseDef {
 
 /** The six phases of the lesson (spec 4). */
 export const LESSON_PHASES: readonly LessonPhaseDef[] = [
-  { startMinute: 0, title: 'Подключение' },
-  { startMinute: 3, title: 'Введение' },
-  { startMinute: 8, title: 'Уровень 1: Архитектор' },
-  { startMinute: 15, title: 'Разбор' },
-  { startMinute: 19, title: 'Уровень 2: Тренер' },
-  { startMinute: 27, title: 'Финал' },
+  { startMinute: 0, title: ADMIN_TEXTS.TIMER.PHASES.CONNECT },
+  { startMinute: 3, title: ADMIN_TEXTS.TIMER.PHASES.INTRO },
+  { startMinute: 8, title: ADMIN_TEXTS.TIMER.PHASES.STAGE_1 },
+  { startMinute: 15, title: ADMIN_TEXTS.TIMER.PHASES.REVIEW },
+  { startMinute: 19, title: ADMIN_TEXTS.TIMER.PHASES.STAGE_2 },
+  { startMinute: 27, title: ADMIN_TEXTS.TIMER.PHASES.FINAL },
 ];

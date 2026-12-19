@@ -27,7 +27,7 @@ export function aScreenSession(status: SessionStatus, overrides: ScreenSessionOv
   return {
     session: { ...aSession(5), id: SESSION_ID, status, stage: STAGE_OF[status], ...session },
     joinUrl: 'https://neurorobot.example/player/join?code=ABC234',
-    worldTitle: 'Робот-лабиринт',
+    worldTitle: 'Робот-лабіринт',
     participantCount: 3,
     ...rest,
   };

@@ -154,7 +154,7 @@ describe('InspectorPage replay and diff', () => {
     expect(inspectAttemptReplay).toHaveBeenCalledWith('s1', participantIdOf('Anna'), 'a1');
   });
 
-  it('T57b «Сравнить» passes the diff to the graph; the reset button returns to the parent', async () => {
+  it('T57b «Порівняти» passes the diff to the graph; the reset button returns to the parent', async () => {
     const user = userEvent.setup();
     await openAdmin(dashboard(), PATH);
     await screen.findByLabelText(T.GRAPH_TITLE);

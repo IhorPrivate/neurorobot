@@ -136,6 +136,9 @@ function onFinished(state: PlayerState, data: AttemptFinishedData): PlayerState 
   if (snapshot === null) return state;
   const used = data.stages.find((stage) => stage.stageNo === snapshot.stage)?.attemptsUsed ?? snapshot.attemptsUsed;
   const live = state.liveAttempt?.attemptId === data.attempt.id ? { ...state.liveAttempt, result: data.attempt } : null;
+  // A snapshot of this version or newer was read after the event's commit and is authoritative: the payload of an
+  // abort by the finish is read before the final freeze of the same transaction (no finalStanding).
+  if (data.stateVersion <= snapshot.version) return { ...state, liveAttempt: live };
   return {
     ...state,
     snapshot: {

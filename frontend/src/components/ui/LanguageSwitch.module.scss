@@ -1,0 +1,32 @@
+@use '@/styles/mixins' as m;
+
+.switch {
+  display: inline-flex;
+  flex: none;
+  align-self: flex-end; // right edge when a page stacks the switch in a column
+  gap: var(--space-1);
+}
+
+.option {
+  @include m.touch-target;
+
+  padding: 0 var(--space-2);
+  color: var(--color-text);
+  font-size: var(--font-size-s);
+  background: var(--color-surface);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+
+  &:focus-visible {
+    @include m.focus-ring;
+  }
+
+  // The current language is marked by the bold text and the underline, not by colour alone.
+  &[aria-pressed='true'] {
+    font-weight: var(--font-weight-bold);
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+    border-color: var(--color-accent);
+  }
+}
