@@ -50,4 +50,12 @@ describe('screenService', () => {
     const error: unknown = await getLeaderboard(SESSION_ID).catch((e: unknown) => e);
     expect(isApiProblem(error) && error.status).toBe(501);
   });
+
+  // Red when `getScreenSession` returns the server's world title: the projector header would read `Robotics`.
+  it('X05g getScreenSession returns the worldTitle in Ukrainian', async () => {
+    fake.restore();
+    fake = fakeHttp(http, () => ({ status: 200, data: aScreenSession('LOBBY', { worldTitle: 'Robotics' }) }));
+
+    await expect(getScreenSession(SESSION_ID)).resolves.toMatchObject({ worldTitle: 'Робототехніка' });
+  });
 });

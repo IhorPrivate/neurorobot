@@ -75,4 +75,11 @@ describe('AdminLoginPage', () => {
     await user.click(screen.getByRole('button', { name: ADMIN_TEXTS.LOGIN.SUBMIT }));
     expect(await screen.findByText(ADMIN_TEXTS.PROBLEM.RATE_LIMITED(42))).toBeInTheDocument();
   });
+
+  // Red when the switch is removed from `AdminLoginPage`: a teacher could not change the language before logging in.
+  it('C03 the switch is present on the login page', async () => {
+    await openLogin();
+
+    expect(screen.getByTestId('language-switch')).toBeVisible();
+  });
 });

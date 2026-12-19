@@ -79,7 +79,7 @@ describe('StageCompleteControl', () => {
   });
 
   // Red when `activeAttempt` is ignored: the pupil could end the level under a running robot.
-  it('T102 a running attempt or training disables the control with its text, the lock gives the lock text, "Ещё поиграю" returns to the first step, a refused command shows its message; without a snapshot complete sends nothing', async () => {
+  it('T102 a running attempt or training disables the control with its text, the lock gives the lock text, "Ще пограю" returns to the first step, a refused command shows its message; without a snapshot complete sends nothing', async () => {
     const user = userEvent.setup();
     const running = { id: 'a1', stageNo: 1, attemptNo: 2, modelId: 'm1', stepNo: 0, state: { tick: 0, ended: false, data: {} } };
     const a = renderWithPlayer(<StageCompleteControl />, { snapshot: { ...attempted(), activeAttempt: running } });

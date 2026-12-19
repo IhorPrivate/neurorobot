@@ -131,7 +131,7 @@ describe('AttemptPanel', () => {
     act(() => {
       lastFakeClient().emit(PLAYER_QUEUE, anEvent('attempt.step', 5, { participantId, attemptId: 'a1', stageNo: 1, attemptNo: 1, step: stepTo(1) }));
     });
-    expect(await screen.findByText(new RegExp(`^${T.ATTEMPT.STEP(1)}`))).toHaveTextContent(T.ATTEMPT.LAST_ACTION('Ход 2'));
+    expect(await screen.findByText(new RegExp(`^${T.ATTEMPT.STEP(1)}`))).toHaveTextContent(T.ATTEMPT.LAST_ACTION('Хід 2'));
     expect(robotAt(container, 0, 3)).toBe(true);
     act(() => {
       lastFakeClient().emit(PLAYER_QUEUE, anEvent('attempt.step', 5, { participantId, attemptId: 'a1', stageNo: 1, attemptNo: 1, step: stepTo(2) }));
@@ -178,7 +178,7 @@ describe('AttemptPanel', () => {
     first.unmount();
 
     const base = aPlayerSnapshot();
-    const paused = aPlayerSnapshot({ session: { ...base.session, paused: true, pauseMessage: 'Перерыв' } });
+    const paused = aPlayerSnapshot({ session: { ...base.session, paused: true, pauseMessage: 'Перерва' } });
     renderWithPlayer(<Both />, { snapshot: paused });
     const pausedButton = screen.getByRole('button', { name: START });
     expect(pausedButton).toBeDisabled();

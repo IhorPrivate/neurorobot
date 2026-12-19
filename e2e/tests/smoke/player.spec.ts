@@ -10,7 +10,7 @@ test.describe('player tree', { tag: '@page' }, () => {
     await spa.open('/');
 
     await expect(page).toHaveURL(/\/player\/join$/);
-    await expect(spa.heading()).toHaveText('Вход в игру');
+    await expect(spa.heading()).toHaveText('Вхід у гру');
   });
 
   test('/player/join renders the form with the code of the link after a full page load', async ({ page }) => {
@@ -20,9 +20,9 @@ test.describe('player tree', { tag: '@page' }, () => {
 
     expect(response?.status()).toBe(200);
     await expect(page).toHaveTitle('NeuroRobot');
-    await expect(spa.heading()).toHaveText('Вход в игру');
-    await expect(page.getByLabel('Код занятия')).toHaveValue('ABCD23');
-    await expect(page.getByText('Не пиши настоящее имя и фамилию — придумай игровой ник.')).toBeVisible();
+    await expect(spa.heading()).toHaveText('Вхід у гру');
+    await expect(page.getByLabel('Код заняття')).toHaveValue('ABCD23');
+    await expect(page.getByText('Не пиши справжні ім’я та прізвище — вигадай ігровий нік.')).toBeVisible();
   });
 });
 
@@ -34,6 +34,6 @@ test.describe('player session guard', { tag: '@stack' }, () => {
     await spa.open('/player/play');
 
     await expect(page).toHaveURL(/\/player\/join$/);
-    await expect(spa.heading()).toHaveText('Вход в игру');
+    await expect(spa.heading()).toHaveText('Вхід у гру');
   });
 });

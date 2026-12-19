@@ -6,8 +6,8 @@ const SESSION_ID = '0b6f6b8e-9f0c-4f0e-8a51-2f3a5c1d7e90';
 const TOKEN = 'T0kenAbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-';
 
 const TOKEN_INVALID =
-  'Ссылка проектора недействительна: учитель мог выдать новую. Откройте актуальную ссылку в панели учителя.';
-const NOT_CONNECTED = 'Экран не подключён или ссылка устарела. Откройте актуальную ссылку проектора в панели учителя.';
+  'Посилання для проєктора недійсне: вчитель міг видати нове. Відкрийте актуальне посилання в панелі вчителя.';
+const NOT_CONNECTED = 'Екран не підключено або посилання застаріло. Відкрийте актуальне посилання для проєктора в панелі вчителя.';
 
 /** What the stubbed backend answers: a body per route, or a problem. */
 interface Stub {
@@ -35,7 +35,7 @@ const LOBBY = {
     serverTime: '2030-01-01T09:00:00Z',
   },
   joinUrl: 'http://localhost/player/join?code=ABC234',
-  worldTitle: 'Робот-лабиринт',
+  worldTitle: 'Робот-лабіринт',
   participantCount: 3,
 };
 
@@ -89,7 +89,7 @@ test.describe('screen tree', { tag: '@page' }, () => {
 
     await expect(screen.qrCode()).toBeVisible();
     await expect(screen.text('ABC234')).toBeVisible();
-    await expect(screen.text('Подключились: 3')).toBeVisible();
+    await expect(screen.text('Підключилися: 3')).toBeVisible();
     expect(page.url()).not.toContain('#');
   });
 

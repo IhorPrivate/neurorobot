@@ -13,18 +13,18 @@ describe('TabBar', () => {
   it('T58a TabBar is a tablist with aria-selected; ArrowRight and ArrowLeft move and call onSelect', async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
-    render(<TabBar tabs={tabs} activeId="map" onSelect={onSelect} label="Разделы" />);
-    expect(screen.getByRole('tablist', { name: 'Разделы' })).toBeInTheDocument();
+    render(<TabBar tabs={tabs} activeId="map" onSelect={onSelect} label="Розділи" />);
+    expect(screen.getByRole('tablist', { name: 'Розділи' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Карта' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: 'Мозг' })).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByRole('tab', { name: 'Мозок' })).toHaveAttribute('aria-selected', 'false');
 
     screen.getByRole('tab', { name: 'Карта' }).focus();
     await user.keyboard('{ArrowRight}');
     expect(onSelect).toHaveBeenLastCalledWith('brain');
-    expect(screen.getByRole('tab', { name: 'Мозг' })).toHaveFocus();
+    expect(screen.getByRole('tab', { name: 'Мозок' })).toHaveFocus();
     await user.keyboard('{ArrowLeft}');
     expect(onSelect).toHaveBeenLastCalledWith('history');
-    await user.click(screen.getByRole('tab', { name: 'Мозг' }));
+    await user.click(screen.getByRole('tab', { name: 'Мозок' }));
     expect(onSelect).toHaveBeenLastCalledWith('brain');
   });
 
@@ -32,8 +32,8 @@ describe('TabBar', () => {
   it('T58a2 Home and End select the first and the last tab, other keys do nothing, a badge is shown', async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn<(id: string) => void>();
-    render(<TabBar tabs={[...tabs.slice(0, 2), { id: 'history', label: 'История', badge: '3' }]} activeId="brain" onSelect={onSelect} label="Разделы" />);
-    screen.getByRole('tab', { name: 'Мозг' }).focus();
+    render(<TabBar tabs={[...tabs.slice(0, 2), { id: 'history', label: 'Історія', badge: '3' }]} activeId="brain" onSelect={onSelect} label="Розділи" />);
+    screen.getByRole('tab', { name: 'Мозок' }).focus();
 
     await user.keyboard('{Home}');
     await user.keyboard('{End}');
@@ -41,15 +41,15 @@ describe('TabBar', () => {
     await user.keyboard('{ArrowDown}{ArrowUp}');
 
     expect(onSelect.mock.calls.map(([id]) => id)).toEqual(['map', 'history', 'history', 'map']);
-    expect(screen.getByRole('tab', { name: /История/ })).toHaveTextContent('3');
+    expect(screen.getByRole('tab', { name: /Історія/ })).toHaveTextContent('3');
   });
 
   // Red when two tab bars on one page repeat the same DOM ids.
   it('T58h two TabBars with the same tab ids render distinct DOM ids', () => {
     const { container } = render(
       <>
-        <TabBar tabs={tabs} activeId="map" onSelect={vi.fn()} label="Первый" />
-        <TabBar tabs={tabs} activeId="map" onSelect={vi.fn()} label="Второй" />
+        <TabBar tabs={tabs} activeId="map" onSelect={vi.fn()} label="Перший" />
+        <TabBar tabs={tabs} activeId="map" onSelect={vi.fn()} label="Другий" />
       </>,
     );
 

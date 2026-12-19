@@ -21,7 +21,7 @@ describe('problemText', () => {
     expect(problemText(aProblem('INTERNAL_ERROR', 0))).toBe(P.NETWORK);
     expect(problemText(new Error('Network Error'))).toBe(P.NETWORK);
     expect(problemText('boom')).toBe(P.NETWORK);
-    expect(problemText(aProblem('SESSION_FINISHED', 409, { detail: 'Занятие уже завершено' }))).toBe(P.OTHER);
+    expect(problemText(aProblem('SESSION_FINISHED', 409, { detail: 'Заняття вже завершено' }))).toBe(P.OTHER);
   });
 
   it('T15b isUnauthorised holds only for status 401', () => {

@@ -1,11 +1,20 @@
 import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { SHELL_TEXTS } from '@/constants/playerTexts';
+import { playAbortedFinish } from '@/test/abortedFinish';
+import { resetFakeRealtime } from '@/test/fakes/fakeRealtime';
 import { aPlayerSnapshot, aStageProgress, aTrainingJob, renderWithPlayer } from '@/test/playerBuilders';
 import { aSession } from '@/test/uiKitBuilders';
 
 import { FinalView } from './FinalView';
+
+vi.mock('@/services/participantService');
+vi.mock('@/services/realtimeClient', async (importOriginal) => {
+  const original = await importOriginal<Record<string, unknown>>();
+  const fakes = await import('@/test/fakes/fakeRealtime');
+  return { ...original, createRealtimeClient: fakes.createFakeRealtimeClient };
+});
 
 const T = SHELL_TEXTS.FINAL;
 
@@ -17,7 +26,7 @@ function placeOf(label: string): HTMLElement {
 }
 
 describe('FinalView', () => {
-  // Red when a null place is shown as `0 из N`: the pupil would read a place that does not exist.
+  // Red when a null place is shown as `0 з N`: the pupil would read a place that does not exist.
   it('T46 shows the stage scores, the overall, the places, "—" for a null place and the CTA link of the world; CANCELLED shows its own text', () => {
     const finished = aPlayerSnapshot({
       stage: 3,
@@ -34,7 +43,7 @@ describe('FinalView', () => {
 
     expect(screen.getByRole('heading', { name: T.HEADING })).toBeVisible();
     expect(screen.getByText(T.OVERALL).previousElementSibling).toHaveTextContent('35,0');
-    const first = screen.getByRole('heading', { name: T.STAGE_SCORE('Архитектор') }).closest('li');
+    const first = screen.getByRole('heading', { name: T.STAGE_SCORE('Архітектор') }).closest('li');
     const second = screen.getByRole('heading', { name: T.STAGE_SCORE('Тренер') }).closest('li');
     if (first === null || second === null) throw new Error('stage rows missing');
     expect(within(first).getByText('70,0')).toBeVisible();
@@ -42,11 +51,11 @@ describe('FinalView', () => {
     expect(within(first).getByText('60,0')).toBeVisible();
     expect(within(second).getAllByText('—')).toHaveLength(3);
 
-    expect(placeOf(T.PLACE_OVERALL)).toHaveTextContent('3 из 12');
+    expect(placeOf(T.PLACE_OVERALL)).toHaveTextContent('3 з 12');
     expect(placeOf(T.PLACE_QUALITY)).toHaveTextContent('—');
-    expect(placeOf(T.PLACE_QUALITY)).not.toHaveTextContent('0 из');
-    expect(placeOf(T.PLACE_SPEED)).toHaveTextContent('5 из 12');
-    const cta = screen.getByRole('link', { name: 'Ещё роботов' });
+    expect(placeOf(T.PLACE_QUALITY)).not.toHaveTextContent('0 з');
+    expect(placeOf(T.PLACE_SPEED)).toHaveTextContent('5 з 12');
+    const cta = screen.getByRole('link', { name: 'Ще роботів' });
     expect(cta).toHaveAttribute('href', 'https://example.org/robots');
     expect(screen.getByRole('link', { name: T.HISTORY_LINK })).toHaveAttribute('href', '/player/history');
     view.unmount();
@@ -57,17 +66,36 @@ describe('FinalView', () => {
     expect(screen.queryByText(T.OVERALL)).not.toBeInTheDocument();
   });
 
-  // Red when a medal or winner text is added for places 1 to 3: a pupil without a success would be told a prize place.
-  it('FT-13 a shared third place with a zero score shows "3 из 20" and no medal or winner wording', () => {
+  // Red when the old rule returns (the three places for a pupil without a success): `3 з 20` would be shown, or the percent row would be missing.
+  it('F05 FT-13 a shared third place with a zero score and no success shows the percent row, no "3 з 20", no medal or winner wording', () => {
     const snapshot = aPlayerSnapshot({
       stage: 3,
       session: { ...aSession(9), status: 'FINISHED', stage: 3 },
+      lastTraining: aTrainingJob({ status: 'COMPLETED', summary: { meanReward: 0.5, successRate: 0.4, firstQuarterSuccessRate: 0.2, lastQuarterSuccessRate: 0.6, meanSteps: 10 } }),
       scores: { stages: [], overallScore: 0, finalStanding: { participantCount: 20, overallPosition: 3, qualityPosition: 3, speedPosition: 3 } },
     });
     renderWithPlayer(<FinalView />, { snapshot });
 
-    expect(placeOf(T.PLACE_OVERALL)).toHaveTextContent('3 из 20');
-    expect(document.body).not.toHaveTextContent(/медал|победител|призёр|поздравля|🥉|🏆/i);
+    expect(placeOf(T.PERCENT_LABEL)).toHaveTextContent(T.PERCENT(40));
+    expect(screen.queryByText(T.PLACE_OVERALL)).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('3 з 20');
+    expect(document.body).not.toHaveTextContent(/медал|переможц|переможе|призер|вітаєм|🥉|🏆/i);
+  });
+
+  // Red when the percent line falls back to a number (`PERCENT(noSuccessPercent ?? 0)`): a pupil who never trained would read "0 %".
+  it('F04 no success and no training: the row reads PERCENT(null) without a digit, and no "з 20" appears', () => {
+    const snapshot = aPlayerSnapshot({
+      stage: 3,
+      session: { ...aSession(9), status: 'FINISHED', stage: 3 },
+      lastTraining: null,
+      scores: { stages: [], overallScore: 0, finalStanding: { participantCount: 20, overallPosition: 3, qualityPosition: 3, speedPosition: 3 } },
+    });
+    renderWithPlayer(<FinalView />, { snapshot });
+
+    const row = placeOf(T.PERCENT_LABEL);
+    expect(row).toHaveTextContent(T.PERCENT(null));
+    expect(row.querySelector('dd')?.textContent ?? '').not.toMatch(/\d/);
+    expect(document.body).not.toHaveTextContent('з 20');
   });
 
   // Red when any url is accepted as a call to action: a `javascript:` link would reach a pupil.
@@ -75,11 +103,11 @@ describe('FinalView', () => {
     const bare = aPlayerSnapshot({
       stage: 3,
       session: { ...aSession(9), status: 'FINISHED', stage: 3 },
-      world: { ...aPlayerSnapshot().world, cta: { title: 'Опасная ссылка', text: 'x', url: 'javascript:alert(1)' } },
+      world: { ...aPlayerSnapshot().world, cta: { title: 'Небезпечне посилання', text: 'x', url: 'javascript:alert(1)' } },
     });
     const view = renderWithPlayer(<FinalView />, { snapshot: bare });
 
-    expect(screen.queryByRole('link', { name: 'Опасная ссылка' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Небезпечне посилання' })).not.toBeInTheDocument();
     expect(screen.queryByText(T.PLACE_OVERALL)).not.toBeInTheDocument();
     expect(screen.queryByText(T.LEARNED)).not.toBeInTheDocument();
     expect(screen.queryByText(T.NEXT)).not.toBeInTheDocument();
@@ -89,5 +117,14 @@ describe('FinalView', () => {
     renderWithPlayer(<FinalView />, { snapshot: null });
     expect(screen.getByRole('heading', { name: T.HEADING })).toBeVisible();
     expect(screen.getByText(T.OVERALL).previousElementSibling).toHaveTextContent('—');
+  });
+
+  // Red when the abort payload of the finish overwrites the refetched snapshot: the runner would see no «Успіхи на тренуванні» line.
+  it('F06 an aborted runner sees «Успіхи на тренуванні» after session.finished, the buffered attempt.finished and the refetch', async () => {
+    resetFakeRealtime();
+
+    await playAbortedFinish(<FinalView />);
+
+    expect(placeOf(T.PERCENT_LABEL)).toHaveTextContent(T.PERCENT(null));
   });
 });

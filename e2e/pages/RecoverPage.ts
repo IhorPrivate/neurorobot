@@ -9,29 +9,29 @@ export class RecoverPage {
     await this.page.goto('/player/recover');
   }
 
-  /** The heading «Возвращение в игру». */
+  /** The heading «Повернення в гру». */
   heading(): Locator {
-    return this.page.getByRole('heading', { level: 1, name: 'Возвращение в игру' });
+    return this.page.getByRole('heading', { level: 1, name: 'Повернення в гру' });
   }
 
-  /** The field «Код занятия». */
+  /** The field «Код заняття». */
   code(): Locator {
-    return this.page.getByLabel('Код занятия');
+    return this.page.getByLabel('Код заняття');
   }
 
-  /** The field «Код восстановления». */
+  /** The field «Код відновлення». */
   recoveryCode(): Locator {
-    return this.page.getByLabel('Код восстановления');
+    return this.page.getByLabel('Код відновлення');
   }
 
-  /** The button «Вернуться». */
+  /** The button «Повернутися». */
   submit(): Locator {
-    return this.page.getByRole('button', { name: 'Вернуться', exact: true });
+    return this.page.getByRole('button', { name: 'Повернутися', exact: true });
   }
 
-  /** The link «Вернуться ко входу». */
+  /** The link «Повернутися до входу». */
   backToJoin(): Locator {
-    return this.page.getByRole('link', { name: 'Вернуться ко входу' });
+    return this.page.getByRole('link', { name: 'Повернутися до входу' });
   }
 
   /** The error line (`role=alert`). */
@@ -39,7 +39,7 @@ export class RecoverPage {
     return this.page.getByRole('alert');
   }
 
-  /** Types both codes and presses «Вернуться». */
+  /** Types both codes and presses «Повернутися». */
   async recover(code: string, recoveryCode: string): Promise<void> {
     await this.code().fill(code);
     await this.recoveryCode().fill(recoveryCode);

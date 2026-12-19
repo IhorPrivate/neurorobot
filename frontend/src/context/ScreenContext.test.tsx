@@ -124,13 +124,13 @@ describe('ScreenContext', () => {
     vi.mocked(getScreenSession).mockReturnValue(new Promise((resolve) => { answerFetch = resolve; }));
 
     act(() => {
-      lastFakeClient().emit(topics[0], anEvent('session.paused', 7, { session: { ...aSession(7), paused: true, pauseMessage: 'Смотрим' } }));
+      lastFakeClient().emit(topics[0], anEvent('session.paused', 7, { session: { ...aSession(7), paused: true, pauseMessage: 'Дивимось' } }));
     });
 
     await waitFor(() => { expect(getScreenSession).toHaveBeenCalledTimes(2); });
     expect(result.current.ctx.screen?.session).toMatchObject({ version: 5, paused: false });
-    await act(async () => { answerFetch(aScreenSession('ACTIVE', { session: { version: 7, paused: true, pauseMessage: 'Смотрим' } })); await Promise.resolve(); });
-    await waitFor(() => { expect(result.current.ctx.screen?.session).toMatchObject({ version: 7, pauseMessage: 'Смотрим' }); });
+    await act(async () => { answerFetch(aScreenSession('ACTIVE', { session: { version: 7, paused: true, pauseMessage: 'Дивимось' } })); await Promise.resolve(); });
+    await waitFor(() => { expect(result.current.ctx.screen?.session).toMatchObject({ version: 7, pauseMessage: 'Дивимось' }); });
     expect(getLeaderboard).toHaveBeenCalledTimes(2);
   });
 

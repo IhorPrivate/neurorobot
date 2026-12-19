@@ -12,6 +12,7 @@ import type {
   WorldList,
 } from '../../fixtures/types';
 import { PlayPage } from '../../pages/PlayPage';
+import { worldTitleUk } from '../../support/language';
 import { POLL, WAIT } from '../../support/poll';
 
 /*
@@ -334,17 +335,18 @@ test.describe('A48-1 the client draws the texts of the world', () => {
 
       await test.step('every sensor label is a title of an observation of the world', async () => {
         await play.open();
-        await play.openTab('Мозг');
+        await play.openTab('Мозок');
         const keys = snapshot.currentModel.architecture.observationKeys;
         expect(keys).toContain('hazard_ahead');
         const check = play.staticCheck();
         await expect(check).toBeVisible();
-        // one toggle per sensor, plus the button «Проверить»
+        // one toggle per sensor, plus the button «Перевірити»
         await expect(check.getByRole('button')).toHaveCount(keys.length + 1);
         for (const key of keys) {
-          const title = snapshot.world.observations.find((observation) => observation.key === key)?.title;
-          if (title === undefined) throw new Error(`no title for ${key}`);
-          await expect(check.getByRole('button', { name: new RegExp(`^${escape(title)}\\s*(включён|выключен)$`) })).toHaveCount(1);
+          if (snapshot.world.observations.find((observation) => observation.key === key) === undefined) throw new Error(`no title for ${key}`);
+          // the pupil's page draws the Ukrainian text of the world; the REST snapshot carries the server's English one
+          const title = worldTitleUk('observations', key);
+          await expect(check.getByRole('button', { name: new RegExp(`^${escape(title)}\\s*(увімкнено|вимкнено)$`) })).toHaveCount(1);
         }
       });
 
@@ -352,12 +354,12 @@ test.describe('A48-1 the client draws the texts of the world', () => {
         const q = forward(REF_HAZARD, [0, 0, 0, 0, 0]);
         const best = q.indexOf(Math.max(...q));
         const chosenKey = ACTION_KEYS[best];
-        const chosenTitle = snapshot.world.actions.find((action) => action.key === chosenKey)?.title;
-        if (chosenTitle === undefined) throw new Error('no title of the chosen action');
+        if (chosenKey === undefined || snapshot.world.actions.find((action) => action.key === chosenKey) === undefined) throw new Error('no title of the chosen action');
+        const chosenTitle = worldTitleUk('actions', chosenKey);
         await play.check().click();
-        await expect(play.checkResult()).toHaveText(`Робот выберет: ${chosenTitle}`);
+        await expect(play.checkResult()).toHaveText(`Робот обере: ${chosenTitle}`);
         for (const action of snapshot.world.actions) {
-          await expect(play.staticCheck().getByRole('listitem').filter({ hasText: new RegExp(`^${escape(action.title)}: `) })).toHaveCount(1);
+          await expect(play.staticCheck().getByRole('listitem').filter({ hasText: new RegExp(`^${escape(worldTitleUk('actions', action.key))}: `) })).toHaveCount(1);
         }
       });
     },

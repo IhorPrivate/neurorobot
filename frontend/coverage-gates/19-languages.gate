@@ -1,0 +1,13 @@
+# feature 19 languages: 90 % lines and branches per file
+src/utils/language.ts
+src/constants/texts/shape.ts
+src/utils/worldTexts.ts
+src/hooks/useLanguageSwitch.ts
+src/components/ui/LanguageSwitch.tsx
+src/constants/*Texts.ts
+src/constants/texts/uk/*.ts
+src/constants/texts/en/*.ts
+src/constants/admin.ts
+src/pages/NotFoundPage.tsx
+src/routes/AppRoutes.tsx
+src/utils/joinLink.ts

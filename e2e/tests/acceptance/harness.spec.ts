@@ -13,7 +13,7 @@ import { WAIT } from '../../support/poll';
 
 test.describe('harness canary', () => {
   test.describe('H01 fixtures work on the real stack', () => {
-    test.use({ pupilNames: { list: [{ alias: 'Анна', robotName: 'Робот Анны' }, { alias: 'Борис', robotName: 'Робот Бориса' }] } });
+    test.use({ pupilNames: { list: [{ alias: 'Анна', robotName: 'Робот Анни' }, { alias: 'Борис', robotName: 'Робот Бориса' }] } });
 
     test('H01 a lobby session with two pupils is visible to the teacher, the pupils and the projector', { tag: ['@stack', '@acceptance', '@handover'] }, async ({
       teacher,

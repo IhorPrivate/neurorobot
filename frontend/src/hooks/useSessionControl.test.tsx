@@ -135,12 +135,12 @@ describe('useSessionControl command pattern', () => {
     await act(() => result.current.unlock());
     expect(vi.mocked(unlockStage).mock.calls[0]?.[1]).toMatchObject({ stage: 2, expectedStateVersion: 5 });
 
-    await act(() => result.current.pause('  Слушаем  '));
+    await act(() => result.current.pause('  Слухаємо  '));
     await act(() => result.current.pause('   '));
     await act(() => result.current.pause());
     await act(() => result.current.pause('я'.repeat(300)));
     const bodies = vi.mocked(pauseSession).mock.calls.map(([, body]) => body);
-    expect(bodies[0]).toMatchObject({ message: 'Слушаем' });
+    expect(bodies[0]).toMatchObject({ message: 'Слухаємо' });
     expect('message' in (bodies[1] ?? {})).toBe(false);
     expect('message' in (bodies[2] ?? {})).toBe(false);
     expect(bodies[3]?.message).toHaveLength(200);
@@ -247,8 +247,8 @@ describe('useSessionControl command ids against the server rules', () => {
 
     vi.mocked(pauseSession).mockClear();
     server.lose = 2;
-    await expect(lostPause(hook, 'Тише')).resolves.toBeInstanceOf(Error);
-    await act(() => hook.result.current.pause('Тише'));
+    await expect(lostPause(hook, 'Тихіше')).resolves.toBeInstanceOf(Error);
+    await act(() => hook.result.current.pause('Тихіше'));
     const same = vi.mocked(pauseSession).mock.calls.map(([, body]) => body.commandId);
     expect(new Set(same).size).toBe(1);
     expect(server.reused).toBe(0);
@@ -260,8 +260,8 @@ describe('useSessionControl command ids against the server rules', () => {
     const hook = mount();
 
     server.lose = 2;
-    await expect(lostPause(hook, 'Тише')).resolves.toBeInstanceOf(Error);
-    await act(() => hook.result.current.pause('Внимание'));
+    await expect(lostPause(hook, 'Тихіше')).resolves.toBeInstanceOf(Error);
+    await act(() => hook.result.current.pause('Увага'));
 
     const ids = vi.mocked(pauseSession).mock.calls.map(([, body]) => body.commandId);
     expect(ids[2]).not.toBe(ids[0]);

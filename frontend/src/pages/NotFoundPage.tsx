@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import { ROUTES } from '@/constants/routes';
+import { UI_TEXTS } from '@/constants/uiTexts';
 
 import styles from './NotFoundPage.module.scss';
 
@@ -9,10 +10,10 @@ import styles from './NotFoundPage.module.scss';
 export function NotFoundPage(): ReactElement {
   return (
     <main className={styles.page}>
-      <h1 className={styles.title}>Page not found</h1>
-      <p>There is nothing at this address.</p>
+      <h1 className={styles.title}>{UI_TEXTS.NOT_FOUND.TITLE}</h1>
+      <p>{UI_TEXTS.NOT_FOUND.TEXT}</p>
       <p>
-        <Link to={ROUTES.PLAYER_JOIN}>Join a session</Link>
+        <Link to={ROUTES.PLAYER_JOIN}>{UI_TEXTS.NOT_FOUND.JOIN_LINK}</Link>
       </p>
     </main>
   );

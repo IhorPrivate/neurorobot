@@ -1,4 +1,5 @@
 import { ensureCsrf, http } from '@/services/httpClient';
+import { localizeWorldTitle } from '@/utils/worldTexts';
 import type {
   LeaderboardView,
   ScreenAccessRequest,
@@ -33,7 +34,7 @@ export async function openScreenAccess(sessionId: string, body: ScreenAccessRequ
  */
 export async function getScreenSession(sessionId: string): Promise<ScreenSessionResponse> {
   const response = await http.get<ScreenSessionResponse>(`/screen/${encodeURIComponent(sessionId)}/session`);
-  return response.data;
+  return { ...response.data, worldTitle: localizeWorldTitle(response.data.worldTitle) };
 }
 
 /**

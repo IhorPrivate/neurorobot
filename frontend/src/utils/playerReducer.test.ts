@@ -126,6 +126,39 @@ describe('playerReducer', () => {
     expect(old.snapshot?.version).toBe(7);
   });
 
+  // Red when `onFinished` lays the payload over a snapshot of the same version (the A46-1 interleaving of the finish).
+  it('T08b attempt/finished of the abort by the finish, applied after the refetch of session.finished at the same stateVersion, keeps the finalStanding of the snapshot', () => {
+    const standing = { participantCount: 4, overallPosition: 4, qualityPosition: 4, speedPosition: 4 };
+    const beforeFinish = run([loaded(running(2, { version: 8 })), step(1), step(2)]);
+    const refetched = run(
+      [loaded(aPlayerSnapshot({ version: 9, scores: { stages: [], overallScore: 0, finalStanding: standing } }))],
+      beforeFinish,
+    );
+    const aborted = finishedData({
+      stateVersion: 9,
+      attempt: anAttempt({ id: ATTEMPT_ID, status: 'ABORTED' }),
+      newBest: false,
+      coinsEarned: 0,
+      scores: { stages: [], overallScore: 0, finalStanding: null },
+    });
+
+    const after = run([{ type: 'attempt/finished', data: aborted }], refetched);
+
+    expect(after.snapshot).toBe(refetched.snapshot);
+    expect(after.snapshot?.scores.finalStanding).toEqual(standing);
+    expect(after.snapshot?.activeAttempt).toBeNull();
+  });
+
+  // Red when the guard also swallows the next version (`<= snapshot.version + 1`): the normal settle would stop updating scores and balance.
+  it('T08c attempt/finished at stateVersion N+1 over a snapshot at N still applies scores, balance and version', () => {
+    const state = run([loaded(running(2, { version: 8 })), step(1), step(2)]);
+    const scores = { stages: [], overallScore: 35, finalStanding: null };
+
+    const after = run([{ type: 'attempt/finished', data: finishedData({ stateVersion: 9, walletBalance: 140, scores }) }], state);
+
+    expect(after.snapshot).toMatchObject({ walletBalance: 140, version: 9, scores, activeAttempt: null });
+  });
+
   // Red when the version comparison is dropped: a late answer of an old command would overwrite newer state.
   it('T09 state/patched is ignored when stateVersion is below the snapshot version; a patch with activeAttempt rebuilds the live attempt', () => {
     const state = run([loaded(aPlayerSnapshot())]);
@@ -165,7 +198,7 @@ describe('playerReducer', () => {
     expect(done.liveTraining?.curve).toHaveLength(2);
   });
 
-  // Red when the `lastTraining.id` check of `onProgress` is gone: a late progress event would show "Идёт обучение" again.
+  // Red when the `lastTraining.id` check of `onProgress` is gone: a late progress event would show "Триває навчання" again.
   it('T131 a training/progress after training/finished keeps COMPLETED and the curve; after snapshot/loaded with lastTraining = the job a late progress creates no live job', () => {
     const base = run([loaded(aPlayerSnapshot({ activeTraining: aTrainingJob({ id: 'j1' }) })), { type: 'training/progress', data: progressData() }]);
     const job = aTrainingJob({ id: 'j1', status: 'COMPLETED', outputModelId: 'm2' });

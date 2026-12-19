@@ -24,7 +24,7 @@ describe('useNetworkLayout', () => {
 
     expect(result.current).toBe(first);
     expect(first.nodes.filter((n) => n.layer === 0).map((n) => n.label)).toEqual(['Датчик 1', 'Датчик 2', 'Датчик 3', 'Датчик 4']);
-    expect(first.nodes.filter((n) => n.layer === 2).map((n) => n.label)).toEqual(['Ход 1', 'Ход 2', 'Ход 3']);
+    expect(first.nodes.filter((n) => n.layer === 2).map((n) => n.label)).toEqual(['Хід 1', 'Хід 2', 'Хід 3']);
     rerender({ size: { width: 400, height: 280 } });
     expect(result.current).not.toBe(first);
   });

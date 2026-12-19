@@ -32,12 +32,12 @@ test.describe('A32-1 name and look do not change results', () => {
     const base = baseURL ?? '';
     const yana = await PupilApi.join(playwright, base, session.joinCode, {
       alias: 'Яна',
-      robotName: 'Робот Яны',
+      robotName: 'Робот Яни',
       avatar: { bodyColor: 'CORAL', eyeStyle: 'VISOR', detail: 'BOLTS' },
     });
     const anya = await PupilApi.join(playwright, base, session.joinCode, {
       alias: 'Аня',
-      robotName: 'Бот Ани',
+      robotName: 'Бот Ані',
       avatar: { bodyColor: 'MINT', eyeStyle: 'PIXEL', detail: 'STRIPES' },
     });
     try {
@@ -147,11 +147,11 @@ test.describe('A37-1 the best attempt is one record', () => {
     await test.step('the history of the phone marks run 1 as the best', async () => {
       const play = new PlayPage(page);
       await play.open();
-      await play.openTab('История');
+      await play.openTab('Історія');
       const history = new HistoryPage(page);
       await expect(history.rows()).toHaveCount(2);
       await expect(history.bestRow()).toHaveCount(1);
-      await expect(history.bestRow()).toContainText('Попытка 1');
+      await expect(history.bestRow()).toContainText('Спроба 1');
     });
 
     await test.step('the teacher\'s board shows 47,0 / 44,0 / 50,0', async () => {

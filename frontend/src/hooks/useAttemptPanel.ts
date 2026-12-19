@@ -28,7 +28,7 @@ export interface ScoringRulesView {
 export interface AttemptPanelView {
   rules: ScoringRulesView | null;
   map: AttemptMapView | null;
-  /** `Шаг k`, while a run is going or after it. */
+  /** `Крок k`, while a run is going or after it. */
   stepLine: string | null;
   lastAction: string | null;
   running: boolean;

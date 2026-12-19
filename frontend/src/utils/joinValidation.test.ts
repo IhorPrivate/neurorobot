@@ -9,7 +9,7 @@ import { joinErrorTexts, validateAlias, validateRobotName } from './joinValidati
 describe('joinValidation', () => {
   // Red when the `u` flag is dropped from the pattern: `\p{L}` then matches nothing and Cyrillic is rejected.
   it('T16 validateAlias and validateRobotName trim, accept 2-20 letters (Cyrillic too) and digits, reject a leading _, - or space and other symbols', () => {
-    const ok = ['Мышонок', 'ab', '  Робик 7  ', 'R2_D2', 'Вася-Вася', 'a'.repeat(20), 'Ёжик 1'];
+    const ok = ['Мишеня', 'ab', '  Робик 7  ', 'R2_D2', 'Вася-Вася', 'a'.repeat(20), 'Їжак 1'];
     const bad = ['a', '', '   ', 'a'.repeat(21), '_ab', '-ab', 'a<b', 'ab!', 'a😀b'];
 
     for (const name of ok) {

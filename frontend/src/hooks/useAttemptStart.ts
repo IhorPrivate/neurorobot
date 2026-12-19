@@ -17,7 +17,7 @@ export interface UseAttemptStartResult {
 }
 
 /**
- * Use case of "Запустить зачёт" in the bottom safe area of the Map tab (specification 14.1, R1-09):
+ * Use case of "Запустити залік" in the bottom safe area of the Map tab (specification 14.1, R1-09):
  * the label with the attempts left, the reason it is off, the start command.
  *
  * @returns what the start button draws

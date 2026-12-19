@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { AdminLoginPage } from '../../pages/AdminLoginPage';
 
-const WRONG_PASSWORD_TEXT = 'Неверный логин или пароль';
+const WRONG_PASSWORD_TEXT = 'Неправильний логін або пароль';
 // The login limit is 5 per minute per address: one attempt per run, with a user that does not exist.
 const UNKNOWN_USER = 'no-such-teacher';
 const PASSWORD = 'not-the-password-1';

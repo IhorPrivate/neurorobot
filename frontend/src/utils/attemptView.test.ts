@@ -8,7 +8,7 @@ import { aStep } from '@/test/uiKitBuilders';
 
 import { attemptRowViews, attemptsLeft, buildStepView, eventTitle, newestSettled, resultView, scoringRuleLines } from './attemptView';
 
-const BLAME = /провал|ошибк|неудач|плох|виноват|проигр|глуп/i;
+const BLAME = /провал|помилк|невдач|пога|винн|програ|дурн/i;
 const REASONS: AttemptEndReason[] = ['GOAL', 'LOOP', 'TICK_LIMIT', 'STAGE_CLOSED', 'SESSION_FINISHED'];
 
 describe('attemptView', () => {
@@ -35,13 +35,13 @@ describe('attemptView', () => {
     expect(resultView(running)).toMatchObject({ outcome: 'running', headline: T.RESULT.HEADLINE.running, reason: null, showParts: false });
     expect(resultView(aborted)).toMatchObject({ outcome: 'aborted', headline: T.RESULT.HEADLINE.aborted, reason: T.END_REASONS.STAGE_CLOSED });
 
-    const rows = attemptRowViews([running, aborted, anAttempt({ id: 'ok' })], { 1: 'Архитектор' }, true, (id) => `/p/${id}`);
+    const rows = attemptRowViews([running, aborted, anAttempt({ id: 'ok' })], { 1: 'Архітектор' }, true, (id) => `/p/${id}`);
     expect(rows.map((r) => [r.statusText, r.replayPath, r.score])).toEqual([
       [T.HISTORY.STATUS_RUNNING, null, '—'],
       [T.HISTORY.STATUS_ABORTED, '/p/x', '—'],
       [T.HISTORY.STATUS_SUCCESS, '/p/ok', '70,0'],
     ]);
-    expect(rows[0]?.stageTitle).toBe('Архитектор');
+    expect(rows[0]?.stageTitle).toBe('Архітектор');
     expect(attemptRowViews([anAttempt({ stageNo: 2 })], {}, true, String)[0]?.stageTitle).toBeNull();
 
     expect(eventTitle('COLLISION')).toBe(T.EVENTS.COLLISION);
@@ -70,7 +70,7 @@ describe('attemptView', () => {
     expect(newestSettled([], 1)).toBeNull();
 
     const failed = anAttempt({ status: 'FAILURE', endReason: 'LOOP', qualityScore: null, speedScore: null, combinedScore: 0 });
-    const [row] = attemptRowViews([failed], { 1: 'Архитектор' }, false, String);
+    const [row] = attemptRowViews([failed], { 1: 'Архітектор' }, false, String);
     expect(row).toMatchObject({ statusText: T.HISTORY.STATUS_FAILURE, score: '0,0', stageTitle: null });
 
     const step = aStep({ stepNo: 1, action: 'act0', qValues: [1, 2, 3], events: [], mistakesDelta: 0 });

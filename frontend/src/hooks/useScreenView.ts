@@ -5,6 +5,7 @@ import { useConnectionStatus } from '@/hooks/useConnectionStatus';
 import { useScreenKeepAlive } from '@/hooks/useScreenKeepAlive';
 import type { LeaderboardRowDto, LeaderboardView } from '@/types';
 import type { ConnectionStatus } from '@/types/network';
+import { pupilJoinUrl } from '@/utils/joinLink';
 import {
   deniedMessage,
   headCount,
@@ -72,7 +73,7 @@ export function useScreenView(): ScreenViewModel {
     stageLabel: shown === null ? null : stageLabel(shown.session.stage),
     joinCode: shown !== null && (phase === 'lobby' || phase === 'live') ? shown.session.code : null,
     headerJoinCode: shown !== null && phase === 'live' ? shown.session.code : null,
-    joinUrl: shown !== null && phase === 'lobby' ? shown.joinUrl : null,
+    joinUrl: shown !== null && phase === 'lobby' ? pupilJoinUrl(shown.joinUrl) : null,
     headCount: screen === null ? 0 : headCount(screen, leaderboard),
     paused,
     pauseMessage: paused ? session.pauseMessage : null,

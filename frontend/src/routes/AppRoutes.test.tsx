@@ -40,7 +40,7 @@ describe('AppRoutes', () => {
   it('shows the not-found page for an address outside the trees', () => {
     renderAt('/nowhere');
 
-    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Join a session' })).toHaveAttribute('href', '/player/join');
+    expect(screen.getByRole('heading', { name: 'Сторінку не знайдено' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Приєднатися до заняття' })).toHaveAttribute('href', '/player/join');
   });
 });

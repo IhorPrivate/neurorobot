@@ -25,7 +25,7 @@ describe('useWorld', () => {
     const { result } = renderHook(() => useWorld(), { wrapper: providerOf(aWorld()) });
 
     expect(result.current.observationTitle('obs1')).toBe('Датчик 2');
-    expect(result.current.actionTitle('act2')).toBe('Ход 3');
+    expect(result.current.actionTitle('act2')).toBe('Хід 3');
     expect(result.current.observationTitle('unknown')).toBe('unknown');
     expect(result.current.actionTitle('unknown')).toBe('unknown');
     expect(result.current.level(2)?.stageNo).toBe(2);

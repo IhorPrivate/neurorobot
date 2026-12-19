@@ -16,18 +16,18 @@ describe('ConnectionBanner', () => {
 
     rerender(<ConnectionBanner status="reconnecting" syncing={false} onRetry={onRetry} />);
     expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
-    expect(screen.getByRole('status')).toHaveTextContent('Связь прервалась. Восстанавливаем…');
-    expect(NETWORK_TEXTS.RECONNECTING).toBe('Связь прервалась. Восстанавливаем…');
+    expect(screen.getByRole('status')).toHaveTextContent('Зв’язок перервався. Відновлюємо…');
+    expect(NETWORK_TEXTS.RECONNECTING).toBe('Зв’язок перервався. Відновлюємо…');
     await user.click(screen.getByRole('button', { name: NETWORK_TEXTS.RETRY }));
     expect(onRetry).toHaveBeenCalledTimes(1);
 
     rerender(<ConnectionBanner status="offline" syncing={false} onRetry={onRetry} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Нет интернета. Всё сохранено — продолжим, когда связь вернётся.');
+    expect(screen.getByRole('status')).toHaveTextContent('Немає інтернету. Усе збережено — продовжимо, коли зв’язок повернеться.');
     rerender(<ConnectionBanner status="connecting" syncing={false} onRetry={onRetry} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Подключаемся…');
+    expect(screen.getByRole('status')).toHaveTextContent('Підключаємося…');
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     rerender(<ConnectionBanner status="online" syncing />);
-    expect(screen.getByRole('status')).toHaveTextContent('Обновляем данные…');
+    expect(screen.getByRole('status')).toHaveTextContent('Оновлюємо дані…');
     rerender(<ConnectionBanner status="idle" syncing={false} />);
     expect(container).toBeEmptyDOMElement();
   });
