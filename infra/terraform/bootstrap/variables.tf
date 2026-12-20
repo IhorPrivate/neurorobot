@@ -26,9 +26,12 @@ variable "domain_name" {
 }
 
 variable "github_repository" {
-  description = "GitHub repository (owner/name) allowed to assume the deploy role."
+  # GitHub signs tokens of this repository with the immutable subject (owner@<owner id>/name@<repository id>),
+  # as `gh api repos/<owner>/<name>/actions/oidc/customization/sub` shows; the ids survive a rename and a
+  # deleted repository recreated under the same name does not match.
+  description = "GitHub repository as it appears in the OIDC sub claim (owner@id/name@id) allowed to assume the deploy role."
   type        = string
-  default     = "IhorPrivate/neurorobot"
+  default     = "IhorPrivate@68461858/neurorobot@1490779176"
 }
 
 variable "github_environment" {

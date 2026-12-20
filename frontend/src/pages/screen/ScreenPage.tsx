@@ -15,6 +15,7 @@ import styles from './ScreenPage.module.scss';
 /** `/screen/:sessionId` (`#token=`): projector lobby, live board, pause and final table. Read-only, no buttons. */
 export function ScreenPage(): ReactElement {
   const vm = useScreenView();
+  const notice = vm.notice === null ? null : <ScreenNotice text={vm.notice} />;
   return (
     <div className={styles.page}>
       <AppShell
@@ -27,12 +28,13 @@ export function ScreenPage(): ReactElement {
           </>
         }
       >
-        {vm.notice === null ? null : <ScreenNotice text={vm.notice} />}
+        {vm.phase === 'cancelled' ? null : notice}
         {vm.phase === 'lobby' && vm.joinUrl !== null && vm.joinCode !== null ? (
           <ScreenLobby joinUrl={vm.joinUrl} joinCode={vm.joinCode} headCount={vm.headCount} />
         ) : null}
         {vm.phase === 'live' ? <ScreenBoard board={vm.board} pageLabel={vm.pageLabel} /> : null}
-        {vm.phase === 'cancelled' ? <ScreenBoard board={vm.board} pageLabel={vm.pageLabel} /> : null}
+        {/* Cancelled: the notice heads the left column (as the podium of the final), so the taller right column sets the height. */}
+        {vm.phase === 'cancelled' ? <ScreenBoard board={vm.board} pageLabel={vm.pageLabel} lead={notice} /> : null}
         {vm.phase === 'finished' ? (
           <ScreenFinal winners={vm.winners} board={vm.board} pageLabel={vm.pageLabel} pending={vm.finalPending} />
         ) : null}
