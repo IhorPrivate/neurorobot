@@ -13,8 +13,8 @@ run "b04_oidc_trust" {
   command = plan
 
   assert {
-    condition     = one([for s in jsondecode(aws_iam_role.github_deploy.assume_role_policy).Statement : s if s.Sid == "GithubOidc"]).Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:IhorPrivate/neurorobot:environment:aws"
-    error_message = "B04: deploy role trust must be pinned to repo:IhorPrivate/neurorobot:environment:aws"
+    condition     = one([for s in jsondecode(aws_iam_role.github_deploy.assume_role_policy).Statement : s if s.Sid == "GithubOidc"]).Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:IhorPrivate@68461858/neurorobot@1490779176:environment:aws"
+    error_message = "B04: deploy role trust must be pinned to repo:IhorPrivate@68461858/neurorobot@1490779176:environment:aws"
   }
 
   assert {
