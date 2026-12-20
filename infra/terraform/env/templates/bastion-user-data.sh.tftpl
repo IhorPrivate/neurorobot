@@ -1,5 +1,15 @@
 #!/bin/bash
 set -eu
+
+# Swap before any dnf: on a t4g.nano (512 MiB) the kernel kills dnf while it loads the repository metadata,
+# and with `set -e` the script then stops before the NAT rules exist (observed on the first infra-up)
+if ! swapon --show=NAME --noheadings | grep -q '^/swapfile$'; then
+  dd if=/dev/zero of=/swapfile bs=1M count=1024 status=none
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  echo "/swapfile none swap defaults 0 0" >> /etc/fstab
+fi
 %{ if nat_enabled ~}
 
 # NAT instance: forward packets from the private subnets and masquerade them on the default-route interface
