@@ -121,5 +121,9 @@ http.interceptors.response.use(undefined, recoverOrReject);
 
 /** A new UUID for a user intent; the same value is reused when that intent is retried. */
 export function newCommandId(): string {
-  return crypto.randomUUID();
+  // `crypto.randomUUID` exists only in a secure context (https or localhost); AWS without a domain serves plain http
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const hex = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  const variant = ((Number.parseInt(hex.charAt(16), 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20)}`;
 }
