@@ -38,6 +38,7 @@ import ua.nure.neurorobot.realtime.StompTestClient.Frame;
 import ua.nure.neurorobot.realtime.service.Audience;
 import ua.nure.neurorobot.realtime.service.RealtimeMessage;
 import ua.nure.neurorobot.realtime.service.RealtimePublisher;
+import ua.nure.neurorobot.scores.service.QuietLeaderboardConfig;
 import ua.nure.neurorobot.sessions.service.DefaultSessionAccessResolver;
 import ua.nure.neurorobot.sessions.service.DefaultSessionQuery;
 import ua.nure.neurorobot.sessions.service.SessionWorld;
@@ -49,7 +50,7 @@ import ua.nure.neurorobot.support.SessionFixture;
  * of them share one extra application context. Every test gets a session with real rows (the journal of presence
  * events has foreign keys), fresh principals and fake tokens; clients are closed after each test.
  */
-@Import(RealtimeItConfig.class)
+@Import({RealtimeItConfig.class, QuietLeaderboardConfig.class})
 public abstract class AbstractRealtimeIT extends AbstractIT {
 
     /** Payload of the test events. */

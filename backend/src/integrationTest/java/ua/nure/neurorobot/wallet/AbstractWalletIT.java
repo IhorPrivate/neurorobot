@@ -12,6 +12,7 @@ import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -30,6 +31,7 @@ import ua.nure.neurorobot.participants.service.ParticipantStateService;
 import ua.nure.neurorobot.participants.service.PlayerCommand;
 import ua.nure.neurorobot.participants.service.PlayerCommandExecutor;
 import ua.nure.neurorobot.participants.service.PlayerContext;
+import ua.nure.neurorobot.scores.service.QuietLeaderboardConfig;
 import ua.nure.neurorobot.sessions.dto.SessionStatus;
 import ua.nure.neurorobot.sessions.dto.StageStatus;
 import ua.nure.neurorobot.sessions.service.GuardResult;
@@ -53,6 +55,7 @@ import ua.nure.neurorobot.worlds.service.WorldRegistry;
  * handler in a transaction with a context read from the database and, on purpose, takes no row lock; the world is the
  * robotics 1.0.0 economy and shop. Every test gets a fresh fixture (session, participant, two models), deleted afterwards.
  */
+@Import(QuietLeaderboardConfig.class)
 public abstract class AbstractWalletIT extends AbstractIT {
 
     /** Upper bound of every wait for something that must happen, in seconds. */
