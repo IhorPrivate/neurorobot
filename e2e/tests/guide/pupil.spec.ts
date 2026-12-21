@@ -132,8 +132,12 @@ test.describe("pupil's guide, gestures and widgets at 360x640", { tag: '@page' }
     const bar = await page.getByRole('navigation').boundingBox();
     expect(bar, 'the bottom bar has a box').not.toBeNull();
     if (bar === null) return;
-    await page.touchscreen.tap(bar.x + bar.width * 0.75, bar.y + bar.height / 2);
-    await expect(page).toHaveURL(/#2$/);
+    // Chromium turns the first tap that follows a touch swipe by about a second into no click (pointerdown, touchstart and pointerup arrive, `click` does not; a tap
+    // after a pause, or the second tap, works), so the first tap is repeated until it lands. A tap that lands is never repeated.
+    await expect(async () => {
+      await page.touchscreen.tap(bar.x + bar.width * 0.75, bar.y + bar.height / 2);
+      await expect(page).toHaveURL(/#2$/, { timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
     await expectSlide(page, 1);
     await page.touchscreen.tap(bar.x + bar.width * 0.25, bar.y + bar.height / 2);
     await expect(page).toHaveURL(/#1$/);
