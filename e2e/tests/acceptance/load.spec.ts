@@ -5,7 +5,7 @@ import { expect, test } from '../../fixtures/roles';
 import type { AttemptDto, AttemptList } from '../../fixtures/types';
 import { AdminHomePage } from '../../pages/AdminHomePage';
 import { ScreenPage } from '../../pages/ScreenPage';
-import { watchResponses } from '../../support/net';
+import { watchRequestRate, watchResponses } from '../../support/net';
 import { expectStable, POLL, WAIT } from '../../support/poll';
 import { measure } from '../../support/timing';
 
@@ -15,6 +15,11 @@ import { measure } from '../../support/timing';
  */
 
 const PUPILS = 30;
+/**
+ * The per-principal limit of production (`authenticated-per-minute` in application.yaml). `e2e/stack.env` raises it for the stack, where
+ * every test shares one teacher, so L2 counts the teacher page's requests against it instead of waiting for a 429.
+ */
+const TEACHER_REQUESTS_PER_MINUTE = 120;
 
 /** The item at `index`; arrays are indexed under `noUncheckedIndexedAccess`. */
 function at<T>(items: readonly T[], index: number): T {
@@ -79,6 +84,7 @@ test.describe('L2 30 pupils running at once', () => {
         teacher,
         (response) => response.status() === 429 || (response.request().method() === 'POST' && response.url().includes('/admin/sessions/') && response.status() >= 400),
       );
+      const teacherCalls = watchRequestRate(teacher, (request) => new URL(request.url()).pathname.startsWith('/api/'));
 
       const startAll = async (): Promise<string[]> =>
         Promise.all(pupilApis.map(async (pupil) => expectStatus(await pupil.startAttempt(), 201, `${pupil.info.alias} starts`).attempt.id));
@@ -160,8 +166,9 @@ test.describe('L2 30 pupils running at once', () => {
         expect(ms, 'budget of the finish').toBeLessThanOrEqual(5000);
       });
 
-      await test.step('the teacher page saw no 429 and no failed command', () => {
+      await test.step('the teacher page saw no 429 and no failed command, and stayed within the per-principal limit', () => {
         expect(trouble.list().map((response) => `${String(response.status())} ${response.url()}`)).toEqual([]);
+        expect(teacherCalls.busiestMinute(), 'API requests of the teacher page in its busiest minute').toBeLessThanOrEqual(TEACHER_REQUESTS_PER_MINUTE);
       });
     },
   );

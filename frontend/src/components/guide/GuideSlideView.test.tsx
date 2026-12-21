@@ -35,6 +35,21 @@ describe('GuideSlideView', () => {
     expect(screen.getByRole('img', { name: GUIDE_TEXTS.ART[art] })).toBeInTheDocument();
   });
 
+  // Red when a table name is one `text` line: «Загальний рейтинг» runs out of the 240-unit viewBox on a phone (L18 [uk]).
+  it('D38 the podium writes each table name one word a line, centred on its sheet', () => {
+    render(<GuideSlideView slide={slideWith({ kind: 'art', art: 'podium' })} />);
+
+    const names = [...screen.getByRole('img').querySelectorAll('text')].filter((text) => text.querySelector('tspan') !== null);
+    expect(names.map((text) => [...text.querySelectorAll('tspan')].map((line) => [line.textContent, line.getAttribute('y')]))).toEqual([
+      [
+        ['Загальний', '28'],
+        ['рейтинг', '40'],
+      ],
+      [['Якість', '90']],
+      [['Швидкість', '146']],
+    ]);
+  });
+
   it('D20 a slide without points or hint renders neither; alone, outside a deck, it shows title, visual and data-accent', () => {
     render(<GuideSlideView slide={slideWith({ kind: 'art', art: 'robot' })} variant="class" />);
 

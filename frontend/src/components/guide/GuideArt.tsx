@@ -39,6 +39,8 @@ const ARCH = [
   { id: 'a3', x: 160, hidden: [60, 90, 120], label: '3' },
 ] as const;
 const ARCH_ROWS = [60, 90, 120] as const;
+/** Line height of a table name on the podium drawing (its font is `--guide-svg-small`, 11 units). */
+const PODIUM_LINE = 12;
 
 /** Robot on a strip of cells, a dotted route to the finish flag. */
 function RobotArt(): ReactElement {
@@ -251,8 +253,13 @@ function PodiumArt(): ReactElement {
           <rect className={styles.paperCell} x="118" y={table.y - 18} width="22" height="28" rx="3" />
           <rect className={styles.tab} data-tone={table.tone} x="118" y={table.y - 18} width="22" height="8" rx="3" />
           <path className={styles.edge} d={`M122 ${String(table.y - 4)}h14M122 ${String(table.y + 2)}h14`} />
+          {/* one word a line, centred on the sheet: «Загальний рейтинг» on one line leaves the viewBox (94 units from x 146) */}
           <text className={styles.tiny} x="146" y={table.y}>
-            {table.name}
+            {table.name.split(' ').map((word, line, words) => (
+              <tspan key={word} x="146" y={table.y + (line - (words.length - 1) / 2) * PODIUM_LINE}>
+                {word}
+              </tspan>
+            ))}
           </text>
         </g>
       ))}
