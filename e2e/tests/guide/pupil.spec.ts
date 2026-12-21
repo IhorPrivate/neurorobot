@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import { GuidePage } from '../../pages/GuidePage';
-import { expectDeckFits as expectSharedDeckFits, expectTargets, touchSwipe } from '../../support/guide';
+import { expectDeckFits, expectTargets, touchSwipe } from '../../support/guide';
 
 /*
  * Feature 22: the pupil's guide `/guide` in a browser, at phone sizes, no backend (`vite preview`). Rows P13-P20 of
@@ -69,21 +69,6 @@ function guideUrl(lang: Lang, hash = ''): string {
 async function expectSlide(page: Page, index: number): Promise<void> {
   await expect(slide(page)).toHaveAttribute('data-slide-id', IDS[index] ?? '');
   await expect(position(page)).toHaveText(`${String(index + 1)} / ${String(COUNT)}`);
-}
-
-/** Waits until the finite animations of the page (the slide's entrance) have ended, so that a transform in flight is not measured as an overflow. */
-async function settle(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    const finite = document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity);
-    await Promise.all(finite.map((animation) => animation.finished.catch(() => undefined)));
-  });
-}
-
-/** The shared `expectDeckFits` after the entrance animation of the slide has ended (a transform in flight would show as a 2 px overflow at 390x844). */
-async function expectDeckFits(page: Page): Promise<void> {
-  await expect(slide(page)).toBeVisible();
-  await settle(page);
-  await expectSharedDeckFits(page);
 }
 
 /** The page does not scroll sideways. */
