@@ -92,7 +92,6 @@ export function useGuideRemote(index: number, onIndexChange: (index: number) => 
 
   /** Grows on every change of the session and on unmount: an answer of an older generation is dropped (B9). */
   const generation = useRef(0);
-  const inFlight = useRef(false);
   const kept = useRef<KeptIntent | null>(null);
   const lastIndex = useRef(index);
   const latest = useRef({ index, onIndexChange });
@@ -119,10 +118,11 @@ export function useGuideRemote(index: number, onIndexChange: (index: number) => 
     [dispatchAdmin],
   );
 
+  // Single flight is state-derived: every send dispatches `sending` in the same task as its request, so
+  // any later render (the follow effect, the toggle, the retry) sees it; `sending` ends only with the
+  // answer (`confirmed`, `failed`, `ended`, or `loaded` after a conflict).
   const send = useCallback(
     async (id: string, presentation: PresentationDto, slideIndex: number | null): Promise<void> => {
-      if (inFlight.current) return;
-      inFlight.current = true;
       const gen = generation.current;
       const alive = (): boolean => generation.current === gen;
       const act = (action: RemoteAction): void => {
@@ -148,11 +148,9 @@ export function useGuideRemote(index: number, onIndexChange: (index: number) => 
         }
         if (!alive()) return;
         kept.current = null;
-        inFlight.current = false;
         act({ type: 'confirmed', presentation: answer });
       } catch (failure: unknown) {
         if (!alive()) return;
-        inFlight.current = false;
         if (isApiProblem(failure)) kept.current = null;
         if (isUnauthorised(failure)) dispatchAdmin({ type: 'me/loaded', admin: null });
         else if (isApiProblem(failure, 'STATE_VERSION_CONFLICT')) void load(id, true);
@@ -166,7 +164,6 @@ export function useGuideRemote(index: number, onIndexChange: (index: number) => 
   // B2: a new live session (or none) starts a new generation and reads its presentation.
   useEffect(() => {
     generation.current += 1;
-    inFlight.current = false;
     kept.current = null;
     if (sessionId !== null) void load(sessionId, false);
     return () => {
