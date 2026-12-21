@@ -470,6 +470,8 @@ paths:
       description: >-
         `slideIndex` null takes the presentation off. `expectedStateVersion` is compared with `PresentationDto.version`;
         the session version does not change. Allowed while the session is LOBBY or ACTIVE, paused or not.
+        Only the admin cookie is read on `/admin/**`: the projector's (screen) or a player's cookie alone gives
+        `401 UNAUTHENTICATED`; `403 FORBIDDEN` is a session of another teacher.
       security:
         - adminCookie: []
       parameters:
@@ -491,8 +493,16 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/PresentationDto'}
         '400': {$ref: '#/components/responses/BadRequest'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
+        '401':
+          description: "`UNAUTHENTICATED` - the admin cookie is missing, expired or revoked; the projector's (screen) or a player's cookie alone is no principal here."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '403':
+          description: "`FORBIDDEN` (a session of another teacher) or `CSRF_INVALID`."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409':
           description: "`STATE_VERSION_CONFLICT` (with `currentStateVersion`, the presentation version), `COMMAND_ID_REUSED` or `SESSION_FINISHED` (the session is FINISHED or CANCELLED)."

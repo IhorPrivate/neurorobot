@@ -264,7 +264,7 @@ export interface paths {
         put?: never;
         /**
          * Shows a slide of the lesson presentation on the projector of the session, or takes the presentation off.
-         * @description `slideIndex` null takes the presentation off. `expectedStateVersion` is compared with `PresentationDto.version`; the session version does not change. Allowed while the session is LOBBY or ACTIVE, paused or not.
+         * @description `slideIndex` null takes the presentation off. `expectedStateVersion` is compared with `PresentationDto.version`; the session version does not change. Allowed while the session is LOBBY or ACTIVE, paused or not. Only the admin cookie is read on `/admin/**`: the projector's (screen) or a player's cookie alone gives `401 UNAUTHENTICATED`; `403 FORBIDDEN` is a session of another teacher.
          */
         post: operations["setPresentation"];
         delete?: never;
@@ -2723,8 +2723,24 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description `UNAUTHENTICATED` - the admin cookie is missing, expired or revoked; the projector's (screen) or a player's cookie alone is no principal here. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `FORBIDDEN` (a session of another teacher) or `CSRF_INVALID`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             404: components["responses"]["NotFound"];
             /** @description `STATE_VERSION_CONFLICT` (with `currentStateVersion`, the presentation version), `COMMAND_ID_REUSED` or `SESSION_FINISHED` (the session is FINISHED or CANCELLED). */
             409: {
