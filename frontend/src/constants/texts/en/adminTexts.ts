@@ -18,6 +18,7 @@ export const ADMIN_TEXTS = {
     CHECKING: 'Checking your login…',
     RELOAD: 'Refresh the page',
   },
+  GUIDE: { CLASS_DECK: 'Class presentation', LECTURER: 'Lecturer notes' },
   PANEL: {
     LOADING: 'Loading the lesson…',
     RETRY: 'Try again',

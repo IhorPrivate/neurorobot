@@ -18,6 +18,7 @@ export const ADMIN_TEXTS = {
     CHECKING: 'Перевіряємо вхід…',
     RELOAD: 'Оновіть сторінку',
   },
+  GUIDE: { CLASS_DECK: 'Презентація для класу', LECTURER: 'Нотатки лектора' },
   PANEL: {
     LOADING: 'Завантажуємо заняття…',
     RETRY: 'Повторити',
