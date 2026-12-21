@@ -1,0 +1,4 @@
+# admin-leaderboard-chart: 90 % lines and branches per file
+src/hooks/useLeaderboardChart.ts
+src/components/admin/LeaderboardChart.tsx
+src/components/admin/LeaderboardCongrats.tsx

@@ -1,0 +1,99 @@
+@use '@/styles/mixins' as m;
+
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+}
+
+.title {
+  font-size: var(--font-size-l);
+  font-weight: var(--font-weight-bold);
+}
+
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: 2ch minmax(6ch, 12ch) 1fr 5ch;
+  gap: var(--space-3);
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.place,
+.score {
+  text-align: end;
+}
+
+.alias {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track {
+  height: 20px;
+  border-radius: var(--radius-s);
+  background: var(--color-bg);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-s);
+  background: var(--color-accent);
+  transform-origin: left center;
+}
+
+// The first three places get their own colours; the rest keep the accent.
+.bar[data-place='1'] .fill {
+  background: var(--color-warning);
+}
+
+.bar[data-place='2'] .fill {
+  background: var(--color-positive);
+}
+
+.bar[data-place='3'] .fill {
+  background: var(--color-negative);
+}
+
+.empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+@include m.reduced-motion-safe {
+  .fill {
+    animation: grow 0.8s ease-out both;
+  }
+
+  @for $i from 2 through 10 {
+    .bar:nth-child(#{$i}) .fill {
+      animation-delay: #{($i - 1) * 0.08}s;
+    }
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
