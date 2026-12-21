@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { GUIDE_NOTES_TEXTS } from '@/constants/guideNotesTexts';
 import { LESSON_GUIDE_SLIDES } from '@/constants/guideLesson';
 import { ROUTES } from '@/constants/routes';
+import { clampedItem } from '@/utils/guideDeck';
 
 import { type DeckGestures, useDeckNavigation } from './useDeckNavigation';
 import { type GuideDeckView, useGuideDeck } from './useGuideDeck';
@@ -39,31 +40,30 @@ export interface UseLecturerGuideResult {
 /** Budget of every slide, in seconds, in deck order. */
 const BUDGETS: readonly number[] = LESSON_GUIDE_SLIDES.map((slide) => slide.seconds);
 
-/** The notes by slide id. */
-const NOTES: Readonly<Partial<Record<string, LecturerNote>>> = GUIDE_NOTES_TEXTS.NOTES;
-
-/** Note of a slide without one (never for the 13 slides of the deck). */
-const NO_NOTE: LecturerNote = { SAY: [], ASK: [], SHOW: [] };
+/** The notes in deck order (the order of `LESSON_GUIDE_SLIDES`), so a note is picked by the slide's index. */
+const N = GUIDE_NOTES_TEXTS.NOTES;
+const NOTES: readonly [LecturerNote, ...LecturerNote[]] = [
+  N.hello, N.join, N.loop, N.sensors, N.network, N.weights, N.architect, N.run, N.score, N.training, N.trainer, N.rating, N.go,
+];
 
 /** Test id, and selector, of the root of the lecturer's view (`LecturerGuide`). */
 const LAYER = '[data-testid="guide-lecturer"]';
 
 /**
  * Makes everything outside the full-screen layer inert (the admin frame's header and banner behind it), so Tab never
- * stops on what cannot be seen; returns the undo.
+ * stops on what cannot be seen; returns the undo, which puts back each element's own `inert`.
  */
 function inertBehind(layer: Element): () => void {
-  const changed: HTMLElement[] = [];
-  for (let node: Element | null = layer; node !== null && node !== document.body; node = node.parentElement) {
-    for (const sibling of node.parentElement?.children ?? []) {
-      if (sibling !== node && sibling instanceof HTMLElement && !sibling.inert) {
-        sibling.inert = true;
-        changed.push(sibling);
-      }
+  const changed: Array<{ element: Element; was: boolean }> = [];
+  for (let parent = layer.parentElement; parent !== null; parent = parent.parentElement) {
+    for (const child of parent.children) {
+      if (child.contains(layer)) continue;
+      changed.push({ element: child, was: child.hasAttribute('inert') });
+      child.setAttribute('inert', '');
     }
   }
   return () => {
-    for (const el of changed) el.inert = false;
+    for (const { element, was } of changed) element.toggleAttribute('inert', was);
   };
 }
 
@@ -106,5 +106,5 @@ export function useLecturerGuide(): UseLecturerGuideResult {
     [tab],
   );
 
-  return { index, onIndexChange, gestures, deck, note: NOTES[deck.slide.id] ?? NO_NOTE, timer, tab, tabs };
+  return { index, onIndexChange, gestures, deck, note: clampedItem(NOTES, deck.number - 1).item, timer, tab, tabs };
 }
