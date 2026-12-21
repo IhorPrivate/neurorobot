@@ -125,4 +125,17 @@ describe('sessionService presentation', () => {
     );
     await expect(refusing.setPresentation('s1', body)).rejects.toMatchObject({ name: 'ApiProblem', code: 'STATE_VERSION_CONFLICT' });
   });
+
+  // Red when `getPresentation` reads another path (e.g. the screen route) or bootstraps CSRF for a GET.
+  it('F30 getPresentation GETs the encoded /admin/sessions/{id}/presentation without /csrf and returns the answer; a problem rejects as ApiProblem', async () => {
+    const answer = { slideIndex: 3, version: 1 };
+    const service = await load(() => ({ status: 200, data: answer }));
+
+    await expect(service.getPresentation('a b/c')).resolves.toEqual(answer);
+    expect(fake.requests.map((r) => `${String(r.method)} ${String(r.url)}`)).toEqual(['get /admin/sessions/a%20b%2Fc/presentation']);
+
+    fake.restore();
+    const refusing = await load(() => ({ status: 403, data: { type: 'urn:neurorobot:problem:forbidden', title: 'f', status: 403, code: 'FORBIDDEN' } }));
+    await expect(refusing.getPresentation('s1')).rejects.toMatchObject({ name: 'ApiProblem', code: 'FORBIDDEN' });
+  });
 });

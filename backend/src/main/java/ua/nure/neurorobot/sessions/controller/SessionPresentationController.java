@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -27,7 +28,7 @@ import ua.nure.neurorobot.sessions.service.PresentationOutcome;
 import ua.nure.neurorobot.sessions.service.SessionPresentationService;
 
 /**
- * The teacher's presentation command (lesson slides on the projector). HTTP only: binds and validates the request, reads
+ * The teacher's presentation command and its read (lesson slides on the projector). HTTP only: binds and validates the request, reads
  * the principal, calls one service method and returns its DTO (architecture section b.1).
  */
 @RestController
@@ -44,6 +45,27 @@ public class SessionPresentationController {
      */
     public SessionPresentationController(SessionPresentationService presentations) {
         this.presentations = presentations;
+    }
+
+    /**
+     * The lesson presentation on the projector of the teacher's session.
+     * Operation {@code getPresentation}: {@code GET /admin/sessions/{sessionId}/presentation}.
+     *
+     * @param admin     the authenticated teacher
+     * @param sessionId the session; must belong to the teacher
+     * @return the stored presentation; slide null when none is shown or the session is FINISHED or CANCELLED
+     */
+    @Operation(operationId = "getPresentation", summary = "The lesson presentation on the projector of the teacher's session.", description = "Read by the lecturer's remote. Only the admin cookie is read on `/admin/**`: the projector's (screen) or a player's cookie alone gives `401 UNAUTHENTICATED`; `403 FORBIDDEN` is a session of another teacher.", security = {@SecurityRequirement(name = "adminCookie")})
+    @ApiResponse(responseCode = "200", description = "The presentation of the session.")
+    @ApiResponse(responseCode = "401", description = "`UNAUTHENTICATED` - the admin cookie is missing, expired or revoked; the projector's (screen) or a player's cookie alone is no principal here.", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "403", description = "`FORBIDDEN` (a session of another teacher).", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "`SESSION_NOT_FOUND`, `PARTICIPANT_NOT_FOUND`, `MODEL_NOT_FOUND`, `ATTEMPT_NOT_FOUND`, `TRAINING_JOB_NOT_FOUND` or `WORLD_NOT_FOUND`. A resource of another participant is reported as not found.", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "429", description = "`RATE_LIMITED`.", headers = {@Header(name = "Retry-After", description = "Seconds to wait.", schema = @Schema(type = "integer"))}, content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @GetMapping("/admin/sessions/{sessionId}/presentation")
+    public ResponseEntity<PresentationDto> getPresentation(
+            @Parameter(hidden = true) @AuthenticationPrincipal AdminPrincipal admin,
+            @PathVariable("sessionId") UUID sessionId) {
+        return ResponseEntity.ok(presentations.ownedPresentation(admin.adminId(), sessionId));
     }
 
     /**

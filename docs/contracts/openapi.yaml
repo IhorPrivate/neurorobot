@@ -463,6 +463,35 @@ paths:
         '429': {$ref: '#/components/responses/TooManyRequests'}
 
   /admin/sessions/{sessionId}/presentation:
+    get:
+      operationId: getPresentation
+      tags: [Sessions]
+      summary: The lesson presentation on the projector of the teacher's session.
+      description: >-
+        Read by the lecturer's remote. Only the admin cookie is read on `/admin/**`: the projector's (screen) or a
+        player's cookie alone gives `401 UNAUTHENTICATED`; `403 FORBIDDEN` is a session of another teacher.
+      security:
+        - adminCookie: []
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: The presentation of the session.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresentationDto'}
+        '401':
+          description: "`UNAUTHENTICATED` - the admin cookie is missing, expired or revoked; the projector's (screen) or a player's cookie alone is no principal here."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '403':
+          description: "`FORBIDDEN` (a session of another teacher)."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
     post:
       operationId: setPresentation
       tags: [Sessions]
@@ -1904,7 +1933,7 @@ components:
       properties:
         commandId: {type: string, format: uuid}
         expectedStateVersion: {$ref: '#/components/schemas/StateVersion'}
-        slideIndex: {type: [integer, 'null'], format: int32, minimum: 0, maximum: 99, description: "Slide to show; null (or absent) takes the presentation off."}
+        slideIndex: {type: [integer, 'null'], format: int32, minimum: 0, maximum: 99, description: "Slide to show; null takes the presentation off."}
 
     # ---------------------------------------------------------------- participants
     AvatarDto:

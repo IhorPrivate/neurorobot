@@ -2,7 +2,7 @@
 
 Frozen together with `docs/contracts/openapi.yaml`, `docs/contracts/events.md`,
 `docs/contracts/robotics-world-v1.md` and
-`backend/src/main/resources/db/migration/V1__init.sql` and `V2__session_presentation.sql`. Later streams build against these five
+`backend/src/main/resources/db/migration/V1__init.sql` and `V2__session_presentation.sql`. Later streams build against these six
 files; a change to any of them is a change request to the abstract planner, not a local edit.
 
 Stack: Java 25, Spring Boot 4.1, Maven, PostgreSQL 18, Flyway, one modular monolith
@@ -210,7 +210,8 @@ Presentation command (`setPresentation`): lock the session row `FOR UPDATE`; own
 state with `Idempotent-Replay: true`; else `409 COMMAND_ID_REUSED`); compare `expectedStateVersion` with `presentation_version`;
 refuse a FINISHED or CANCELLED session (`409 SESSION_FINISHED`); set `presentation_slide`, version plus one, keep the command id;
 one `presentation.updated` to `/topic/screen.{sessionId}` after the commit. No change of `state_version`, no control row, no
-`session.*` event, no `DomainEvent`.
+`session.*` event, no `DomainEvent`. The lecturer's remote reads it with `getPresentation`
+(`GET /admin/sessions/{sessionId}/presentation`, the same owner check, read-only), not through `/screen/**`.
 
 ### b.4 Application events and transactions
 
@@ -1435,6 +1436,8 @@ public record PresentationOutcome(PresentationDto presentation, boolean replayed
 public interface SessionPresentationService {
     /** Stored slide and version; slideIndex null when none is shown or the session is FINISHED or CANCELLED. @throws ApiException SESSION_NOT_FOUND */
     PresentationDto presentation(UUID sessionId);
+    /** The same for the owning teacher (operation getPresentation). @throws ApiException SESSION_NOT_FOUND, FORBIDDEN */
+    PresentationDto ownedPresentation(UUID adminId, UUID sessionId);
     /** @throws ApiException SESSION_NOT_FOUND, FORBIDDEN, COMMAND_ID_REUSED, STATE_VERSION_CONFLICT, SESSION_FINISHED */
     PresentationOutcome setPresentation(UUID adminId, UUID sessionId, PresentationCommandRequest request);
 }
@@ -2312,6 +2315,7 @@ export declare function finishSession(sessionId: string, body: SessionCommandReq
 export declare function cancelSession(sessionId: string, body: SessionCommandRequest): Promise<SessionSnapshot>;
 export declare function rotateScreenToken(sessionId: string): Promise<ScreenTokenResponse>;
 export declare function setPresentation(sessionId: string, body: PresentationCommandRequest): Promise<PresentationDto>;
+export declare function getPresentation(sessionId: string): Promise<PresentationDto>;
 export declare function getAdminDashboard(sessionId: string): Promise<AdminDashboard>;
 
 // ---- inspectorService.ts (feature/14-admin-app) ----------------------------------------------

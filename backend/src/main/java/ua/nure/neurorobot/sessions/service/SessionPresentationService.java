@@ -20,6 +20,17 @@ public interface SessionPresentationService {
     PresentationDto presentation(UUID sessionId);
 
     /**
+     * The stored presentation of a session for its owning teacher (operation {@code getPresentation}): the same answer as
+     * {@link #presentation(UUID)} after the owner check of the command.
+     *
+     * @param adminId   the teacher; must own the session
+     * @param sessionId the session
+     * @return the stored version; the stored slide while the session is LOBBY or ACTIVE, null otherwise or when none is shown
+     * @throws ua.nure.neurorobot.infra.error.ApiException SESSION_NOT_FOUND, FORBIDDEN
+     */
+    PresentationDto ownedPresentation(UUID adminId, UUID sessionId);
+
+    /**
      * Shows a slide on the projector, changes it or takes the presentation off. Idempotent by {@code commandId}: the
      * repeat of the last accepted command returns the stored state and changes nothing. Publishes
      * {@code presentation.updated} to the screen of the session after the commit; the session version does not change.

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { PresentationDto } from '@/types';
 
-import { INITIAL_REMOTE, remoteReducer, type RemoteState, slideToSend } from './guideRemote';
+import { INITIAL_REMOTE, isStale, remoteReducer, type RemoteState, slideToSend } from './guideRemote';
 
 const at = (slideIndex: number | null, version: number): PresentationDto => ({ slideIndex, version });
 
@@ -60,6 +60,37 @@ describe('remoteReducer', () => {
     const state = held(at(2, 4), { conflict: true, failed: { slideIndex: 3, problem: new Error('x') } });
 
     expect(remoteReducer(state, { type: 'sending' })).toMatchObject({ sending: true, failed: null, conflict: false });
+  });
+});
+
+describe('remoteReducer toggling, loadFailed and isStale', () => {
+  const problem = new Error('x');
+  const busy = (rest: Partial<RemoteState> = {}) => held(at(2, 4), { sending: true, toggling: true, ...rest });
+
+  // Red when `sending` always sets `toggling` (or never), or an ending action keeps it.
+  it('F31 sending sets toggling only for a toggle; every ending action clears it; loadFailed stores the problem and loaded or reset clear it; isStale needs an on presentation and a failed follow', () => {
+    const base = held(at(2, 4));
+    expect(remoteReducer(base, { type: 'sending', toggle: true })).toMatchObject({ sending: true, toggling: true });
+    expect(remoteReducer(base, { type: 'sending' })).toMatchObject({ sending: true, toggling: false });
+    expect(remoteReducer(busy(), { type: 'sending', toggle: false })).toMatchObject({ sending: true, toggling: false });
+
+    expect(remoteReducer(busy(), { type: 'confirmed', presentation: at(3, 5) })).toMatchObject({ sending: false, toggling: false });
+    expect(remoteReducer(busy(), { type: 'confirmed', presentation: at(3, 1) })).toMatchObject({ sending: false, toggling: false });
+    expect(remoteReducer(busy(), { type: 'failed', slideIndex: 3, problem })).toMatchObject({ sending: false, toggling: false });
+    expect(remoteReducer(busy(), { type: 'ended' })).toMatchObject({ sending: false, toggling: false });
+    expect(remoteReducer(busy(), { type: 'loaded', presentation: at(3, 5) })).toMatchObject({ sending: false, toggling: false });
+    expect(remoteReducer(busy(), { type: 'loadFailed', problem })).toMatchObject({ sending: false, toggling: false, loadFailed: { problem } });
+
+    const failedRead = remoteReducer(INITIAL_REMOTE, { type: 'loadFailed', problem });
+    expect(failedRead.loadFailed).toEqual({ problem });
+    expect(remoteReducer(failedRead, { type: 'loaded', presentation: at(null, 1) }).loadFailed).toBeNull();
+    expect(remoteReducer(failedRead, { type: 'reset' })).toBe(INITIAL_REMOTE);
+
+    expect(isStale(held(at(2, 4), { failed: { slideIndex: 3, problem } }))).toBe(true);
+    expect(isStale(held(at(2, 4), { failed: { slideIndex: null, problem } }))).toBe(false);
+    expect(isStale(held(at(null, 4), { failed: { slideIndex: 3, problem } }))).toBe(false);
+    expect(isStale(held(at(2, 4)))).toBe(false);
+    expect(isStale(INITIAL_REMOTE)).toBe(false);
   });
 });
 

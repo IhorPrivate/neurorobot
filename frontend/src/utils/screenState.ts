@@ -1,6 +1,5 @@
 import { EVENT } from '@/constants/events';
-import type { LeaderboardView, NeuroRobotEvent, ScreenSessionResponse, SessionSnapshot } from '@/types';
-import type { PresentationDto } from '@/types';
+import type { LeaderboardView, NeuroRobotEvent, PresentationDto, ScreenSessionResponse, SessionSnapshot } from '@/types';
 
 /** What the projector holds of the session. */
 export interface ScreenBoardState {

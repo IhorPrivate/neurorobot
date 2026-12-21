@@ -89,8 +89,10 @@ interface Stub {
 }
 
 /** Stubs `/api/v1/**` and the socket, installs the fake clock and opens the projector. */
-async function openScene(page: Page, stub: Stub, lang: Lang): Promise<ScreenPage> {
+async function openScene(page: Page, stub: Stub, lang: Lang, realTime = false): Promise<ScreenPage> {
   await page.clock.install();
+  // P04 lets the import's waits of 0.5 s and 1.5 s run in real time and moves the clock itself afterwards
+  if (realTime) await page.clock.resume();
   await page.route('**/api/v1/**', (route) => {
     const path = new URL(route.request().url()).pathname;
     const send = (body: unknown): Promise<void> =>
@@ -163,6 +165,20 @@ test.describe('projector deck', { tag: '@page' }, () => {
     }
   }
 
+  test.describe('1024x768 uk with a wider font', () => {
+    test.use({ viewport: { width: 1024, height: 768 } });
+
+    for (const slide of SLIDES) {
+      // Red when the deck's title or visual no longer fits with a wider font (a title that cannot wrap).
+      test(`P05 the deck shows slide ${String(slide.index)} and fits with DejaVu Sans forced`, async ({ page }) => {
+        const screen = await openScene(page, { status: 'LOBBY', presentation: { slideIndex: slide.index, version: 1 } }, 'uk');
+        await expect(screen.deckPosition()).toHaveText(slide.position);
+        await page.addStyleTag({ content: '* { font-family: "DejaVu Sans" !important }' });
+        await expectProjectorDeckFits(page, screen);
+      });
+    }
+  });
+
   test.describe('1280x720 uk', () => {
     test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -188,7 +204,27 @@ test.describe('projector deck', { tag: '@page' }, () => {
       });
     });
 
-    // Red when the phase condition of deckIndex goes: ACTIVE would show the board instead of the deck.
+    // Red when `ScreenDeck` has no boundary around the lazy deck (the projector stays on the loading line or breaks) or the boundary never resets.
+    test('P04 a deck chunk that fails keeps the ordinary view, the next slide loads it', async ({ page }) => {
+      const stub: Stub = { status: 'LOBBY', presentation: { slideIndex: 0, version: 1 } };
+      const chunk = { blocked: true };
+      await page.route(/\/LessonDeck-[^/]*\.js/, (route) => (chunk.blocked ? route.abort() : route.continue()));
+      const screen = await openScene(page, stub, 'uk', true);
+
+      await test.step('the chunk is refused on every try (the import waits 0.5 s and 1.5 s between tries, in real time): the QR code of the lobby, no deck', async () => {
+        await expect(screen.qrCode()).toBeVisible();
+        await expect(screen.deck()).toHaveCount(0);
+      });
+      await test.step('the next poll brings slide 1: the deck at 2 / 13', async () => {
+        chunk.blocked = false;
+        stub.presentation = { slideIndex: 1, version: 2 };
+        await page.clock.runFor(LOBBY_POLL_MS);
+        await expect(screen.deckPosition()).toHaveText('2 / 13');
+        await expect(screen.qrCode()).toHaveCount(0);
+      });
+    });
+
+    // Red when `deckIndex` answers null for the phase `live` (`phase !== 'lobby'`): ACTIVE would show the board instead of the deck.
     test('P03 ACTIVE with a presentation shows the deck and no board', async ({ page }) => {
       const screen = await openScene(page, { status: 'ACTIVE', presentation: { slideIndex: 0, version: 1 } }, 'uk');
 
@@ -196,7 +232,7 @@ test.describe('projector deck', { tag: '@page' }, () => {
       await expect(screen.overallTable()).toHaveCount(0);
     });
 
-    // Red when the phase condition of deckIndex goes: FINISHED would keep the deck instead of the final view.
+    // Red when the phase condition of deckIndex goes (FINISHED is then no longer null): FINISHED would keep the deck instead of the final view.
     test('P03 FINISHED with a presentation shows the final view and no deck', async ({ page }) => {
       const screen = await openScene(page, { status: 'FINISHED', presentation: { slideIndex: 0, version: 1 } }, 'uk');
 

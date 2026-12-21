@@ -44,8 +44,19 @@ public class DefaultSessionPresentationService implements SessionPresentationSer
     public PresentationDto presentation(UUID sessionId) {
         GameSession s = sessions.findById(sessionId)
                 .orElseThrow(() -> new ApiException(ProblemCode.SESSION_NOT_FOUND, "Session not found."));
-        boolean live = s.getStatus() == SessionStatus.LOBBY || s.getStatus() == SessionStatus.ACTIVE;
-        return new PresentationDto(live ? s.getPresentationSlide() : null, s.getPresentationVersion());
+        return toDto(s);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    @Transactional(readOnly = true)
+    public PresentationDto ownedPresentation(UUID adminId, UUID sessionId) {
+        GameSession s = sessions.findById(sessionId)
+                .orElseThrow(() -> new ApiException(ProblemCode.SESSION_NOT_FOUND, "Session not found."));
+        if (!s.getAdminId().equals(adminId)) {
+            throw new ApiException(ProblemCode.FORBIDDEN, "The session belongs to another teacher.");
+        }
+        return toDto(s);
     }
 
     /** {@inheritDoc} */
@@ -60,7 +71,7 @@ public class DefaultSessionPresentationService implements SessionPresentationSer
         if (request.commandId().equals(s.getPresentationCommandId())) {
             if (Objects.equals(request.slideIndex(), s.getPresentationSlide())
                     && request.expectedStateVersion() == s.getPresentationVersion() - 1) {
-                return new PresentationOutcome(new PresentationDto(s.getPresentationSlide(), s.getPresentationVersion()), true);
+                return new PresentationOutcome(toDto(s), true);
             }
             throw new ApiException(ProblemCode.COMMAND_ID_REUSED, "The command id was used for another command.");
         }
@@ -75,8 +86,14 @@ public class DefaultSessionPresentationService implements SessionPresentationSer
         s.setPresentationVersion(s.getPresentationVersion() + 1);
         s.setPresentationCommandId(request.commandId());
         sessions.saveAndFlush(s);
-        PresentationDto dto = new PresentationDto(s.getPresentationSlide(), s.getPresentationVersion());
+        PresentationDto dto = toDto(s);
         realtime.publishAfterCommit(new RealtimeMessage(s.getId(), Set.of(Audience.SCREEN), null, EVENT_TYPE, dto));
         return new PresentationOutcome(dto, false);
+    }
+
+    /** The stored version, and the stored slide only while the session is LOBBY or ACTIVE (null otherwise). */
+    private static PresentationDto toDto(GameSession s) {
+        boolean live = s.getStatus() == SessionStatus.LOBBY || s.getStatus() == SessionStatus.ACTIVE;
+        return new PresentationDto(live ? s.getPresentationSlide() : null, s.getPresentationVersion());
     }
 }
