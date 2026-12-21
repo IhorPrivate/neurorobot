@@ -1,0 +1,147 @@
+@use '@/styles/mixins' as m;
+@use '@/styles/guide' as g;
+
+.widget {
+  display: grid;
+  gap: var(--guide-space-2);
+  width: 100%;
+  color: var(--guide-ink);
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(var(--guide-u) * 11);
+  overflow: visible;
+}
+
+.axis {
+  stroke: var(--guide-ink);
+  stroke-width: 2;
+}
+
+.guide {
+  stroke: var(--guide-line);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.tick {
+  fill: var(--guide-muted);
+  font-size: var(--guide-svg-small);
+}
+
+.curve {
+  fill: none;
+  stroke: var(--guide-ink);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.slot {
+  fill: var(--guide-paper);
+  stroke: var(--guide-line);
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+}
+
+.dot {
+  fill: var(--guide-mint);
+  stroke: var(--guide-ink);
+  stroke-width: 2;
+
+  &[data-last='true'] {
+    fill: var(--guide-sun);
+    stroke-width: 3;
+  }
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--guide-space-2);
+}
+
+.figure {
+  margin: 0;
+  font-weight: 800;
+  font-size: var(--guide-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: var(--guide-space-2);
+}
+
+%button {
+  @include m.touch-target;
+
+  font: inherit;
+  font-weight: 800;
+  border: var(--guide-border) solid var(--guide-ink);
+  border-radius: var(--guide-radius-s);
+  cursor: pointer;
+
+  &:focus-visible {
+    @include g.focus-ring;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.train {
+  @extend %button;
+
+  color: var(--guide-ink);
+  background: var(--guide-mint);
+  box-shadow: var(--guide-shadow);
+}
+
+.reset {
+  @extend %button;
+
+  color: var(--guide-ink);
+  background: var(--guide-paper);
+}
+
+.note {
+  margin: 0;
+  color: var(--guide-muted);
+  font-size: var(--guide-caption);
+}
+
+@include m.reduced-motion-safe {
+  .curve {
+    stroke-dasharray: 1;
+    animation: draw var(--guide-draw) ease-out both;
+  }
+
+  .dot[data-last='true'] {
+    animation: pop var(--guide-draw) ease-out;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0);
+  }
+}

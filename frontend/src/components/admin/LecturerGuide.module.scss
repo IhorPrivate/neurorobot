@@ -1,0 +1,262 @@
+@use '@/styles/mixins' as m;
+
+// The lecturer's phone view: a column that fills `main` of the admin frame; only the tab panel scrolls.
+.view {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 32rem;
+  min-height: 0;
+  margin-inline: auto;
+  touch-action: pan-y;
+}
+
+.head {
+  display: flex;
+  flex: none;
+  gap: var(--space-3);
+  align-items: baseline;
+}
+
+.position {
+  flex: none;
+  padding: 0 var(--space-2);
+  color: var(--color-on-accent);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-s);
+  font-variant-numeric: tabular-nums;
+  background: var(--color-accent);
+  border-radius: var(--radius-s);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-l);
+  line-height: var(--line-height-tight);
+  text-wrap: balance;
+}
+
+// Stopwatch: two readings, the state as text, the two buttons; the border follows `data-state`.
+.timer {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-m);
+
+  &[data-state='on-time'] {
+    border-color: var(--color-positive);
+  }
+
+  &[data-state='slide-over'] {
+    border-color: var(--color-warning);
+  }
+
+  &[data-state='behind'] {
+    border-color: var(--color-negative);
+  }
+}
+
+.reading {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.reading-label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-s);
+}
+
+.reading-value {
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-l);
+  line-height: var(--line-height-tight);
+  font-variant-numeric: tabular-nums;
+}
+
+.state {
+  margin: 0;
+  font-weight: var(--font-weight-medium);
+  font-size: var(--font-size-s);
+
+  .timer[data-state='on-time'] & {
+    color: var(--color-positive);
+  }
+
+  .timer[data-state='slide-over'] & {
+    color: var(--color-warning);
+  }
+
+  .timer[data-state='behind'] & {
+    color: var(--color-negative);
+  }
+}
+
+.timer-buttons {
+  display: flex;
+  gap: var(--space-2);
+}
+
+%button {
+  @include m.touch-target;
+
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-weight: var(--font-weight-bold);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+
+  &:focus-visible {
+    @include m.focus-ring;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+.toggle {
+  @extend %button;
+
+  flex: 1 1 auto;
+
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  border: 2px solid var(--color-accent);
+}
+
+.reset {
+  @extend %button;
+
+  flex: 1 1 auto;
+
+  color: var(--color-text);
+  background: transparent;
+  border: 2px solid var(--color-border);
+}
+
+.remote {
+  flex: none;
+}
+
+.tabs {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-1);
+  background: var(--color-surface);
+  border-radius: var(--radius-m);
+}
+
+.tab {
+  @extend %button;
+
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 2px solid transparent;
+
+  &[aria-selected='true'] {
+    color: var(--color-text);
+    background: var(--color-bg);
+    border-color: var(--color-accent);
+  }
+}
+
+// The one part that scrolls: the note, or the slide with its working widget.
+// Block, not flex: the slide keeps its natural height here instead of shrinking and centring out of reach.
+.panel {
+  display: block;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-m);
+
+  &:focus-visible {
+    @include m.focus-ring;
+  }
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.heading {
+  margin: 0;
+  color: var(--color-accent);
+  font-size: var(--font-size-s);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.item {
+  font-size: var(--font-size-m);
+  line-height: var(--line-height-normal);
+}
+
+.steps {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.prev,
+.next {
+  @extend %button;
+
+  min-height: 3.5rem;
+  font-size: var(--font-size-l);
+}
+
+.prev {
+  color: var(--color-text);
+  background: transparent;
+  border: 2px solid var(--color-border);
+}
+
+.next {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  border: 2px solid var(--color-accent);
+}
+
+@include m.reduced-motion-safe {
+  .timer,
+  .tab {
+    transition:
+      border-color var(--duration-fast) ease-out,
+      background-color var(--duration-fast) ease-out;
+  }
+
+  .prev:not(:disabled):active,
+  .next:not(:disabled):active {
+    transform: translateY(2px);
+  }
+}

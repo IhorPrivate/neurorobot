@@ -1,0 +1,44 @@
+@use '@/styles/mixins' as m;
+@use '@/styles/guide' as g;
+
+.link {
+  @include g.theme;
+  @include m.touch-target;
+
+  display: inline-flex;
+  gap: var(--guide-space-2);
+  align-items: center;
+  justify-content: center;
+  padding: var(--guide-space-2) var(--guide-space-4);
+  color: var(--guide-ink);
+  font-weight: 800;
+  text-decoration: none;
+  background: var(--guide-sun);
+  border: var(--guide-border) solid var(--guide-ink);
+  border-radius: var(--guide-radius-l);
+  box-shadow: var(--guide-shadow);
+
+  &:focus-visible {
+    @include g.focus-ring;
+  }
+}
+
+.icon {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+@include m.reduced-motion-safe {
+  .link {
+    transition: transform var(--guide-enter) ease-out;
+  }
+
+  .link:hover {
+    transform: translateY(-2px);
+  }
+}

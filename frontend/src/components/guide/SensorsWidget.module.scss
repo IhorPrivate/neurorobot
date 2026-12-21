@@ -1,0 +1,240 @@
+@use '@/styles/mixins' as m;
+@use '@/styles/guide' as g;
+
+.widget {
+  display: grid;
+  gap: var(--guide-space-2);
+  width: 100%;
+  color: var(--guide-ink);
+}
+
+.toggles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--guide-space-2);
+}
+
+.toggle {
+  @include m.touch-target;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--guide-space-1);
+  align-items: center;
+  justify-content: center;
+  padding: var(--guide-space-1);
+  color: var(--guide-ink);
+  font: inherit;
+  font-weight: 700;
+  font-size: var(--guide-caption);
+  line-height: 1.15;
+  text-align: center;
+  background: var(--guide-paper);
+  border: var(--guide-border) dashed var(--guide-line);
+  border-radius: var(--guide-radius-s);
+  cursor: pointer;
+
+  &:focus-visible {
+    @include g.focus-ring;
+  }
+
+  // On: filled with the sensor's accent, solid ink border; the pressed state is also read as aria-pressed.
+  &[aria-pressed='true'] {
+    background: var(--guide-sun);
+    border: var(--guide-border) solid var(--guide-ink);
+    box-shadow: var(--guide-shadow);
+  }
+}
+
+.toggle-label {
+  overflow-wrap: anywhere;
+}
+
+.icon {
+  flex: none;
+  width: 1.5em;
+  height: 1.5em;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.brick {
+  fill: var(--guide-coral);
+}
+
+.cloth {
+  fill: var(--guide-mint);
+}
+
+.head,
+.action {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr) 3em;
+  gap: var(--guide-space-2);
+  align-items: center;
+  padding: 0 var(--guide-space-2);
+}
+
+.head {
+  color: var(--guide-muted);
+  font-size: var(--guide-caption);
+  line-height: 1;
+  border: var(--guide-border) solid transparent;
+}
+
+.weight-head {
+  display: flex;
+  justify-content: center;
+  color: var(--guide-ink);
+}
+
+.score-head {
+  text-align: right;
+}
+
+.actions {
+  display: grid;
+  gap: var(--guide-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.action {
+  min-height: calc(var(--guide-u) * 2.25);
+  border: var(--guide-border) solid transparent;
+  border-radius: var(--guide-radius-s);
+
+  &[data-chosen='true'] {
+    font-weight: 800;
+    background: var(--guide-sky);
+    border-color: var(--guide-ink);
+  }
+}
+
+.action-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bar {
+  height: var(--guide-space-3);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--guide-line) 25%, var(--guide-paper));
+  border-radius: var(--guide-radius-s);
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--guide-line);
+
+  &[data-sign='positive'] {
+    background: var(--guide-positive);
+  }
+
+  &[data-sign='negative'] {
+    background: var(--guide-negative);
+  }
+}
+
+.weights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--guide-space-1);
+}
+
+.weight {
+  display: inline-flex;
+  gap: 0.15em;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--guide-caption);
+  font-variant-numeric: tabular-nums;
+  border-radius: var(--guide-radius-s);
+
+  // A weight counts only while its sensor is on: off weights are struck through, not only paler.
+  &[data-active='false'] {
+    color: var(--guide-muted);
+    font-weight: 400;
+    text-decoration: line-through;
+  }
+
+  &[data-active='true'] {
+    font-weight: 800;
+    background: var(--guide-paper);
+    outline: 1px solid var(--guide-ink);
+  }
+
+  &[data-active='true'][data-sign='positive'] {
+    color: var(--guide-positive);
+  }
+
+  &[data-active='true'][data-sign='negative'] {
+    color: var(--guide-negative);
+  }
+}
+
+.score {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+
+  &[data-sign='positive'] {
+    color: var(--guide-positive);
+  }
+
+  &[data-sign='negative'] {
+    color: var(--guide-negative);
+  }
+}
+
+// On the chosen (sky) row the sign colours would lose contrast: ink, the sign still shows.
+.action[data-chosen='true'] .score {
+  color: var(--guide-ink);
+}
+
+.result {
+  margin: 0;
+  padding: var(--guide-space-2) var(--guide-space-3);
+  color: var(--guide-paper);
+  font-weight: 800;
+  font-size: var(--guide-body);
+  text-align: center;
+  background: var(--guide-ink);
+  border-radius: var(--guide-radius-s);
+}
+
+@include m.reduced-motion-safe {
+  .toggle {
+    transition: background-color var(--guide-enter) ease-out;
+  }
+
+  .toggle[aria-pressed='true'] .icon {
+    animation: pulse 900ms ease-in-out 2;
+  }
+
+  .bar-fill {
+    transition: width var(--guide-enter) ease-out;
+  }
+
+  .action[data-chosen='true'] {
+    animation: pop var(--guide-enter) ease-out;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    transform: scale(1.2);
+  }
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.96);
+  }
+}
