@@ -105,3 +105,24 @@ describe('sessionService world texts', () => {
   });
 });
 
+describe('sessionService presentation', () => {
+  // Red when `setPresentation` posts to another path, skips the CSRF bootstrap or drops the body.
+  it('F08 setPresentation awaits /csrf, posts the body to the encoded path and returns the answer; a problem rejects as ApiProblem', async () => {
+    const answer = { slideIndex: 3, version: 1 };
+    const body = { commandId: 'c-1', expectedStateVersion: 0, slideIndex: 3 };
+    const service = await load(() => ({ status: 200, data: answer }));
+
+    await expect(service.setPresentation('a b/c', body)).resolves.toEqual(answer);
+
+    expect(fake.requests.map((r) => `${String(r.method)} ${String(r.url)}`)).toEqual(['get /csrf', 'post /admin/sessions/a%20b%2Fc/presentation']);
+    expect(JSON.parse(String(fake.requests[1]?.data))).toEqual(body);
+
+    fake.restore();
+    const refusing = await load((config) =>
+      String(config.url) === '/csrf'
+        ? { status: 200, data: {} }
+        : { status: 409, data: { type: 'urn:neurorobot:problem:state_version_conflict', title: 'c', status: 409, code: 'STATE_VERSION_CONFLICT', currentStateVersion: 2 } },
+    );
+    await expect(refusing.setPresentation('s1', body)).rejects.toMatchObject({ name: 'ApiProblem', code: 'STATE_VERSION_CONFLICT' });
+  });
+});

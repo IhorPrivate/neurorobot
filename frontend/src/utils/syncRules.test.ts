@@ -140,4 +140,14 @@ describe('syncRules', () => {
     expect(notedBeyond(keyed, { stateVersion: 8 }, 1)).toBe(true);
     expect(notedBeyond(keyed, { stateVersion: 7 }, 0)).toBe(true);
   });
+
+  // Red when the `presentation.updated` case of `judgeKind` answers `ignore`.
+  it('F06 presentation.updated applies at the known session version and is a gap beyond known + 1', () => {
+    const state = fresh(5);
+    const at = (version: number) => judgeEvent(state, anEvent('presentation.updated', version, { slideIndex: 2, version: 1 }));
+
+    expect(at(5).verdict).toBe('apply');
+    expect(at(6).verdict).toBe('apply');
+    expect(at(7)).toMatchObject({ verdict: 'gap', stepGapAttemptId: null });
+  });
 });
