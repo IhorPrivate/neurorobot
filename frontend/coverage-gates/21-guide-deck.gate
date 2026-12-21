@@ -1,0 +1,16 @@
+# feature 21 guide-deck: 90 % lines and branches per file
+# src/types/guide.ts is types only and is not listed; the dictionaries and the selector are gated by 19-languages.gate
+src/constants/guide.ts
+src/utils/guideDeck.ts
+src/utils/guideWidgets.ts
+src/hooks/useDeckNavigation.ts
+# `slides[index] ?? slides[0]`: the index is clamped above it, so the fallback branch cannot be reached
+src/hooks/useGuideDeck.ts branches=85
+src/hooks/useSensorsWidget.ts
+# `shares[...] ?? 0`: `shares` always holds the first point, so the fallback branch cannot be reached
+src/hooks/useTrainingWidget.ts branches=50
+src/hooks/useScoreWidget.ts
+src/hooks/useGuideEntryLink.ts
+src/components/guide/*.tsx
+src/pages/guide/*.tsx
+src/routes/GuideRoutes.tsx
