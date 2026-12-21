@@ -9,6 +9,7 @@ import { ROUTES } from '@/constants/routes';
 import { AdminProvider } from '@/context/AdminContext';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
 import { useAdminFrame } from '@/hooks/useAdminFrame';
+import { AdminGuidePage } from '@/pages/admin/AdminGuidePage';
 import { AdminHomePage } from '@/pages/admin/AdminHomePage';
 import { AdminLeaderboardPage } from '@/pages/admin/AdminLeaderboardPage';
 import { AdminLoginPage } from '@/pages/admin/AdminLoginPage';
@@ -70,6 +71,7 @@ export function AdminRoutes(): ReactElement {
         <Route index element={<AdminHomePage />} />
         <Route path="participants/:participantId" element={<InspectorPage />} />
         <Route path="leaderboard" element={<AdminLeaderboardPage />} />
+        <Route path="guide" element={<AdminGuidePage />} />
       </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
