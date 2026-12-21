@@ -23,6 +23,7 @@ export const LECTURER_TEXTS = {
     idle: 'Таймер не запущено',
     prev: 'Назад',
     next: 'Далі',
+    exit: 'Закрити',
   },
   en: {
     tabs: 'View',
@@ -40,6 +41,7 @@ export const LECTURER_TEXTS = {
     idle: 'The timer is not running',
     prev: 'Back',
     next: 'Next',
+    exit: 'Close',
   },
 } as const;
 
@@ -116,6 +118,16 @@ export class LecturerGuidePage {
     return this.page.getByRole('button', { name: this.t.start });
   }
 
+  /** The exit link «Закрити» / «Close» in the top row. */
+  exit(): Locator {
+    return this.page.getByRole('link', { name: this.t.exit });
+  }
+
+  /** The slide title: the level-1 heading of the top row. */
+  title(): Locator {
+    return this.page.getByRole('heading', { level: 1 });
+  }
+
   /** The button «Назад» / «Back». */
   prev(): Locator {
     return this.page.getByRole('button', { name: new RegExp(`^(←\\s*)?${this.t.prev}$`) });
@@ -124,16 +136,5 @@ export class LecturerGuidePage {
   /** The button «Далі» / «Next». */
   next(): Locator {
     return this.page.getByRole('button', { name: new RegExp(`^${this.t.next}( →)?$`) });
-  }
-
-  /** A mouse drag of 200 px to the left across the notes panel: turns to the next slide. */
-  async dragLeft(): Promise<void> {
-    const box = await this.panel().boundingBox();
-    if (box === null) throw new Error('the panel has no box');
-    const y = box.y + box.height / 2;
-    await this.page.mouse.move(box.x + box.width / 2 + 100, y);
-    await this.page.mouse.down();
-    await this.page.mouse.move(box.x + box.width / 2 - 100, y, { steps: 8 });
-    await this.page.mouse.up();
   }
 }

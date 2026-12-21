@@ -7,6 +7,7 @@ import { LESSON_GUIDE_SECONDS, LESSON_GUIDE_SLIDES } from '@/constants/guideLess
 import { GUIDE_LESSON_TEXTS } from '@/constants/guideLessonTexts';
 import { GUIDE_NOTES_TEXTS } from '@/constants/guideNotesTexts';
 import { GUIDE_TEXTS } from '@/constants/guideTexts';
+import { ROUTES } from '@/constants/routes';
 import { adminLogin, getAdminMe } from '@/services/authService';
 import { listAdminSessions } from '@/services/sessionService';
 import { listWorlds } from '@/services/worldService';
@@ -90,6 +91,7 @@ describe('AdminGuidePage', () => {
     expect(screen.getByTestId('guide-lecturer')).toBeInTheDocument();
     expect(screen.getByTestId('guide-position')).toHaveTextContent(`1 / ${String(COUNT)}`);
     expectNote('hello');
+    expect(screen.getByRole('link', { name: GUIDE_LESSON_TEXTS.EXIT })).toHaveAttribute('href', ROUTES.ADMIN);
     expect(screen.getByRole('timer', { name: TIMER.LABEL })).toHaveAttribute('data-state', 'idle');
     expectTimes(formatClock(0), formatClock(0), budgetOf(0));
 
@@ -182,5 +184,52 @@ describe('AdminGuidePage', () => {
     await waitFor(() => { expect(timer).toHaveAttribute('data-state', 'idle'); });
     expectTimes(formatClock(0), formatClock(0), budgetOf(1));
     expect(within(timer).getByRole('status')).toHaveTextContent(TIMER.IDLE);
+  });
+  // Red when the Escape listener is removed, or its `defaultPrevented` check (an already handled key would leave) or its `TYPING` check (Escape in a field would leave).
+  it('L27 Escape leads to /admin; not with focus in an input, not when the key was already handled; the exit link leads there too', async () => {
+    const user = userEvent.setup();
+    const first = renderAdmin('/admin/guide');
+    await screen.findByRole('heading', { level: 1, name: titleOf(0) });
+
+    const field = document.createElement('input');
+    document.body.append(field);
+    field.focus();
+    await user.keyboard('{Escape}');
+    expect(screen.getByTestId('guide-lecturer'), 'Escape in an input stays').toBeInTheDocument();
+    field.remove();
+
+    const handled = (event: KeyboardEvent): void => { event.preventDefault(); };
+    document.addEventListener('keydown', handled, true);
+    await user.keyboard('{Escape}');
+    document.removeEventListener('keydown', handled, true);
+    expect(screen.getByTestId('guide-lecturer'), 'a handled Escape stays').toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(await screen.findByRole('heading', { name: ADMIN_TEXTS.PANEL.NEW_SESSION })).toBeInTheDocument();
+    expect(screen.queryByTestId('guide-lecturer')).not.toBeInTheDocument();
+    first.unmount();
+
+    renderAdmin('/admin/guide');
+    await user.click(await screen.findByRole('link', { name: GUIDE_LESSON_TEXTS.EXIT }));
+    expect(await screen.findByRole('heading', { name: ADMIN_TEXTS.PANEL.NEW_SESSION })).toBeInTheDocument();
+  });
+
+  // Red when `inertBehind` is not called, when its undo is not returned (the frame stays inert after leaving), or when the layer's own branch gets `inert`.
+  it('L28 the siblings of the layer along its path are inert while it is mounted, the layer is not, and nothing is inert after leaving', async () => {
+    const user = userEvent.setup();
+    renderAdmin('/admin/guide');
+    const layer = await screen.findByTestId('guide-lecturer');
+
+    const siblings: Element[] = [];
+    for (let parent = layer.parentElement; parent !== null; parent = parent.parentElement) {
+      for (const child of parent.children) if (!child.contains(layer)) siblings.push(child);
+    }
+    expect(siblings.length, 'the layer has siblings (the frame header)').toBeGreaterThan(0);
+    for (const sibling of siblings) expect(sibling, sibling.tagName).toHaveAttribute('inert');
+    for (let node: Element | null = layer; node !== null; node = node.parentElement) expect(node, 'the layer and its ancestors').not.toHaveAttribute('inert');
+
+    await user.keyboard('{Escape}');
+    expect(await screen.findByRole('heading', { name: ADMIN_TEXTS.PANEL.NEW_SESSION })).toBeInTheDocument();
+    expect(document.querySelectorAll('[inert]')).toHaveLength(0);
   });
 });

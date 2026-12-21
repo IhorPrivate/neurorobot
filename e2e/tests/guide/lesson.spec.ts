@@ -1,10 +1,10 @@
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 import { GuidePage } from '../../pages/GuidePage';
 import { FIRST_NOTE_UK, LecturerGuidePage } from '../../pages/LecturerGuidePage';
-import { expectDeckFits, expectTargets } from '../../support/guide';
+import { expectDeckFits, expectTargets, touchSwipe } from '../../support/guide';
 import { LANGS, withLang, type Lang } from '../../support/language';
-import { expectInside, expectMainFits } from '../../support/layout';
+import { expectInside } from '../../support/layout';
 
 /*
  * Rows L17 to L23 of the feature 23 test plan: the class deck `/guide/lesson` at projector and phone sizes, its keys and widgets, the lecturer's
@@ -25,10 +25,13 @@ const PROJECTORS = [
   { width: 1400, height: 1050 },
   { width: 1920, height: 1080 },
 ] as const;
+/** `notesMin`: the least height of the notes panel with a 125 px block in the `remote` slot (the brief of the rework: measured 252 and more at 360x640). */
 const PHONES = [
-  { width: 360, height: 640 },
-  { width: 390, height: 844 },
+  { width: 360, height: 640, notesMin: 200 },
+  { width: 390, height: 844, notesMin: 380 },
 ] as const;
+/** Height of the block that stands for feature 24's remote control in the `remote` slot. */
+const REMOTE_BLOCK_PX = 125;
 
 /** Texts of the class deck and its widgets in both languages (`GUIDE_TEXTS`, `ADMIN_TEXTS.GUIDE`, `GUIDE_LESSON_TEXTS`). */
 const TEXTS: Readonly<Record<Lang, { sensor: string; more: string; train: string; classDeck: string; lecturer: string; exit: string; login: string }>> = {
@@ -60,12 +63,6 @@ async function stubStack(page: Page, loggedIn = true): Promise<void> {
   });
 }
 
-/** The two step buttons of the deck by their exact names: `GuidePage.next()` has `\b` after a Cyrillic letter in its pattern, which never matches «Далі» or «Назад». */
-function stepButton(page: Page, lang: Lang, step: 'prev' | 'next'): Locator {
-  const names = { uk: { prev: 'Назад', next: 'Далі' }, en: { prev: 'Back', next: 'Next' } } as const;
-  return page.getByRole('button', { name: names[lang][step], exact: true });
-}
-
 /** Waits for the slide of the deck by its id. */
 async function expectSlide(page: Page, id: string): Promise<void> {
   await expect(page.getByTestId('guide-slide')).toHaveAttribute('data-slide-id', id);
@@ -77,13 +74,11 @@ async function fontSizeOf(page: Page): Promise<number> {
 }
 
 test.describe('L17 the class deck at projector sizes', { tag: '@page' }, () => {
-  // eslint-disable-next-line playwright/no-skipped-test -- a skip that depends on the project, as in tests/admin and tests/screen
-  test.skip(({ isMobile }) => isMobile, 'projector sizes run in the desktop project');
 
   for (const size of PROJECTORS) {
     for (const lang of LANGS) {
       test.describe(`${String(size.width)}x${String(size.height)}`, () => {
-        test.use({ viewport: size });
+        test.use({ viewport: size, hasTouch: false, isMobile: false });
 
         // Red when the class unit is `100dvh / 30` (the title is no longer 2.5u), a slide scrolls or clips, or the two-column grid is removed (the visual sits under the title).
         test(`L17 all 13 slides fit, the visual lies to the right of the title, the title is 2.5u [${lang}]`, async ({ page }) => {
@@ -102,7 +97,7 @@ test.describe('L17 the class deck at projector sizes', { tag: '@page' }, () => {
             expect(visual, `${id} visual box`).not.toBeNull();
             if (title !== null && visual !== null) expect(visual.x, `${id}: the visual is right of the title`).toBeGreaterThanOrEqual(title.x + title.width - 0.5);
             expect(await fontSizeOf(page), `${id} title font size`).toBeCloseTo(2.5 * unit, 1);
-            if (index < COUNT - 1) await stepButton(page, lang, 'next').click();
+            if (index < COUNT - 1) await guide.next().click();
           }
         });
       });
@@ -111,13 +106,11 @@ test.describe('L17 the class deck at projector sizes', { tag: '@page' }, () => {
 });
 
 test.describe('L18 the class deck on a phone', { tag: '@page' }, () => {
-  // eslint-disable-next-line playwright/no-skipped-test -- a skip that depends on the project, as in tests/admin and tests/screen
-  test.skip(({ isMobile }) => !isMobile, 'phone sizes run in the mobile project');
 
   for (const size of PHONES) {
     for (const lang of LANGS) {
       test.describe(`${String(size.width)}x${String(size.height)}`, () => {
-        test.use({ viewport: size });
+        test.use({ viewport: { width: size.width, height: size.height }, hasTouch: true, isMobile: true });
 
         // Red when the title grows to 3u in `_guide.scss` (a long title overflows a 360 px column) or the class view stays two columns on a phone.
         test(`L18 all 13 slides fit in one column with targets of 44 px [${lang}]`, async ({ page }) => {
@@ -135,7 +128,7 @@ test.describe('L18 the class deck on a phone', { tag: '@page' }, () => {
             expect(title, `${id} title box`).not.toBeNull();
             expect(visual, `${id} visual box`).not.toBeNull();
             if (title !== null && visual !== null) expect(visual.y, `${id}: one column, the visual is under the title`).toBeGreaterThanOrEqual(title.y + title.height - 0.5);
-            if (index < COUNT - 1) await stepButton(page, lang, 'next').click();
+            if (index < COUNT - 1) await guide.next().click();
           }
         });
       });
@@ -144,9 +137,7 @@ test.describe('L18 the class deck on a phone', { tag: '@page' }, () => {
 });
 
 test.describe('L19 keys, hash and widgets of the class deck', { tag: '@page' }, () => {
-  // eslint-disable-next-line playwright/no-skipped-test -- a skip that depends on the project, as in tests/admin and tests/screen
-  test.skip(({ isMobile }) => isMobile, 'a clicker and a laptop: the desktop project');
-  test.use({ viewport: { width: 1280, height: 720 } });
+  test.use({ viewport: { width: 1280, height: 720 }, hasTouch: false, isMobile: false });
 
   // Red when `PageUp` is removed from `keyStep` (the step back by PageUp stays on the slide), when a key moves the slide but not the hash, when a full load of
   // `#9` shows another slide, or when a widget does not answer a click.
@@ -199,17 +190,15 @@ test.describe('L19 keys, hash and widgets of the class deck', { tag: '@page' }, 
 });
 
 test.describe('L20 the lecturer view on a phone', { tag: '@page' }, () => {
-  // eslint-disable-next-line playwright/no-skipped-test -- a skip that depends on the project, as in tests/admin and tests/screen
-  test.skip(({ isMobile }) => !isMobile, 'the lecturer holds a phone: the mobile project');
 
   for (const size of PHONES) {
     for (const lang of LANGS) {
       test.describe(`${String(size.width)}x${String(size.height)}`, () => {
-        test.use({ viewport: size });
+        test.use({ viewport: { width: size.width, height: size.height }, hasTouch: true, isMobile: true });
 
         // Red when the tab panel gets `overflow: visible` (main would scroll or clip, the panel would not scroll by itself), `gestures` leave the root (the drag does nothing),
         // the slide tab loses the accent background, or the timer does not count the clock.
-        test(`L20 all 13 slides: main fits, controls inside the viewport and 44 px, drag, tab Слайд, timer [${lang}]`, async ({ page }) => {
+        test(`L20 all 13 slides: layer fits, one-line title and timer row, controls inside the viewport and 44 px, drag, tab Слайд, timer, room beside a remote block [${lang}]`, async ({ page }) => {
           test.setTimeout(WALK_TIMEOUT_MS);
           await stubStack(page);
           await page.clock.install();
@@ -218,7 +207,7 @@ test.describe('L20 the lecturer view on a phone', { tag: '@page' }, () => {
           await lecturer.open();
 
           await expect(lecturer.position()).toHaveText(`1 / ${String(COUNT)}`);
-          await lecturer.dragLeft();
+          await touchSwipe(page, '[role="tabpanel"]', 'left');
           await expect(lecturer.position()).toHaveText(`2 / ${String(COUNT)}`);
           await lecturer.prev().click();
           await expect(lecturer.position()).toHaveText(`1 / ${String(COUNT)}`);
@@ -226,11 +215,29 @@ test.describe('L20 the lecturer view on a phone', { tag: '@page' }, () => {
           for (let slide = 1; slide <= COUNT; slide += 1) {
             await expect(lecturer.position()).toHaveText(`${String(slide)} / ${String(COUNT)}`);
             await expect(lecturer.notes()).toBeVisible();
-            await expectMainFits(page);
+            const layer = await lecturer.view().evaluate((view) => ({
+              y: view.scrollHeight - view.clientHeight,
+              x: view.scrollWidth - view.clientWidth,
+              pageY: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+            }));
+            expect(layer, `slide ${String(slide)}: the layer scrolls or clips`).toEqual({ y: 0, x: 0, pageY: 0 });
+            const row = await lecturer.title().evaluate((h1) => {
+              const style = getComputedStyle(h1);
+              return { lines: h1.getBoundingClientRect().height / Number.parseFloat(style.fontSize), head: h1.parentElement?.getBoundingClientRect().height ?? 0 };
+            });
+            expect(row.lines, `slide ${String(slide)}: the title is one line`).toBeLessThan(2);
+            expect(row.head, `slide ${String(slide)}: the top row is at most 48 px`).toBeLessThanOrEqual(48.5);
+            const [readings, start] = [await lecturer.elapsed().boundingBox(), await lecturer.start().boundingBox()];
+            expect(readings, 'readings box').not.toBeNull();
+            expect(start, 'start box').not.toBeNull();
+            if (readings !== null && start !== null) {
+              expect(readings.x + readings.width, `slide ${String(slide)}: the timer is one row, readings left of the buttons`).toBeLessThanOrEqual(start.x + 0.5);
+              expect(Math.abs(readings.y + readings.height / 2 - (start.y + start.height / 2)), `slide ${String(slide)}: readings and buttons share a row`).toBeLessThanOrEqual(start.height);
+            }
             const overflow = await lecturer.panel().evaluate((panel) => getComputedStyle(panel).overflowY);
             expect(['auto', 'scroll'], `slide ${String(slide)}: only the panel scrolls`).toContain(overflow);
-            for (const target of [lecturer.timer(), lecturer.tabs(), lecturer.prev(), lecturer.next()]) await expectInside(page, target);
-            for (const target of [lecturer.start(), lecturer.tab('notes'), lecturer.tab('slide'), lecturer.prev(), lecturer.next()]) {
+            for (const target of [lecturer.timer(), lecturer.tabs(), lecturer.prev(), lecturer.next(), lecturer.exit()]) await expectInside(page, target);
+            for (const target of [lecturer.start(), lecturer.tab('notes'), lecturer.tab('slide'), lecturer.prev(), lecturer.next(), lecturer.exit()]) {
               const box = await target.boundingBox();
               expect(box, `slide ${String(slide)}: a control has a box`).not.toBeNull();
               if (box !== null) {
@@ -263,6 +270,19 @@ test.describe('L20 the lecturer view on a phone', { tag: '@page' }, () => {
           await lecturer.start().click();
           await page.clock.fastForward(5000);
           await expect(lecturer.elapsed()).toContainText('0:05');
+
+          await lecturer.open('#1');
+          await expect(lecturer.notes()).toBeVisible();
+          await page.evaluate((height) => {
+            const tabs = document.querySelector('[role="tablist"]');
+            const block = document.createElement('div');
+            block.setAttribute('data-testid', 'guide-remote');
+            block.style.cssText = `flex: none; height: ${String(height)}px`;
+            tabs?.parentElement?.insertBefore(block, tabs);
+          }, REMOTE_BLOCK_PX);
+          const panel = await lecturer.panel().boundingBox();
+          expect(panel, 'the panel has a box').not.toBeNull();
+          expect(panel?.height ?? 0, 'the notes panel beside a 125 px remote block').toBeGreaterThanOrEqual(size.notesMin);
         });
       });
     }
@@ -322,8 +342,8 @@ test.describe('L22 the class deck downloads no notes', { tag: '@page' }, () => {
 });
 
 test.describe('L23 the two links of the teacher panel', { tag: '@page' }, () => {
-  // eslint-disable-next-line playwright/no-skipped-test -- a skip that depends on the project, as in tests/admin and tests/screen
-  test.skip(({ isMobile }) => isMobile, 'the teacher panel runs in the desktop project');
+  test.use({ viewport: { width: 1280, height: 720 }, hasTouch: false, isMobile: false });
+
 
   // Red when `exit` loses `exitTo` in `LessonGuidePage.tsx` (the «Закрити» link leads to / and not to /admin), or a link points elsewhere.
   test('L23 the class link opens /guide/lesson and its exit returns to /admin; the lecturer link opens /admin/guide', async ({ page }) => {
