@@ -10,7 +10,7 @@
   overflow: hidden;
   color: var(--guide-ink);
   background: var(--guide-accent);
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 
   &[data-variant='class'] {
     @include g.class-variant;
@@ -53,6 +53,12 @@
   fill: var(--guide-accent);
 }
 
+.switch {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
 .exit {
   @include m.touch-target;
 
@@ -72,13 +78,18 @@
   }
 }
 
+.announce {
+  @include m.visually-hidden;
+}
+
 .stage {
   display: flex;
   min-height: 0;
-  overflow: auto;
+  // Vertical scroll only: the entering slide's 1u shift must not draw a horizontal scrollbar.
+  overflow: hidden auto;
   // `main` scrolls, and touch-action stops at a scroll container: without this the root's pan-y does not
   // reach the slide, the browser claims a horizontal touch and the swipe ends in pointercancel.
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 
 .bottom {

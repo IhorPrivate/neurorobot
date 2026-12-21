@@ -2,7 +2,7 @@ import { type PointerEvent, useCallback, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { ROUTES } from '@/constants/routes';
-import { guideExitPath, keyStep, slideIndexOfHash, swipeStep } from '@/utils/guideDeck';
+import { clampIndex, guideExitPath, keyStep, slideIndexOfHash, swipeStep } from '@/utils/guideDeck';
 
 /** Pointer handlers that turn a horizontal swipe into a slide step; spread on the deck root. */
 export interface DeckGestures {
@@ -56,7 +56,7 @@ export function useDeckNavigation(count: number, exitFallback: string = ROUTES.R
 
   const onIndexChange = useCallback(
     (next: number) => {
-      const target = Math.max(0, Math.min(next, count - 1));
+      const target = clampIndex(next, count);
       if (target === latest.current) return;
       latest.current = target;
       void navigate({ pathname, search, hash: `#${String(target + 1)}` }, { replace: true, state });

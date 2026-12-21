@@ -47,7 +47,7 @@ export function GuideDeck({
       {...gestures}
     >
       <header className={styles.top}>
-        <span className={styles.position} data-testid="guide-position" aria-label={vm.positionLabel}>
+        <span className={styles.position} data-testid="guide-position" aria-hidden="true">
           {vm.positionText}
         </span>
         <div
@@ -63,13 +63,20 @@ export function GuideDeck({
             <rect className={styles.fill} x="0" y="0" width={vm.number} height="1" />
           </svg>
         </div>
-        {controls && <LanguageSwitch />}
+        {controls && (
+          <div className={styles.switch}>
+            <LanguageSwitch />
+          </div>
+        )}
         {exit !== undefined && (
           <Link className={styles.exit} to={exit.to}>
             {exit.label}
           </Link>
         )}
       </header>
+      <p className={styles.announce} role="status" data-testid="guide-announce">
+        {vm.positionLabel}. {vm.slide.text.TITLE}
+      </p>
       <main className={styles.stage}>
         <GuideSlideView key={vm.slide.id} slide={vm.slide} variant={variant} />
       </main>

@@ -26,7 +26,9 @@ describe('PupilGuidePage in English', () => {
     );
 
     expect(screen.getByRole('region', { name: E.DECK_LABEL })).toBeInTheDocument();
-    expect(screen.getByTestId('guide-position')).toHaveAccessibleName(enGuide.GUIDE_TEXTS.DECK.POSITION(1, IDS.length));
+    // the visible position is aria-hidden: read it from the progress bar and the live region
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', enGuide.GUIDE_TEXTS.DECK.POSITION(1, IDS.length));
+    expect(screen.getByTestId('guide-announce')).toHaveTextContent(enGuide.GUIDE_TEXTS.DECK.POSITION(1, IDS.length));
     expect(screen.getByRole('link', { name: E.EXIT })).toBeInTheDocument();
     for (const [index, id] of IDS.entries()) {
       if (index > 0) await user.click(screen.getByRole('button', { name: new RegExp(enGuide.GUIDE_TEXTS.DECK.NEXT) }));

@@ -68,6 +68,7 @@ export function SensorsWidget({ showWeights = false }: { showWeights?: boolean }
               <span className={styles.weights}>
                 {action.weights.map((weight) => (
                   <span key={weight.sensor} className={styles.weight} data-sign={weight.sign} data-active={weight.active}>
+                    <span className={styles.hidden}>{weight.sensorText} </span>
                     {weight.text}
                   </span>
                 ))}

@@ -2,7 +2,7 @@
 @use '@/styles/guide' as g;
 
 .link {
-  @include g.theme;
+  @include g.link-theme;
   @include m.touch-target;
 
   display: inline-flex;

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { GUIDE_TEXTS } from '@/constants/guideTexts';
+import { SHELL_TEXTS } from '@/constants/playerTexts';
 
 import { SensorsWidget } from './SensorsWidget';
 
@@ -17,7 +18,7 @@ describe('SensorsWidget', () => {
     render(<SensorsWidget />);
 
     for (const label of Object.values(SENSOR)) expect(screen.getByRole('button', { name: label })).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByRole('status')).toHaveTextContent(CHOSEN(ACTION.forward));
+    expect(screen.getByTestId('guide-sensors-result')).toHaveTextContent(CHOSEN(ACTION.forward));
     for (const [text] of WEIGHTS) expect(screen.queryByText(text)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: SENSOR.wall_ahead }));
@@ -35,5 +36,28 @@ describe('SensorsWidget', () => {
       cells += count;
     }
     expect(cells).toBe(9);
+  });
+
+  // Red when the hidden sensor name and state are dropped from the weight cell: a screen reader would read bare numbers.
+  it('D40 each weight cell starts with the sensor name and its state, and the state follows the toggle', async () => {
+    const user = userEvent.setup();
+    render(<SensorsWidget showWeights />);
+    const off = SHELL_TEXTS.STATIC_CHECK.SENSOR_OFF;
+    const on = SHELL_TEXTS.STATIC_CHECK.SENSOR_ON;
+    /** The weight cells of an action row, in the order of the sensors. */
+    const cellsOf = (action: string): NodeListOf<HTMLElement> => {
+      const row = screen.getByText(action).closest('li');
+      if (row === null) throw new Error('no row');
+      return row.querySelectorAll<HTMLElement>('[data-active]');
+    };
+
+    // `forward`, wall_ahead weight −1,0: the first cell of the row.
+    expect(cellsOf(ACTION.forward)[0]).toHaveTextContent(`${SENSOR.wall_ahead} (${off}): −1,0`);
+    expect(cellsOf(ACTION.left)[1]).toHaveTextContent(`${SENSOR.goal_left} (${off}): +0,9`);
+
+    await user.click(screen.getByRole('button', { name: SENSOR.wall_ahead }));
+
+    expect(cellsOf(ACTION.forward)[0]).toHaveTextContent(`${SENSOR.wall_ahead} (${on}): −1,0`);
+    expect(cellsOf(ACTION.left)[1]).toHaveTextContent(`${SENSOR.goal_left} (${off}): +0,9`);
   });
 });

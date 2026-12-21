@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 
 import { RobotAvatar } from '@/components/robot/RobotAvatar';
-import { GUIDE_ATTEMPTS_DEMO, GUIDE_ROBOT_AVATAR } from '@/constants/guide';
+import { GUIDE_ATTEMPTS_DEMO, GUIDE_JOIN_CODE_DEMO, GUIDE_ROBOT_AVATAR } from '@/constants/guide';
 import { GUIDE_TEXTS } from '@/constants/guideTexts';
 import { STRATEGY_NAMES } from '@/constants/trainerTexts';
 import { UI_TEXTS } from '@/constants/uiTexts';
@@ -12,11 +12,13 @@ import styles from './GuideArt.module.scss';
 
 // Static geometry of the drawings, in viewBox units (0 0 240 180).
 const ROW3 = [50, 90, 130] as const;
+/** The game's four base sensors in the `layers` drawing. */
+const LAYER_IN = [36, 68, 100, 132] as const;
 const LOOP_ARCS = [
-  { id: 'a', tone: 'sun', d: 'M132.6 44.5A52 52 0 0 1 170.5 82.4', head: '172.4,90.2 175.8,79 164.1,81.9', x: 196, y: 44 },
-  { id: 'b', tone: 'mint', d: 'M170.5 107.6A52 52 0 0 1 132.6 145.5', head: '124.8,147.4 136,150.8 133.1,139.1', x: 196, y: 158 },
-  { id: 'c', tone: 'sky', d: 'M107.4 145.5A52 52 0 0 1 69.5 107.6', head: '67.6,99.8 64.2,111 75.9,108.1', x: 44, y: 158 },
-  { id: 'd', tone: 'coral', d: 'M69.5 82.4A52 52 0 0 1 107.4 44.5', head: '115.2,42.6 104,39.2 106.9,50.9', x: 44, y: 44 },
+  { id: 'a', tone: 'sun', d: 'M132.6 44.5A52 52 0 0 1 170.5 82.4', head: '172.4,90.2 175.8,79 164.1,81.9', x: 190, y: 36 },
+  { id: 'b', tone: 'mint', d: 'M170.5 107.6A52 52 0 0 1 132.6 145.5', head: '124.8,147.4 136,150.8 133.1,139.1', x: 190, y: 166 },
+  { id: 'c', tone: 'sky', d: 'M107.4 145.5A52 52 0 0 1 69.5 107.6', head: '67.6,99.8 64.2,111 75.9,108.1', x: 50, y: 166 },
+  { id: 'd', tone: 'coral', d: 'M69.5 82.4A52 52 0 0 1 107.4 44.5', head: '115.2,42.6 104,39.2 106.9,50.9', x: 50, y: 36 },
 ] as const;
 const QR = [
   [1, 1, 1, 0, 1, 1, 1],
@@ -38,7 +40,8 @@ const ARCH = [
   { id: 'a2', x: 84, hidden: [75, 105], label: '2' },
   { id: 'a3', x: 160, hidden: [60, 90, 120], label: '3' },
 ] as const;
-const ARCH_ROWS = [60, 90, 120] as const;
+const ARCH_IN = [54, 78, 102, 126] as const;
+const ARCH_OUT = [60, 90, 120] as const;
 /** Line height of a table name on the podium drawing (its font is `--guide-svg-small`, 11 units). */
 const PODIUM_LINE = 12;
 
@@ -73,9 +76,9 @@ function JoinArt(): ReactElement {
           ),
         )}
       </g>
-      <rect className={styles.sun} x="94" y="88" width="52" height="22" rx="5" />
+      <rect className={styles.sun} x="88" y="88" width="64" height="22" rx="5" />
       <text className={styles.code} x="120" y="104" textAnchor="middle">
-        4827
+        {GUIDE_JOIN_CODE_DEMO}
       </text>
       <rect className={styles.mint} x="94" y="118" width="52" height="20" rx="10" />
       <circle className={styles.ink} cx="120" cy="160" r="4" />
@@ -102,61 +105,70 @@ function LoopArt(): ReactElement {
   );
 }
 
-/** Sensors, a hidden layer and actions: three columns of neurons. */
+/** Four sensors (the game's base set), a hidden layer and three actions: columns of neurons. */
 function LayersArt(): ReactElement {
-  const columns = [
-    { id: 'in', x: 40, tone: 'sky' },
-    { id: 'hidden', x: 120, tone: 'violet' },
-    { id: 'out', x: 200, tone: 'mint' },
-  ] as const;
   return (
     <>
-      {ROW3.map((from) =>
-        ROW3.map((to) => (
-          <g key={`${String(from)}-${String(to)}`}>
-            <line className={from === to ? styles.edgePlus : styles.edge} x1="40" y1={from} x2="120" y2={to} />
-            <line className={from + to === 180 ? styles.edgeMinus : styles.edge} x1="120" y1={from} x2="200" y2={to} />
-          </g>
+      {LAYER_IN.map((from, i) =>
+        ROW3.map((to, j) => (
+          <line key={`${String(from)}-${String(to)}`} className={i === j ? styles.edgePlus : styles.edge} x1="40" y1={from} x2="120" y2={to} />
         )),
       )}
-      {columns.map((column, i) => (
-        <g key={column.id}>
-          {ROW3.map((y) => (
-            <circle key={y} className={styles.neuron} data-tone={column.tone} cx={column.x} cy={y} r="13" />
-          ))}
-          <text className={styles.small} x={column.x} y={column.id === 'hidden' ? 26 : 166} textAnchor="middle">
-            {GUIDE_TEXTS.ART_WORDS.LAYERS[i]}
-          </text>
+      {ROW3.map((from, i) =>
+        ROW3.map((to, j) => (
+          <line key={`${String(from)}-${String(to)}`} className={i + j === 2 ? styles.edgeMinus : styles.edge} x1="120" y1={from} x2="200" y2={to} />
+        )),
+      )}
+      {LAYER_IN.map((y) => (
+        <circle key={y} className={styles.neuron} data-tone="sky" cx="40" cy={y} r="12" />
+      ))}
+      {ROW3.map((y) => (
+        <g key={y}>
+          <circle className={styles.neuron} data-tone="violet" cx="120" cy={y} r="13" />
+          <circle className={styles.neuron} data-tone="mint" cx="200" cy={y} r="13" />
         </g>
       ))}
+      <text className={styles.small} x="40" y="170" textAnchor="middle">
+        {GUIDE_TEXTS.ART_WORDS.LAYERS[0]}
+      </text>
+      <text className={styles.small} x="120" y="26" textAnchor="middle">
+        {GUIDE_TEXTS.ART_WORDS.LAYERS[1]}
+      </text>
+      <text className={styles.small} x="200" y="170" textAnchor="middle">
+        {GUIDE_TEXTS.ART_WORDS.LAYERS[2]}
+      </text>
     </>
   );
 }
 
-/** Three small networks with 0, 2 and 3 hidden neurons. */
+/** Three small networks of four sensors and three actions, with 0, 2 and 3 hidden neurons. */
 function ArchitecturesArt(): ReactElement {
   return (
     <>
       {ARCH.map((net) => (
         <g key={net.id}>
           <rect className={styles.paperCell} x={net.x} y="40" width="72" height="100" rx="10" />
-          {ARCH_ROWS.map((from) =>
-            net.hidden.length === 0
-              ? ARCH_ROWS.map((to) => (
+          {net.hidden.length === 0
+            ? ARCH_IN.map((from) =>
+                ARCH_OUT.map((to) => (
                   <line key={`${String(from)}-${String(to)}`} className={styles.edge} x1={net.x + 12} y1={from} x2={net.x + 60} y2={to} />
-                ))
-              : net.hidden.map((h) => (
-                  <g key={`${String(from)}-${String(h)}`}>
-                    <line className={styles.edge} x1={net.x + 12} y1={from} x2={net.x + 36} y2={h} />
-                    <line className={styles.edge} x1={net.x + 36} y1={h} x2={net.x + 60} y2={from} />
-                  </g>
                 )),
-          )}
-          {ARCH_ROWS.map((y) => (
-            <g key={y}>
-              <circle className={styles.neuron} data-tone="sky" cx={net.x + 12} cy={y} r="7" />
-              <circle className={styles.neuron} data-tone="mint" cx={net.x + 60} cy={y} r="7" />
-            </g>
+              )
+            : net.hidden.map((h) => (
+                <g key={h}>
+                  {ARCH_IN.map((from) => (
+                    <line key={from} className={styles.edge} x1={net.x + 12} y1={from} x2={net.x + 36} y2={h} />
+                  ))}
+                  {ARCH_OUT.map((to) => (
+                    <line key={to} className={styles.edge} x1={net.x + 36} y1={h} x2={net.x + 60} y2={to} />
+                  ))}
+                </g>
+              ))}
+          {ARCH_IN.map((y) => (
+            <circle key={y} className={styles.neuron} data-tone="sky" cx={net.x + 12} cy={y} r="6" />
+          ))}
+          {ARCH_OUT.map((y) => (
+            <circle key={y} className={styles.neuron} data-tone="mint" cx={net.x + 60} cy={y} r="7" />
           ))}
           {net.hidden.map((h) => (
             <circle key={h} className={styles.neuron} data-tone="violet" cx={net.x + 36} cy={h} r="8" />
@@ -191,10 +203,10 @@ function MapArt(): ReactElement {
       <path className={styles.route} d="M60 150V90H150V30H176" />
       <path className={styles.inkLine} d="M178 42V20" />
       <path className={styles.coral} d="M178 20l12 4-12 4z" />
-      <text className={styles.small} x="60" y="178" textAnchor="middle">
+      <text className={styles.small} x="60" y="176" textAnchor="middle">
         {UI_TEXTS.MAP.START}
       </text>
-      <text className={styles.small} x="180" y="10" textAnchor="middle">
+      <text className={styles.small} x="180" y="13" textAnchor="middle">
         {UI_TEXTS.MAP.GOAL}
       </text>
     </>
@@ -205,26 +217,32 @@ function MapArt(): ReactElement {
 function StrategiesArt(): ReactElement {
   return (
     <>
-      <g transform="translate(0 0)">
-        <circle className={styles.badge} data-tone="sky" cx="36" cy="34" r="24" />
-        <polygon className={styles.coral} points="36,16 42,34 36,52 30,34" />
-        <polygon className={styles.ink} points="36,34 42,34 36,52 30,34" />
-        <text className={styles.word} x="72" y="39">
+      <g>
+        <g transform="translate(-6 0)">
+          <circle className={styles.badge} data-tone="sky" cx="36" cy="34" r="24" />
+          <polygon className={styles.coral} points="36,16 42,34 36,52 30,34" />
+          <polygon className={styles.ink} points="36,34 42,34 36,52 30,34" />
+        </g>
+        <text className={styles.word} x="62" y="39">
           {STRATEGY_NAMES.EXPLORER}
         </text>
       </g>
       <g>
-        <circle className={styles.badge} data-tone="mint" cx="36" cy="92" r="24" />
-        <path className={styles.ink} d="M36 74l14 5v10c0 9-6 15-14 19-8-4-14-10-14-19V79z" />
-        <path className={styles.mint} d="M36 80l9 3v6c0 6-4 10-9 13z" />
-        <text className={styles.word} x="72" y="97">
+        <g transform="translate(-6 0)">
+          <circle className={styles.badge} data-tone="mint" cx="36" cy="92" r="24" />
+          <path className={styles.ink} d="M36 74l14 5v10c0 9-6 15-14 19-8-4-14-10-14-19V79z" />
+          <path className={styles.mint} d="M36 80l9 3v6c0 6-4 10-9 13z" />
+        </g>
+        <text className={styles.word} x="62" y="97">
           {STRATEGY_NAMES.CAUTIOUS}
         </text>
       </g>
       <g>
-        <circle className={styles.badge} data-tone="sun" cx="36" cy="150" r="24" />
-        <polygon className={styles.ink} points="36,134 41,144 52,145 44,152 46,163 36,157 26,163 28,152 20,145 31,144" />
-        <text className={styles.word} x="72" y="155">
+        <g transform="translate(-6 0)">
+          <circle className={styles.badge} data-tone="sun" cx="36" cy="150" r="24" />
+          <polygon className={styles.ink} points="36,134 41,144 52,145 44,152 46,163 36,157 26,163 28,152 20,145 31,144" />
+        </g>
+        <text className={styles.word} x="62" y="155">
           {STRATEGY_NAMES.REWARD_SEEKER}
         </text>
       </g>
@@ -270,9 +288,9 @@ function PodiumArt(): ReactElement {
 /** Three scored runs; the best one wears a crown. */
 function AttemptsArt(): ReactElement {
   const runs = [
-    { id: 'r1', x: 38, r: 30, best: false, score: GUIDE_ATTEMPTS_DEMO[0] },
+    { id: 'r1', x: 42, r: 30, best: false, score: GUIDE_ATTEMPTS_DEMO[0] },
     { id: 'r2', x: 120, r: 38, best: true, score: GUIDE_ATTEMPTS_DEMO[1] },
-    { id: 'r3', x: 202, r: 30, best: false, score: GUIDE_ATTEMPTS_DEMO[2] },
+    { id: 'r3', x: 198, r: 30, best: false, score: GUIDE_ATTEMPTS_DEMO[2] },
   ] as const;
   return (
     <>
@@ -282,7 +300,7 @@ function AttemptsArt(): ReactElement {
           <text className={styles.word} x={run.x} y="115" textAnchor="middle">
             {formatScore(run.score)}
           </text>
-          <text className={styles.tiny} x={run.x} y="172" textAnchor="middle">
+          <text className={styles.tiny} x={run.x} y={run.best ? 176 : 162} textAnchor="middle">
             {GUIDE_TEXTS.ART_WORDS.ATTEMPT(i + 1)}
           </text>
         </g>

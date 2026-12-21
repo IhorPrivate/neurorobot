@@ -22,7 +22,7 @@ function allTexts(dictionary: typeof UK | typeof EN): string[] {
     const value = path.split('.').slice(1).reduce<unknown>((v, key) => (v as Dictionary)[key], dictionary);
     return typeof value === 'string' ? [value] : [];
   });
-  const { DECK, SENSORS, TRAINING, SCORE } = dictionary;
+  const { DECK, SENSORS, TRAINING } = dictionary;
   return [
     ...texts,
     DECK.POSITION(2, 6),
@@ -30,8 +30,6 @@ function allTexts(dictionary: typeof UK | typeof EN): string[] {
     SENSORS.CHOSEN('x'),
     TRAINING.EPISODES(30),
     TRAINING.SUCCESS(35),
-    SCORE.LESS('x'),
-    SCORE.MORE('x'),
   ];
 }
 
@@ -80,10 +78,12 @@ describe('guide texts', () => {
         ['reset', 14, [TRAINING.RESET]],
         ['figures', 24, [TRAINING.EPISODES(30), TRAINING.EPISODES(120), TRAINING.SUCCESS(35), TRAINING.SUCCESS(100)]],
         ['chart', 50, [TRAINING.CHART]],
-        ['steppers', 30, [SCORE.LESS(SCORE.COLLISIONS), SCORE.MORE(SCORE.COLLISIONS), SCORE.LESS(SCORE.STEPS), SCORE.MORE(SCORE.STEPS)]],
+        ['steppers', 24, [SCORE.STEPPER.collisions.less, SCORE.STEPPER.collisions.more, SCORE.STEPPER.steps.less, SCORE.STEPPER.steps.more]],
         ['formula', 60, [SCORE.FORMULA]],
       ];
       for (const [name, limit, texts] of limits) for (const text of texts) expect(text.length, `${name}: ${text}`).toBeLessThanOrEqual(limit);
+      // The alternative text of `loop` names the four words the picture shows.
+      for (const word of ART_WORDS.LOOP) expect(ART.loop.toLowerCase(), word).toContain(word.toLowerCase());
     }
     for (const text of allTexts(UK)) expect(text).not.toMatch(/програ(в|ла|ли|єш)|поразк|провал/i);
     for (const text of allTexts(EN)) expect(text).not.toMatch(/\byou (lost|lose)\b|game over|\bfail(ed|ure)?\b/i);

@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { GUIDE_JOIN_CODE_DEMO } from '@/constants/guide';
 import { GUIDE_TEXTS } from '@/constants/guideTexts';
 import type { GuideArtId, GuideSlide, GuideVisual } from '@/types/guide';
 
@@ -33,6 +34,23 @@ describe('GuideSlideView', () => {
 
     expect(screen.getByTestId('guide-visual')).toHaveAttribute('data-kind', 'art');
     expect(screen.getByRole('img', { name: GUIDE_TEXTS.ART[art] })).toBeInTheDocument();
+  });
+
+  // Red when the code box shows another text (a literal «4827»): the picture would not match the codes of the game.
+  it('D41 the join drawing shows the sample lesson code of the constants', () => {
+    render(<GuideSlideView slide={slideWith({ kind: 'art', art: 'join' })} />);
+
+    expect(screen.getByRole('img', { name: GUIDE_TEXTS.ART.join })).toHaveTextContent(GUIDE_JOIN_CODE_DEMO);
+  });
+
+  // Red when a drawing keeps three sensor neurons: every level of the game starts with four.
+  it.each([
+    ['layers', 4],
+    ['architectures', 12],
+  ] as const)('D42 the %s drawing has the four sensor inputs of the game (%i sensor neurons in all)', (art, count) => {
+    render(<GuideSlideView slide={slideWith({ kind: 'art', art })} />);
+
+    expect(screen.getByRole('img', { name: GUIDE_TEXTS.ART[art] }).querySelectorAll('circle[data-tone="sky"]')).toHaveLength(count);
   });
 
   // Red when a table name is one `text` line: «Загальний рейтинг» runs out of the 240-unit viewBox on a phone (L18 [uk]).

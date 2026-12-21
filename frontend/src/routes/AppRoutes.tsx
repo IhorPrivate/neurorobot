@@ -12,7 +12,7 @@ const ScreenRoutes = lazy(async () => ({ default: (await import('./ScreenRoutes'
 const GuideRoutes = lazy(async () => ({ default: (await import('./GuideRoutes')).GuideRoutes }));
 
 /**
- * The top of the route table: the redirect of `/`, the three role trees and the not-found page.
+ * The top of the route table: the redirect of `/`, the three role trees, the guide tree and the not-found page.
  * Each tree keeps its own routes and providers in its own file.
  */
 export function AppRoutes(): ReactElement {
