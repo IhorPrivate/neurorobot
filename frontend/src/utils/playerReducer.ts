@@ -262,6 +262,7 @@ export function eventToAction(event: NeuroRobotEvent): PlayerAction | null {
     case EVENT.MODEL_UPDATED:
     case EVENT.PARTICIPANT_STATUS:
     case EVENT.LEADERBOARD_UPDATED:
+    case EVENT.PRESENTATION_UPDATED:
       return null;
   }
 }

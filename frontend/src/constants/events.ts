@@ -13,6 +13,7 @@ export const EVENT = {
   ATTEMPT_STEP: 'attempt.step',
   ATTEMPT_FINISHED: 'attempt.finished',
   LEADERBOARD_UPDATED: 'leaderboard.updated',
+  PRESENTATION_UPDATED: 'presentation.updated',
 } as const satisfies Record<string, NeuroRobotEventType>;
 
 /** Every event name once; a missing or extra name fails the type check of `events.test.ts`. */

@@ -9,6 +9,7 @@ import type {
   ModelOrigin,
   ParticipantDto,
   PlayerScoresDto,
+  PresentationDto,
   SessionSnapshot,
   StageProgressDto,
   TrainingJobDto,
@@ -151,6 +152,11 @@ export interface AttemptFinishedData {
 /** leaderboard.updated */
 export type LeaderboardUpdatedData = LeaderboardView;
 
+// ---- presentation.updated --------------------------------------------------------------------
+
+/** presentation.updated - the lesson presentation on the projector; complete in itself, newer `version` wins. */
+export type PresentationUpdatedData = PresentationDto;
+
 // ---- union -----------------------------------------------------------------------------------
 
 /** Every event the server publishes, discriminated by `type`. */
@@ -165,7 +171,8 @@ export type NeuroRobotEvent =
   | EventEnvelope<'training.finished', TrainingFinishedData>
   | EventEnvelope<'attempt.step', AttemptStepData>
   | EventEnvelope<'attempt.finished', AttemptFinishedData>
-  | EventEnvelope<'leaderboard.updated', LeaderboardUpdatedData>;
+  | EventEnvelope<'leaderboard.updated', LeaderboardUpdatedData>
+  | EventEnvelope<'presentation.updated', PresentationUpdatedData>;
 
 /** Name of an event (`type` of the envelope). */
 export type NeuroRobotEventType = NeuroRobotEvent['type'];
