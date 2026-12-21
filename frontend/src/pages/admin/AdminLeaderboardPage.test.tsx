@@ -49,6 +49,29 @@ describe('AdminLeaderboardPage', () => {
     expect(screen.queryByText(B.PRELIMINARY)).not.toBeInTheDocument();
   });
 
+  // Red when the page drops `LeaderboardChart`, or `LeaderboardCongrats` ignores `final`.
+  it('T58e the chart shows a bar per participant in place order; the congratulations appear only once the board is final', async () => {
+    const board = aBoard({ version: 3, final: false, preliminary: true });
+    const { client, serve } = await openAdmin(aDashboard({ session: aSessionOf(5), leaderboard: board }), PATH);
+
+    const chart = await screen.findByRole('figure', { name: ADMIN_BOARD_TEXTS.LEADERBOARD.CHART_TITLE });
+    expect(within(chart).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['1Zoya80,0', '2Anna60,0', '3Boris40,0']);
+    expect(screen.queryByRole('status', { name: ADMIN_BOARD_TEXTS.LEADERBOARD.CONGRATS_TITLE })).not.toBeInTheDocument();
+
+    const finished = aSessionOf(6, { status: 'FINISHED', endedAt: '2026-12-10T09:30:00Z', stage: 3 });
+    serve(aDashboard({ session: finished, leaderboard: board }));
+    act(() => { client.emit('/topic/session.s1', anEvent('session.finished', 6, { session: finished })); });
+    act(() => { client.emit('/topic/admin.s1', anEvent('leaderboard.updated', 7, { ...aBoard({ version: 4, final: true, preliminary: false }) })); });
+
+    const congrats = await screen.findByRole('status', { name: ADMIN_BOARD_TEXTS.LEADERBOARD.CONGRATS_TITLE });
+    expect(within(congrats).getByRole('heading', { level: 2, name: ADMIN_BOARD_TEXTS.LEADERBOARD.CONGRATS_TITLE })).toBeInTheDocument();
+    expect(within(congrats).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      `${ADMIN_BOARD_TEXTS.LEADERBOARD.PLACE(1)}ZoyaRobot Zoya`,
+      `${ADMIN_BOARD_TEXTS.LEADERBOARD.PLACE(2)}AnnaRobot Anna`,
+      `${ADMIN_BOARD_TEXTS.LEADERBOARD.PLACE(3)}BorisRobot Boris`,
+    ]);
+  });
+
   it('T58b an empty board shows the empty text in each table', async () => {
     await openAdmin(aDashboard({ session: aSessionOf(5), leaderboard: aBoard({ overall: [], quality: [], speed: [] }) }), PATH);
     await screen.findByRole('heading', { level: 1, name: ADMIN_BOARD_TEXTS.LEADERBOARD.TITLE });

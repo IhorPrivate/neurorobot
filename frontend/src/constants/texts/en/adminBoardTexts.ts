@@ -120,6 +120,9 @@ export const ADMIN_BOARD_TEXTS = {
     HOME: 'Home',
     LOADING: 'Loading the rankings…',
     VERSION_NOTE: 'The tables update during the lesson',
+    CHART_TITLE: 'Participants\' scores',
+    CONGRATS_TITLE: 'Congratulations to the winners!',
+    PLACE: (n: number): string => `Place ${String(n)}`,
   },
   HOME: {
     LOADING: 'Loading…',
