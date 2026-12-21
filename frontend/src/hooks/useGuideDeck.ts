@@ -1,5 +1,6 @@
 import { GUIDE_TEXTS } from '@/constants/guideTexts';
 import type { GuideSlide, GuideSlides } from '@/types/guide';
+import { clampedItem } from '@/utils/guideDeck';
 
 /** View model of a controlled deck: the current slide, its position and the two steps. */
 export interface GuideDeckView {
@@ -26,12 +27,12 @@ export function useGuideDeck(input: {
 }): GuideDeckView {
   const { slides, onIndexChange } = input;
   const count = slides.length;
-  const index = Number.isInteger(input.index) ? Math.max(0, Math.min(input.index, count - 1)) : 0;
+  const { index, item: slide } = clampedItem(slides, input.index);
   const number = index + 1;
   const hasPrev = index > 0;
   const hasNext = index < count - 1;
   return {
-    slide: slides[index] ?? slides[0],
+    slide,
     number,
     count,
     positionText: `${String(number)} / ${String(count)}`,

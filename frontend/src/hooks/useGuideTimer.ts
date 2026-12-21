@@ -40,9 +40,6 @@ interface SlideMark {
   atMs: number;
 }
 
-/** Milliseconds in a second. */
-const SECOND_MS = 1000;
-
 /**
  * The lecturer's stopwatch: stopped at `0:00` until started; read again every `TIMER_TICK_MS` while running; the slide
  * time restarts whenever `index` changes and grows only while running.
@@ -89,7 +86,7 @@ export function useGuideTimer(budgetsSeconds: readonly number[], index: number):
     elapsed: formatClock(elapsedMs),
     planned: formatClock(plannedUntilMs(budgetsSeconds, budgetsSeconds.length - 1)),
     slideElapsed: formatClock(slideElapsedMs),
-    slideBudget: formatClock((budgetsSeconds[index] ?? 0) * SECOND_MS),
+    slideBudget: formatClock(plannedUntilMs(budgetsSeconds, index) - plannedUntilMs(budgetsSeconds, index - 1)),
     state,
     stateText: STATE_TEXT[state],
     toggleLabel: running ? GUIDE_NOTES_TEXTS.TIMER.PAUSE : GUIDE_NOTES_TEXTS.TIMER.START,

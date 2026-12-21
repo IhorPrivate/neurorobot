@@ -34,8 +34,8 @@ function renderNav(entries: readonly Entry[], fallback?: string, initialIndex?: 
 }
 
 /** A pointer event double with the two coordinates the hook reads. */
-function pointer(x: number, y: number): PointerEvent<HTMLElement> {
-  return { clientX: x, clientY: y } as PointerEvent<HTMLElement>;
+function pointer(x: number, y: number, target: Element | null = null): PointerEvent<HTMLElement> {
+  return { clientX: x, clientY: y, target } as unknown as PointerEvent<HTMLElement>;
 }
 
 describe('useDeckNavigation', () => {
@@ -210,5 +210,25 @@ describe('useDeckNavigation', () => {
       void result.current.navigate(1);
     });
     expect(result.current.nav.index).toBe(4);
+  });
+
+  // Red when the control check of `onPointerDown` is removed: a drag that starts on a widget button would turn the slide.
+  it('D36 a swipe that starts on a control does not change the index; the same one on plain content does', () => {
+    const { result } = renderNav(['/guide#3']);
+    const button = document.body.appendChild(document.createElement('button'));
+    const content = document.body.appendChild(document.createElement('p'));
+    const swipe = (target: Element): void => {
+      act(() => {
+        result.current.nav.gestures.onPointerDown(pointer(300, 200, target));
+      });
+      act(() => {
+        result.current.nav.gestures.onPointerUp(pointer(100, 210, target));
+      });
+    };
+
+    swipe(button);
+    expect(result.current.location.hash).toBe('#3');
+    swipe(content);
+    expect(result.current.location.hash).toBe('#4');
   });
 });

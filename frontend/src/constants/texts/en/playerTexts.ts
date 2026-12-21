@@ -92,6 +92,7 @@ export const CURRENCY = 'Development points';
 
 /** Texts of the shell: join, recovery, lobby, play page, waiting and final views. */
 export const SHELL_TEXTS = {
+  GUIDE_LINK: 'How to play',
   LOADING: 'Loading the game…',
   LOAD_FAILED: 'The game did not load',
   LOAD_FAILED_HINT: 'Check your internet. We will keep trying.',
