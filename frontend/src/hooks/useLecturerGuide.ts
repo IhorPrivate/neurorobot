@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router';
 
 import { GUIDE_NOTES_TEXTS } from '@/constants/guideNotesTexts';
 import { LESSON_GUIDE_SLIDES } from '@/constants/guideLesson';
@@ -44,15 +45,58 @@ const NOTES: Readonly<Partial<Record<string, LecturerNote>>> = GUIDE_NOTES_TEXTS
 /** Note of a slide without one (never for the 13 slides of the deck). */
 const NO_NOTE: LecturerNote = { SAY: [], ASK: [], SHOW: [] };
 
+/** Test id, and selector, of the root of the lecturer's view (`LecturerGuide`). */
+const LAYER = '[data-testid="guide-lecturer"]';
+
+/**
+ * Makes everything outside the full-screen layer inert (the admin frame's header and banner behind it), so Tab never
+ * stops on what cannot be seen; returns the undo.
+ */
+function inertBehind(layer: Element): () => void {
+  const changed: HTMLElement[] = [];
+  for (let node: Element | null = layer; node !== null && node !== document.body; node = node.parentElement) {
+    for (const sibling of node.parentElement?.children ?? []) {
+      if (sibling !== node && sibling instanceof HTMLElement && !sibling.inert) {
+        sibling.inert = true;
+        changed.push(sibling);
+      }
+    }
+  }
+  return () => {
+    for (const el of changed) el.inert = false;
+  };
+}
+
+/** Targets where Escape belongs to the control, not to the view. */
+const TYPING = 'input, textarea, select, [contenteditable]';
+
 /**
  * The lecturer's view of the class deck: navigation by `#n`, keys and swipes, the slide, its note, the stopwatch and
- * the two tabs (notes by default).
+ * the two tabs (notes by default); Escape leads back to the teacher's panel, as the exit link does.
  */
 export function useLecturerGuide(): UseLecturerGuideResult {
   const { index, onIndexChange, gestures } = useDeckNavigation(LESSON_GUIDE_SLIDES.length, ROUTES.ADMIN);
   const deck = useGuideDeck({ slides: LESSON_GUIDE_SLIDES, index, onIndexChange });
   const timer = useGuideTimer(BUDGETS, deck.number - 1);
   const [tab, setTab] = useState<'notes' | 'slide'>('notes');
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (event.target instanceof Element && event.target.closest(TYPING) !== null) return;
+      void navigate(ROUTES.ADMIN);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [navigate]);
+
+  useEffect(() => {
+    const layer = document.querySelector(LAYER);
+    return layer === null ? undefined : inertBehind(layer);
+  }, []);
 
   const tabs = useMemo<readonly LecturerTab[]>(
     () => [
