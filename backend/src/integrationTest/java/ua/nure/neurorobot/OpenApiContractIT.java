@@ -34,7 +34,7 @@ class OpenApiContractIT extends AbstractIT {
         Set<String> served = operations(response.body());
         Set<String> contract = operations(Files.readString(CONTRACT, StandardCharsets.UTF_8));
 
-        assertThat(contract).as("operations of the contract file").hasSize(46);
+        assertThat(contract).as("operations of the contract file").hasSize(47);
         assertThat(served).containsExactlyInAnyOrderElementsOf(contract);
     }
 

@@ -253,6 +253,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/sessions/{sessionId}/presentation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Shows a slide of the lesson presentation on the projector of the session, or takes the presentation off.
+         * @description `slideIndex` null takes the presentation off. `expectedStateVersion` is compared with `PresentationDto.version`; the session version does not change. Allowed while the session is LOBBY or ACTIVE, paused or not. Only the admin cookie is read on `/admin/**`: the projector's (screen) or a player's cookie alone gives `401 UNAUTHENTICATED`; `403 FORBIDDEN` is a session of another teacher.
+         */
+        post: operations["setPresentation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/sessions/{sessionId}/dashboard": {
         parameters: {
             query?: never;
@@ -1164,6 +1184,26 @@ export interface components {
             worldTitle: string;
             /** Format: int32 */
             participantCount: number;
+            presentation?: components["schemas"]["PresentationDto"];
+        };
+        /** @description The lesson presentation on the projector of a session; complete in itself. `version` grows by one per accepted `setPresentation` command and is not the session version. */
+        PresentationDto: {
+            /**
+             * Format: int32
+             * @description 0-based slide shown in place of the lobby or the board; null - no presentation. Always null when the session is FINISHED or CANCELLED.
+             */
+            slideIndex: number | null;
+            version: components["schemas"]["StateVersion"];
+        };
+        PresentationCommandRequest: {
+            /** Format: uuid */
+            commandId: string;
+            expectedStateVersion: components["schemas"]["StateVersion"];
+            /**
+             * Format: int32
+             * @description Slide to show; null (or absent) takes the presentation off.
+             */
+            slideIndex: number | null;
         };
         /** @description Cosmetic only; never an input of scoring or training. */
         AvatarDto: {
@@ -2642,6 +2682,67 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             /** @description `SESSION_FINISHED` (the session is FINISHED or CANCELLED). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    setPresentation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Value of the cookie `XSRF-TOKEN` (double-submit CSRF token). */
+                "X-XSRF-TOKEN": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresentationCommandRequest"];
+            };
+        };
+        responses: {
+            /** @description Command applied (or replayed); the presentation after it. */
+            200: {
+                headers: {
+                    /** @description Present with value `true` when a stored response is returned again. */
+                    "Idempotent-Replay"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresentationDto"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description `UNAUTHENTICATED` - the admin cookie is missing, expired or revoked; the projector's (screen) or a player's cookie alone is no principal here. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `FORBIDDEN` (a session of another teacher) or `CSRF_INVALID`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            /** @description `STATE_VERSION_CONFLICT` (with `currentStateVersion`, the presentation version), `COMMAND_ID_REUSED` or `SESSION_FINISHED` (the session is FINISHED or CANCELLED). */
             409: {
                 headers: {
                     [name: string]: unknown;

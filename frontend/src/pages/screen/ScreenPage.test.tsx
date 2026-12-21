@@ -1,7 +1,8 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { BrowserRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SCREEN_TEXTS } from '@/constants/screenTexts';
 import { ScreenProvider } from '@/context/ScreenContext';
 import { getLeaderboard, getScreenSession, openScreenAccess } from '@/services/screenService';
 import { fakeClients, lastFakeClient, resetFakeRealtime } from '@/test/fakes/fakeRealtime';
@@ -247,5 +248,59 @@ describe('ScreenPage', () => {
 
     await screen.findByText('ABC234');
     expect(screen.queryByTestId('language-switch')).not.toBeInTheDocument();
+  });
+
+  // Red when `deckIndex` is always null, the phase condition is dropped or the deck does not replace the board.
+  it('F21 a lobby with a presentation shows the deck without the QR code; events move and switch it off; an active session shows the deck in place of the board', async () => {
+    const topic = `/topic/screen.${SESSION_ID}`;
+    await mount(aScreenSession('LOBBY', { presentation: { slideIndex: 2, version: 1 } }), null);
+
+    expect(await screen.findByTestId('guide-deck', undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByTestId('screen-deck')).toHaveAttribute('data-slide-index', '2');
+    expect(screen.getByTestId('guide-position')).toHaveTextContent('3 / 13');
+    expect(screen.queryByRole('img', { name: SCREEN_TEXTS.QR_LABEL })).not.toBeInTheDocument();
+
+    act(() => { lastFakeClient().emit(topic, anEvent('presentation.updated', 5, { slideIndex: 4, version: 2 })); });
+    expect(screen.getByTestId('guide-position')).toHaveTextContent('5 / 13');
+
+    act(() => { lastFakeClient().emit(topic, anEvent('presentation.updated', 5, { slideIndex: null, version: 3 })); });
+    expect(await screen.findByRole('img', { name: SCREEN_TEXTS.QR_LABEL })).toBeInTheDocument();
+    expect(screen.queryByTestId('screen-deck')).not.toBeInTheDocument();
+
+    cleanup();
+    resetFakeRealtime();
+    await mount(aScreenSession('ACTIVE', { presentation: { slideIndex: 0, version: 1 } }), aLongBoard(3));
+    expect(await screen.findByTestId('guide-deck', undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByTestId('guide-position')).toHaveTextContent('1 / 13');
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  // Red when the phase condition is dropped: the deck would stay over the final or the cancelled view.
+  it('F22 finished and cancelled sessions with a presentation still held show their own view and no deck', async () => {
+    await mount(aScreenSession('FINISHED', { presentation: { slideIndex: 3, version: 2 } }), aLongBoard(3, { final: true, preliminary: false }));
+    expect(await screen.findByText(SCREEN_TEXTS.WINNERS)).toBeInTheDocument();
+    expect(screen.queryByTestId('screen-deck')).not.toBeInTheDocument();
+
+    cleanup();
+    resetFakeRealtime();
+    await mount(aScreenSession('CANCELLED', { presentation: { slideIndex: 3, version: 2 } }), aLongBoard(3));
+    expect(await screen.findByText(SCREEN_TEXTS.CANCELLED)).toBeInTheDocument();
+    expect(screen.queryByTestId('screen-deck')).not.toBeInTheDocument();
+  });
+
+  // Red when the version comparison is removed: a late event would bring the deck back after the snapshot said off.
+  it('F23 an event older than the snapshot leaves the lobby; a reconnect snapshot with a newer slide switches to the deck', async () => {
+    await mount(aScreenSession('LOBBY', { presentation: { slideIndex: null, version: 5 } }), null);
+    expect(await screen.findByRole('img', { name: SCREEN_TEXTS.QR_LABEL })).toBeInTheDocument();
+
+    act(() => { lastFakeClient().emit(`/topic/screen.${SESSION_ID}`, anEvent('presentation.updated', 5, { slideIndex: 1, version: 4 })); });
+    expect(screen.getByRole('img', { name: SCREEN_TEXTS.QR_LABEL })).toBeInTheDocument();
+    expect(screen.queryByTestId('screen-deck')).not.toBeInTheDocument();
+
+    server.screen = aScreenSession('LOBBY', { presentation: { slideIndex: 4, version: 6 } });
+    act(() => { lastFakeClient().setStatus('reconnecting'); });
+    act(() => { lastFakeClient().setStatus('online'); });
+    expect(await screen.findByTestId('guide-deck', undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByTestId('guide-position')).toHaveTextContent('5 / 13');
   });
 });

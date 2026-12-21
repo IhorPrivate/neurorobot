@@ -156,4 +156,14 @@ export class ScreenPage {
   finalPending(): Locator {
     return this.text(this.t.finalPending);
   }
+
+  /** The class deck of the presentation: the `screen-deck` wrapper (its `data-slide-index` is the 0-based slide). */
+  deck(): Locator {
+    return this.page.getByTestId('screen-deck');
+  }
+
+  /** The position text `k / 13` inside the deck. */
+  deckPosition(): Locator {
+    return this.deck().getByTestId('guide-position');
+  }
 }

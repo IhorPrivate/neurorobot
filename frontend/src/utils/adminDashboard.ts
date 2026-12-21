@@ -123,6 +123,7 @@ function applyEvent<E>(state: AdminState<E>, event: NeuroRobotEvent): AdminState
     case 'session.finished':
     case 'participant.status':
     case 'leaderboard.updated':
+    case 'presentation.updated':
       return state;
   }
 }
@@ -192,6 +193,8 @@ export function eventToAction(event: NeuroRobotEvent): AdminReducerAction<never>
     case 'training.progress':
     case 'training.finished':
       return { type: 'event/applied', event };
+    case 'presentation.updated':
+      return null;
   }
 }
 
