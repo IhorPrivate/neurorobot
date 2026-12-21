@@ -42,8 +42,9 @@
 .timer {
   display: grid;
   flex: none;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-1) var(--space-3);
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
   padding: var(--space-2) var(--space-3);
   background: var(--color-surface);
   border: 2px solid var(--color-border);
@@ -75,13 +76,12 @@
 
 .reading-value {
   font-weight: var(--font-weight-bold);
-  font-size: var(--font-size-xl);
+  font-size: var(--font-size-l);
   line-height: var(--line-height-tight);
   font-variant-numeric: tabular-nums;
 }
 
 .state {
-  grid-column: 1 / -1;
   margin: 0;
   font-weight: var(--font-weight-medium);
   font-size: var(--font-size-s);
@@ -100,16 +100,14 @@
 }
 
 .timer-buttons {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
   gap: var(--space-2);
 }
 
 %button {
   @include m.touch-target;
 
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-2);
   font: inherit;
   font-weight: var(--font-weight-bold);
   border-radius: var(--radius-m);
@@ -128,6 +126,8 @@
 .toggle {
   @extend %button;
 
+  flex: 1 1 auto;
+
   color: var(--color-on-accent);
   background: var(--color-accent);
   border: 2px solid var(--color-accent);
@@ -135,6 +135,8 @@
 
 .reset {
   @extend %button;
+
+  flex: 1 1 auto;
 
   color: var(--color-text);
   background: transparent;
@@ -150,7 +152,6 @@
   flex: none;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-1);
-  padding: var(--space-1);
   background: var(--color-surface);
   border-radius: var(--radius-m);
 }
@@ -170,10 +171,10 @@
 }
 
 // The one part that scrolls: the note, or the slide with its working widget.
+// Block, not flex: the slide keeps its natural height here instead of shrinking and centring out of reach.
 .panel {
-  display: flex;
+  display: block;
   flex: 1 1 auto;
-  flex-direction: column;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
