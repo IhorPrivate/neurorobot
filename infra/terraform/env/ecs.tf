@@ -88,8 +88,19 @@ resource "aws_autoscaling_group" "ecs" {
     ignore_changes = [desired_capacity]
   }
 
-  # instances boot only when NAT is routable, and are destroyed before it
-  depends_on = [aws_route.private_nat_instance, aws_route.private_nat_gateway]
+  # instances boot only when the ECS agent can reach its endpoint, and destroy keeps that path until they are gone:
+  # the services are destroyed before the ASG (through the capacity provider), so the agent still reports their tasks
+  # stopped; without these the services hang in DRAINING with the agent disconnected
+  depends_on = [
+    aws_route.private_nat_instance,
+    aws_route.private_nat_gateway,
+    aws_route_table_association.private,
+    aws_route_table_association.public,
+    aws_vpc_security_group_egress_rule.ecs_all_out,
+    aws_vpc_security_group_ingress_rule.bastion_nat_from_vpc,
+    aws_vpc_security_group_egress_rule.bastion_all_out,
+    aws_iam_role_policy_attachment.ecs_instance_ecs,
+  ]
 }
 
 # managed termination protection stays DISABLED, otherwise destroy hangs on instances that still run tasks
