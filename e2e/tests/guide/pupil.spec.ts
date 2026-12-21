@@ -1,10 +1,12 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
+import { GuidePage } from '../../pages/GuidePage';
+import { expectDeckFits as expectSharedDeckFits, expectTargets, touchSwipe } from '../../support/guide';
+
 /*
  * Feature 22: the pupil's guide `/guide` in a browser, at phone sizes, no backend (`vite preview`). Rows P13-P20 of
  * plans/feature-22-guide-pupil/test-plan.md. The texts are copied from frontend/src/constants/texts/{uk,en}/{guidePupilTexts,guideTexts,playerTexts}.ts
- * (this project never imports from frontend/). The helpers of feature 21 (`pages/GuidePage.ts`, `support/guide.ts`) are not on this branch yet:
- * their two checks, `expectDeckFits` and `expectTargets`, are written here until they are.
+ * (this project never imports from frontend/). The deck helpers are those of feature 21 (`pages/GuidePage.ts`, `support/guide.ts`).
  */
 
 type Lang = 'uk' | 'en';
@@ -73,19 +75,6 @@ async function expectSlide(page: Page, index: number): Promise<void> {
   await expect(position(page)).toHaveText(`${String(index + 1)} / ${String(COUNT)}`);
 }
 
-/** The box of `target` lies inside the viewport. */
-async function expectInside(page: Page, target: Locator): Promise<void> {
-  const box = await target.boundingBox();
-  const viewport = page.viewportSize();
-  expect(box, 'element has a box').not.toBeNull();
-  expect(viewport).not.toBeNull();
-  if (box === null || viewport === null) return;
-  expect(box.x).toBeGreaterThanOrEqual(-0.5);
-  expect(box.y).toBeGreaterThanOrEqual(-0.5);
-  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 0.5);
-  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 0.5);
-}
-
 /** Waits until the finite animations of the page (the slide's entrance) have ended, so that a transform in flight is not measured as an overflow. */
 async function settle(page: Page): Promise<void> {
   await page.evaluate(async () => {
@@ -94,49 +83,11 @@ async function settle(page: Page): Promise<void> {
   });
 }
 
-/** Neither the page nor the slide area scrolls or clips; nothing of the slide leaves the slide area; the title, the visual and both bottom buttons are inside the viewport. */
+/** The shared `expectDeckFits` after the entrance animation of the slide has ended (a transform in flight would show as a 2 px overflow at 390x844). */
 async function expectDeckFits(page: Page): Promise<void> {
   await expect(slide(page)).toBeVisible();
   await settle(page);
-  const facts = await page.evaluate(() => {
-    const root = document.documentElement;
-    const main = document.querySelector('main');
-    const mainBox = main?.getBoundingClientRect();
-    const outside = [...(main?.querySelectorAll('[data-testid="guide-slide"] *') ?? [])].filter((element) => {
-      const box = element.getBoundingClientRect();
-      if (mainBox === undefined || (box.width === 0 && box.height === 0)) return false;
-      return box.bottom > mainBox.bottom + 0.5 || box.right > mainBox.right + 0.5 || box.left < mainBox.left - 0.5 || box.top < mainBox.top - 0.5;
-    });
-    return {
-      pageY: root.scrollHeight - root.clientHeight,
-      pageX: root.scrollWidth - root.clientWidth,
-      mainY: main === null ? -1 : main.scrollHeight - main.clientHeight,
-      mainX: main === null ? -1 : main.scrollWidth - main.clientWidth,
-      outside: outside.map((element) => `${element.tagName.toLowerCase()}[${element.getAttribute('data-testid') ?? ''}]`),
-    };
-  });
-  expect(facts).toEqual({ pageY: 0, pageX: 0, mainY: 0, mainX: 0, outside: [] });
-  await expectInside(page, slide(page).getByRole('heading', { level: 1 }));
-  await expectInside(page, page.getByTestId('guide-visual'));
-  await expect(bottom(page)).toHaveCount(2);
-  await expectInside(page, bottom(page).first());
-  await expectInside(page, bottom(page).last());
-}
-
-/** Every button and link of the deck is at least 44 x 44 CSS px. */
-async function expectTargets(page: Page): Promise<void> {
-  const targets = page.getByTestId('guide-deck').locator('button:visible, a:visible');
-  const count = await targets.count();
-  expect(count, 'the deck has buttons and links').toBeGreaterThan(0);
-  for (let index = 0; index < count; index += 1) {
-    const target = targets.nth(index);
-    const box = await target.boundingBox();
-    const name = (await target.getAttribute('aria-label')) ?? (await target.innerText()).trim();
-    expect(box, `target ${name} has a box`).not.toBeNull();
-    if (box === null) continue;
-    expect(box.width, `width of ${name}`).toBeGreaterThanOrEqual(TARGET - 0.5);
-    expect(box.height, `height of ${name}`).toBeGreaterThanOrEqual(TARGET - 0.5);
-  }
+  await expectSharedDeckFits(page);
 }
 
 /** The page does not scroll sideways. */
@@ -154,9 +105,7 @@ for (const size of SIZES) {
   const label = `${String(size.width)}x${String(size.height)}`;
 
   test.describe(`pupil's guide at ${label}`, { tag: '@page' }, () => {
-    // eslint-disable-next-line playwright/no-skipped-test -- a skip that depends on the project, not a parked case (as in tests/admin/fit.spec.ts)
-    test.skip(({ isMobile }) => !isMobile, 'phone rows run in the mobile-portrait project');
-    test.use({ viewport: size });
+    test.use({ viewport: size, hasTouch: true, isMobile: true });
 
     // Red when a slide scrolls, clips or hides a button on a phone, or a target is under 44 px: `title` of 3u in `_guide.scss`, or a `min-height: 420px` on the visual.
     test(`P13 ${label}: each of the six slides fits without scrolling and has 44 px targets, in uk and en`, async ({ page }) => {
@@ -177,35 +126,24 @@ for (const size of SIZES) {
 }
 
 test.describe("pupil's guide, gestures and widgets at 360x640", { tag: '@page' }, () => {
-  // eslint-disable-next-line playwright/no-skipped-test -- a skip that depends on the project, not a parked case (as in tests/admin/fit.spec.ts)
-  test.skip(({ isMobile }) => !isMobile, 'phone rows run in the mobile-portrait project');
-  test.use({ viewport: SIZES[0] });
+  test.use({ viewport: SIZES[0], hasTouch: true, isMobile: true });
 
-  // Red when the signs in `swipeStep` are swapped (a left drag would go back), a vertical drag turns a slide, or the tap zones are swapped.
-  test('P14 a drag left goes on and sets #2, a drag right goes back, a drag down does nothing; the right half of the bottom bar goes on, the left half back', async ({ page }) => {
-    await page.goto('/guide#1');
+  // Red when `.stage` loses `touch-action: pan-y` (the browser claims the touch), the signs in `swipeStep` are swapped, a swipe that starts on a widget control moves the slide, or the tap zones are swapped.
+  test('P14 a real touch swipe left on the title goes on and sets #2, right goes back, one that starts on a widget control moves nothing, a drag down does nothing; the right half of the bottom bar goes on, the left half back', async ({ page }) => {
+    const guide = new GuidePage(page);
+    await guide.open('/guide#1');
     await expectSlide(page, 0);
-    const area = await slide(page).boundingBox();
-    expect(area, 'the slide has a box').not.toBeNull();
-    if (area === null) return;
-    const x = area.x + area.width / 2;
-    const y = area.y + area.height / 2;
-    // A drag with the pointer: `pupil.spec.ts` uses the mouse because a touch sent by the browser's own touch emulation ends in `pointercancel`
-    // after the first move (reported to feature 21: `touch-action: pan-y` of the deck does not reach its children there). The drags stay inside the window.
-    const drag = async (dx: number, dy: number): Promise<void> => {
-      await page.mouse.move(x, y);
-      await page.mouse.down();
-      await page.mouse.move(x + dx, y + dy, { steps: 6 });
-      await page.mouse.up();
-    };
 
-    await drag(-120, 0);
+    await touchSwipe(page, 'h1', 'left');
     await expect(page).toHaveURL(/#2$/);
     await expectSlide(page, 1);
-    await drag(120, 0);
+    await touchSwipe(page, '[data-testid="guide-sensors"] button', 'left');
+    await expect(page).toHaveURL(/#2$/);
+    await expectSlide(page, 1);
+    await touchSwipe(page, 'h1', 'right');
     await expect(page).toHaveURL(/#1$/);
     await expectSlide(page, 0);
-    await drag(0, 200);
+    await guide.swipe('down');
     await expect(page).toHaveURL(/#1$/);
     await expectSlide(page, 0);
 
@@ -284,9 +222,7 @@ test.describe("pupil's guide, gestures and widgets at 360x640", { tag: '@page' }
 });
 
 test.describe("pupil's guide on a wide screen", { tag: '@page' }, () => {
-  // eslint-disable-next-line playwright/no-skipped-test -- a skip that depends on the project, not a parked case (as in tests/admin/fit.spec.ts)
-  test.skip(({ isMobile }) => isMobile, 'the wide-screen row runs in the desktop project');
-  test.use({ viewport: { width: 1280, height: 720 } });
+  test.use({ viewport: { width: 1280, height: 720 }, hasTouch: false, isMobile: false });
 
   // Red when a key is not handled (`PageDown` removed from `keyStep`), or the phone variant stops being a centred column that fits 720 px.
   test('P15 ArrowRight, PageDown, Space, ArrowLeft, PageUp, End and Home move the slide and the hash; the phone column is centred and fits', async ({ page }) => {
