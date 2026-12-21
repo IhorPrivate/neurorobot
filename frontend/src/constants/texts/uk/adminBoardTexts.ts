@@ -120,6 +120,9 @@ export const ADMIN_BOARD_TEXTS = {
     HOME: 'На головну',
     LOADING: 'Завантаження рейтингу…',
     VERSION_NOTE: 'Таблиці оновлюються під час заняття',
+    CHART_TITLE: 'Бали учасників',
+    CONGRATS_TITLE: 'Вітаємо переможців!',
+    PLACE: (n: number): string => `${String(n)} місце`,
   },
   HOME: {
     LOADING: 'Завантаження…',
