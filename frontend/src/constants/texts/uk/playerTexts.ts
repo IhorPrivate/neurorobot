@@ -92,6 +92,7 @@ export const CURRENCY = 'Очки розвитку';
 
 /** Texts of the shell: join, recovery, lobby, play page, waiting and final views. */
 export const SHELL_TEXTS = {
+  GUIDE_LINK: 'Як грати',
   LOADING: 'Завантажуємо гру…',
   LOAD_FAILED: 'Не вдалося завантажити гру',
   LOAD_FAILED_HINT: 'Перевір інтернет. Ми спробуємо ще раз самі.',
