@@ -270,4 +270,14 @@ describe('useGuideRemote', () => {
     expect(third.onIndexChange).not.toHaveBeenCalled();
     expect(ready(third.result.current.view)).toMatchObject({ sessionCode: 'XYZ789', on: false });
   });
+
+  // Red when the 401 of the initial read is shown as a failed view instead of signing the teacher out.
+  it('F29 a 401 on the initial read signs the teacher out; the view stays loading and nothing is sent', async () => {
+    vi.mocked(getScreenSession).mockRejectedValue(aProblem('UNAUTHENTICATED', 401));
+    const { result, context } = mount(2);
+
+    await waitFor(() => { expect(context.dispatch).toHaveBeenCalledWith({ type: 'me/loaded', admin: null }); });
+    expect(result.current.view.kind).toBe('loading');
+    expect(setPresentation).not.toHaveBeenCalled();
+  });
 });
