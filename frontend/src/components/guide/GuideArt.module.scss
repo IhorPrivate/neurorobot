@@ -149,6 +149,12 @@
   font-size: var(--guide-svg-small);
 }
 
+// The state label of the reused RobotAvatar (its `data-role` hook): ink on the paper card.
+.art [data-role='state-label'] {
+  fill: var(--guide-ink);
+  stroke: var(--guide-paper);
+}
+
 @include m.reduced-motion-safe {
   .sun-star {
     animation: twinkle 2.4s ease-in-out infinite;
