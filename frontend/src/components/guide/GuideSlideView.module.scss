@@ -1,0 +1,147 @@
+@use '@/styles/mixins' as m;
+@use '@/styles/guide' as g;
+
+.slide {
+  @include g.theme;
+
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 0;
+  padding: var(--guide-space-4);
+  color: var(--guide-ink);
+  font-size: var(--guide-body);
+  line-height: 1.35;
+  background: var(--guide-accent);
+
+  &[data-variant='class'] {
+    @include g.class-variant;
+  }
+}
+
+// Phone (and phone on a wide screen): one column, at most 30rem, centred.
+.column {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--guide-space-3);
+  width: 100%;
+  max-width: var(--guide-phone-column);
+  min-height: 0;
+}
+
+.title {
+  margin: 0;
+  font-weight: 800;
+  font-size: var(--guide-title);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.lead {
+  margin: 0;
+  font-size: var(--guide-lead);
+  line-height: 1.35;
+}
+
+.points {
+  display: grid;
+  gap: var(--guide-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.point {
+  position: relative;
+  padding-left: var(--guide-space-5);
+
+  &::before {
+    position: absolute;
+    top: 0.45em;
+    left: var(--guide-space-1);
+    width: 0.6em;
+    height: 0.6em;
+    background: var(--guide-ink);
+    border-radius: 50%;
+    content: '';
+  }
+}
+
+.visual {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: var(--guide-space-3);
+  background: var(--guide-paper);
+  border: var(--guide-border) solid var(--guide-ink);
+  border-radius: var(--guide-radius-l);
+  box-shadow: var(--guide-shadow);
+
+  &[data-kind='art'] {
+    min-height: calc(var(--guide-u) * 8);
+  }
+
+  &:not([data-kind='art']) {
+    flex: 0 0 auto;
+  }
+}
+
+.hint {
+  margin: 0;
+  font-weight: 700;
+  font-size: var(--guide-caption);
+}
+
+// Class view from 1024 px: two columns 26 : 24, text left, visual right.
+@include m.mq(projector) {
+  .slide[data-variant='class'] {
+    padding: var(--guide-space-5) var(--guide-space-6);
+
+    .column {
+      display: grid;
+      grid-template-rows: auto auto auto 1fr;
+      grid-template-columns: 26fr 24fr;
+      grid-auto-flow: column;
+      column-gap: var(--guide-space-6);
+      row-gap: var(--guide-space-4);
+      align-content: center;
+      max-width: none;
+    }
+
+    .title,
+    .lead,
+    .points,
+    .hint {
+      grid-column: 1;
+    }
+
+    .hint {
+      align-self: start;
+    }
+
+    .visual {
+      grid-row: 1 / -1;
+      grid-column: 2;
+      align-self: center;
+      height: 100%;
+      max-height: calc(var(--guide-u) * 26);
+      padding: var(--guide-space-5);
+    }
+  }
+}
+
+@include m.reduced-motion-safe {
+  .slide {
+    animation: enter var(--guide-enter) ease-out;
+  }
+}
+
+@keyframes enter {
+  from {
+    transform: translateX(var(--guide-u));
+    opacity: 0;
+  }
+}

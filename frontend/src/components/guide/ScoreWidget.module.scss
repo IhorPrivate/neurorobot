@@ -1,0 +1,123 @@
+@use '@/styles/mixins' as m;
+@use '@/styles/guide' as g;
+
+.widget {
+  display: grid;
+  gap: var(--guide-space-3);
+  width: 100%;
+  color: var(--guide-ink);
+}
+
+.steppers {
+  display: grid;
+  gap: var(--guide-space-2);
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 2.5em auto;
+  gap: var(--guide-space-2);
+  align-items: center;
+}
+
+.stepper-label {
+  font-weight: 700;
+}
+
+.step {
+  @include m.touch-target;
+
+  color: var(--guide-ink);
+  font: inherit;
+  font-weight: 800;
+  font-size: var(--guide-lead);
+  line-height: 1;
+  background: var(--guide-sun);
+  border: var(--guide-border) solid var(--guide-ink);
+  border-radius: var(--guide-radius-s);
+  box-shadow: var(--guide-shadow);
+  cursor: pointer;
+
+  &:focus-visible {
+    @include g.focus-ring;
+  }
+
+  &:disabled {
+    background: var(--guide-paper);
+    box-shadow: none;
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.value {
+  font-weight: 800;
+  font-size: var(--guide-figure);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.bars {
+  display: grid;
+  gap: var(--guide-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 6.5em minmax(0, 1fr) 3.5em;
+  gap: var(--guide-space-2);
+  align-items: center;
+
+  &[data-bar='total'] {
+    font-weight: 800;
+  }
+}
+
+.bar-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.track {
+  height: var(--guide-space-4);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--guide-line) 25%, var(--guide-paper));
+  border: 1px solid var(--guide-line);
+  border-radius: var(--guide-radius-s);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  background: var(--guide-sky);
+
+  .row[data-bar='speed'] & {
+    background: var(--guide-violet);
+  }
+
+  .row[data-bar='total'] & {
+    background: var(--guide-mint);
+  }
+}
+
+.number {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.formula {
+  margin: 0;
+  color: var(--guide-muted);
+  font-size: var(--guide-caption);
+}
+
+@include m.reduced-motion-safe {
+  .fill {
+    transition: width var(--guide-enter) ease-out;
+  }
+}

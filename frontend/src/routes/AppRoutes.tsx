@@ -9,6 +9,7 @@ import { NotFoundPage } from '@/pages/NotFoundPage';
 const PlayerRoutes = lazy(async () => ({ default: (await import('./PlayerRoutes')).PlayerRoutes }));
 const AdminRoutes = lazy(async () => ({ default: (await import('./AdminRoutes')).AdminRoutes }));
 const ScreenRoutes = lazy(async () => ({ default: (await import('./ScreenRoutes')).ScreenRoutes }));
+const GuideRoutes = lazy(async () => ({ default: (await import('./GuideRoutes')).GuideRoutes }));
 
 /**
  * The top of the route table: the redirect of `/`, the three role trees and the not-found page.
@@ -22,6 +23,7 @@ export function AppRoutes(): ReactElement {
         <Route path={`${ROUTES.PLAYER}/*`} element={<PlayerRoutes />} />
         <Route path={`${ROUTES.ADMIN}/*`} element={<AdminRoutes />} />
         <Route path={`${ROUTES.SCREEN_ROOT}/*`} element={<ScreenRoutes />} />
+        <Route path={`${ROUTES.GUIDE}/*`} element={<GuideRoutes />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Suspense>
