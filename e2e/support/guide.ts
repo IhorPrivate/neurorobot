@@ -45,8 +45,11 @@ export async function expectDeckFits(page: Page): Promise<void> {
 
   await expectInside(page, page.getByRole('heading', { level: 1 }));
   await expectInside(page, page.getByTestId('guide-visual'));
-  const bottom = page.getByRole('button', { name: /^(←\s*)?(Назад|Back)\b|^(Далі|Next)\b/ });
-  for (let index = 0; index < (await bottom.count()); index += 1) await expectInside(page, bottom.nth(index));
+  // the bottom bar is the deck's only navigation: two controls (a button and a button, or a button and the finish link); a missing one fails here
+  const bottom = page.getByRole('navigation').locator('button, a');
+  await expect(bottom, 'both bottom buttons are found').toHaveCount(2);
+  await expectInside(page, bottom.first());
+  await expectInside(page, bottom.last());
 }
 
 /** Every visible button and link of the deck is at least 44 x 44 px (touch targets). */
