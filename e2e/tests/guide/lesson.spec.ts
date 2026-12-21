@@ -25,7 +25,7 @@ const PROJECTORS = [
   { width: 1400, height: 1050 },
   { width: 1920, height: 1080 },
 ] as const;
-/** `notesMin`: the least height of the notes panel with a 125 px block in the `remote` slot (the brief of the rework: measured 252 and more at 360x640). */
+/** `notesMin`: the least height of the notes panel with the `remote` slot forced to 125 px (the brief of the rework: measured 252 and more at 360x640). */
 const PHONES = [
   { width: 360, height: 640, notesMin: 200 },
   { width: 390, height: 844, notesMin: 380 },
@@ -273,12 +273,17 @@ test.describe('L20 the lecturer view on a phone', { tag: '@page' }, () => {
 
           await lecturer.open('#1');
           await expect(lecturer.notes()).toBeVisible();
+          // the slot is forced to exactly 125 px (an empty slot is made first), so the measure is the same whatever the slot holds
           await page.evaluate((height) => {
-            const tabs = document.querySelector('[role="tablist"]');
-            const block = document.createElement('div');
-            block.setAttribute('data-testid', 'guide-remote');
-            block.style.cssText = `flex: none; height: ${String(height)}px`;
-            tabs?.parentElement?.insertBefore(block, tabs);
+            let slot = document.querySelector<HTMLElement>('[data-testid="guide-remote"]');
+            if (slot === null) {
+              const tabs = document.querySelector('[role="tablist"]');
+              slot = document.createElement('div');
+              slot.setAttribute('data-testid', 'guide-remote');
+              tabs?.parentElement?.insertBefore(slot, tabs);
+            }
+            const px = `${String(height)}px`;
+            Object.assign(slot.style, { flex: 'none', height: px, minHeight: px, maxHeight: px, overflow: 'hidden' });
           }, REMOTE_BLOCK_PX);
           const panel = await lecturer.panel().boundingBox();
           expect(panel, 'the panel has a box').not.toBeNull();
