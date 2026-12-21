@@ -15,6 +15,9 @@ import { measure } from '../../support/timing';
  * class deck on for the projector and flips its slides, on the real stack. The deck's position text is `k / 13`.
  */
 
+/** The wait for the projector's socket to reconnect and fetch the snapshot: the 20 s `recovery.spec.ts` (A41-4) gives the pupil's page after the same kind of drop (back-off of 1 s to 10 s). */
+const RECONNECT_MS = 20_000;
+
 /** A phone context of the lecturer on `/admin/guide`; the caller closes the context. */
 async function openLecturer(browser: Browser, teacherApi: TeacherApi): Promise<{ context: BrowserContext; page: Page }> {
   const context = await browser.newContext({ ...devices['Pixel 7'], storageState: await teacherApi.storageState() });
@@ -147,7 +150,7 @@ test.describe('A24-2 reload, a lost connection and the end of the session', () =
         await test.step('back online: 4 / 13', async () => {
           socket.down = false;
           await projector.context().setOffline(false);
-          await expect(screen.deckPosition()).toHaveText('4 / 13', { timeout: WAIT.live * 3 });
+          await expect(screen.deckPosition()).toHaveText('4 / 13', { timeout: RECONNECT_MS });
         });
 
         await test.step('the teacher finishes the session: the final view, no deck, no toggle', async () => {
