@@ -42,3 +42,27 @@ export async function expectTargets(page: Page): Promise<void> {
     expect(box.height, `height of "${name}"`).toBeGreaterThanOrEqual(44);
   }
 }
+
+/**
+ * A swipe with real touch: `Input.dispatchTouchEvent` through CDP (touchStart, 8 touchMove steps, touchEnd) from the centre of the
+ * element, 200 px across it. Needs a Chromium context with `hasTouch`. A mouse drag cannot show a `pointercancel` caused by the
+ * browser claiming the gesture; this can.
+ *
+ * @param page - a page of a `hasTouch` Chromium context
+ * @param selector - CSS selector of the element the touch starts on
+ * @param direction - `left` turns to the next slide, `right` to the previous one
+ */
+export async function touchSwipe(page: Page, selector: string, direction: 'left' | 'right'): Promise<void> {
+  const box = await page.locator(selector).first().boundingBox();
+  if (box === null) throw new Error(`no box for ${selector}`);
+  const y = box.y + box.height / 2;
+  const from = box.x + box.width / 2 + (direction === 'left' ? 100 : -100);
+  const to = from + (direction === 'left' ? -200 : 200);
+  const client = await page.context().newCDPSession(page);
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number): Promise<unknown> =>
+    client.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  await send('touchStart', from);
+  for (let step = 1; step <= 8; step += 1) await send('touchMove', from + ((to - from) * step) / 8);
+  await send('touchEnd', to);
+  await client.detach();
+}
