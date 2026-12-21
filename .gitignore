@@ -18,6 +18,8 @@ node_modules/
 # terraform
 .terraform/
 *.tfstate*
+# saved plans (`terraform plan -out`): binary, hold the full config and prior state
+*tfplan
 *.tfvars
 !*.tfvars.example
 # ide
