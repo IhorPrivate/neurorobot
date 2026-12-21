@@ -15,6 +15,9 @@ export function TrainingWidget(): ReactElement {
         <text className={styles.tick} x="236" y={vm.midY - 4} textAnchor="end">
           50 %
         </text>
+        {vm.slots.map((x) => (
+          <circle key={x} className={styles.slot} cx={x} cy={vm.baseY} r="5" />
+        ))}
         <polyline key={vm.packs} className={styles.curve} points={vm.points} pathLength={1} />
         {vm.dots.map((dot) => (
           <circle

@@ -52,7 +52,7 @@ function RobotArt(): ReactElement {
       <path className={styles.inkLine} d="M196 96v52" />
       <path className={styles.coral} d="M196 96l26 9-26 9z" />
       <circle className={styles.sun} cx="200" cy="40" r="14" />
-      <RobotAvatar avatar={GUIDE_ROBOT_AVATAR} state="MOVING" x={6} y={34} size={56} />
+      <RobotAvatar avatar={GUIDE_ROBOT_AVATAR} state="MOVING" x={0} y={46} size={60} />
     </>
   );
 }
@@ -123,7 +123,7 @@ function LayersArt(): ReactElement {
           {ROW3.map((y) => (
             <circle key={y} className={styles.neuron} data-tone={column.tone} cx={column.x} cy={y} r="13" />
           ))}
-          <text className={styles.small} x={column.x} y="166" textAnchor="middle">
+          <text className={styles.small} x={column.x} y={column.id === 'hidden' ? 26 : 166} textAnchor="middle">
             {GUIDE_TEXTS.ART_WORDS.LAYERS[i]}
           </text>
         </g>

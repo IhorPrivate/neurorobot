@@ -36,6 +36,8 @@ export interface TrainingWidgetView {
   /** `points` of the curve's polyline. */
   points: string;
   dots: readonly TrainingPointView[];
+  /** x of the packs still to train, drawn as empty marks on the base line. */
+  slots: readonly number[];
   /** y of the 50 % guide line. */
   midY: number;
   baseY: number;
@@ -76,6 +78,7 @@ export function useTrainingWidget(): TrainingWidgetView {
     packs,
     points: dots.map((dot) => `${String(dot.x)},${String(dot.y)}`).join(' '),
     dots,
+    slots: GUIDE_TRAINING_DEMO.successPercent.slice(packs + 1).map((_, i) => CHART.left + CHART.step * (packs + 1 + i)),
     midY: yOf(50),
     baseY: CHART.bottom,
   };

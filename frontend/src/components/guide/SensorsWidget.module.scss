@@ -69,12 +69,30 @@
   fill: var(--guide-mint);
 }
 
-.head {
+.head,
+.action {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 5.5em minmax(0, 1fr) 3em;
+  gap: var(--guide-space-2);
+  align-items: center;
+  padding: 0 var(--guide-space-2);
+}
+
+.head {
   color: var(--guide-muted);
   font-size: var(--guide-caption);
   line-height: 1;
+  border: var(--guide-border) solid transparent;
+}
+
+.weight-head {
+  display: flex;
+  justify-content: center;
+  color: var(--guide-ink);
+}
+
+.score-head {
+  text-align: right;
 }
 
 .actions {
@@ -86,12 +104,7 @@
 }
 
 .action {
-  display: grid;
-  grid-template-columns: 5.5em minmax(0, 1fr) 3em;
-  gap: var(--guide-space-2);
-  align-items: center;
   min-height: calc(var(--guide-u) * 2.25);
-  padding: 0 var(--guide-space-2);
   border: var(--guide-border) solid transparent;
   border-radius: var(--guide-radius-s);
 
@@ -143,11 +156,6 @@
   font-size: var(--guide-caption);
   font-variant-numeric: tabular-nums;
   border-radius: var(--guide-radius-s);
-
-  .icon {
-    width: 1.1em;
-    height: 1.1em;
-  }
 
   // A weight counts only while its sensor is on: off weights are struck through, not only paler.
   &[data-active='false'] {

@@ -12,7 +12,7 @@
   display: block;
   width: 100%;
   height: auto;
-  max-height: calc(var(--guide-u) * 8);
+  max-height: calc(var(--guide-u) * 11);
   overflow: visible;
 }
 
@@ -38,6 +38,13 @@
   stroke-width: 4;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.slot {
+  fill: var(--guide-paper);
+  stroke: var(--guide-line);
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
 }
 
 .dot {

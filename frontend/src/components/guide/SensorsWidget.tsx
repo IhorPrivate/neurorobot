@@ -15,7 +15,7 @@ function SensorIcon({ sensor }: { sensor: GuideSensorKey }): ReactElement {
           <path d="M2 12h20M8 4v8M16 12v8" />
         </g>
       ) : (
-        <g className={styles.flag} transform={sensor === 'goal_left' ? 'matrix(-1 0 0 1 24 0)' : undefined}>
+        <g className={styles.flag} transform={sensor === 'goal_right' ? 'matrix(-1 0 0 1 24 0)' : undefined}>
           <path d="M14 3v18" />
           <path className={styles.cloth} d="M14 3l8 4-8 4z" />
           <path d="M11 15H2m0 0l3-3m-3 3l3 3" />
@@ -47,20 +47,27 @@ export function SensorsWidget({ showWeights = false }: { showWeights?: boolean }
       </div>
       <div className={styles.head} aria-hidden="true">
         <span>{showWeights ? vm.weightLabel : ''}</span>
-        <span>{vm.scoreLabel}</span>
+        {showWeights ? (
+          <span className={styles.weights}>
+            {vm.sensors.map((sensor) => (
+              <span key={sensor.key} className={styles.weightHead}>
+                <SensorIcon sensor={sensor.key} />
+              </span>
+            ))}
+          </span>
+        ) : (
+          <span />
+        )}
+        <span className={styles.scoreHead}>{vm.scoreLabel}</span>
       </div>
       <ul className={styles.actions}>
         {vm.actions.map((action) => (
           <li key={action.key} className={styles.action} data-chosen={action.chosen} data-action={action.key}>
-            <span className={styles.actionLabel}>
-              {action.label}
-              {action.chosen && <span aria-hidden="true"> ★</span>}
-            </span>
+            <span className={styles.actionLabel}>{action.label}</span>
             {showWeights ? (
               <span className={styles.weights}>
                 {action.weights.map((weight) => (
                   <span key={weight.sensor} className={styles.weight} data-sign={weight.sign} data-active={weight.active}>
-                    <SensorIcon sensor={weight.sensor} />
                     {weight.text}
                   </span>
                 ))}
