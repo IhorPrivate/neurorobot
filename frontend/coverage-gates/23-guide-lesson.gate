@@ -1,0 +1,15 @@
+# feature 23 guide-lesson: 90 % lines and branches per file
+# the dictionaries and the two selectors are gated by 19-languages.gate
+src/constants/guideLesson.ts
+# `budgetsSeconds[i] ?? 0` and `budgetsSeconds[index] ?? 0`: the index is clamped to the list above them (or always inside it), so the fallbacks cannot be reached
+src/utils/guideTimer.ts branches=80
+src/hooks/useGuideTimer.ts
+# `NOTES[id] ?? NO_NOTE`: every one of the 13 slides has a note (L03), so the fallback cannot be reached
+src/hooks/useLecturerGuide.ts branches=50
+src/components/guide/LessonDeck.tsx
+# `tabs.find(...) ?? tabs[0]` and `selected?.id ?? tab`: one of the two tabs is always selected, so the fallbacks cannot be reached
+src/components/admin/LecturerGuide.tsx branches=80
+src/pages/guide/LessonGuidePage.tsx
+src/pages/admin/AdminGuidePage.tsx
+src/pages/admin/AdminHomePage.tsx
+src/routes/AdminRoutes.tsx
