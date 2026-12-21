@@ -32,6 +32,7 @@ import ua.nure.neurorobot.auth.service.ParticipantAuthService;
 import ua.nure.neurorobot.models.service.ModelQuery;
 import ua.nure.neurorobot.participants.service.ParticipantStateService;
 import ua.nure.neurorobot.realtime.service.PresencePublisher;
+import ua.nure.neurorobot.scores.service.QuietLeaderboardConfig;
 import ua.nure.neurorobot.scores.service.ScoreQuery;
 import ua.nure.neurorobot.sessions.dto.SessionSnapshot;
 import ua.nure.neurorobot.sessions.dto.SessionStatus;
@@ -52,7 +53,7 @@ import ua.nure.neurorobot.worlds.service.WorldConfigService;
  * wallet can read its economy. Every request carries its own {@code X-Forwarded-For} address, so that the rate
  * limits of one test never touch another.
  */
-@Import(ParticipantsItConfig.class)
+@Import({ParticipantsItConfig.class, QuietLeaderboardConfig.class})
 public abstract class AbstractParticipantsIT extends AbstractIT {
 
     /** Parser of response bodies. */
