@@ -47,12 +47,12 @@ export class GuidePage {
 
   /** The bottom button «Назад» / «Back». */
   prev(): Locator {
-    return this.page.getByRole('button', { name: /^(←\s*)?(Назад|Back)\b/ });
+    return this.page.getByRole('navigation').getByRole('button', { name: /^(Назад|Back)$/ });
   }
 
   /** The bottom button «Далі» / «Next». */
   next(): Locator {
-    return this.page.getByRole('button', { name: /^(Далі|Next)\b/ });
+    return this.page.getByRole('navigation').getByRole('button', { name: /^(Далі|Next)$/ });
   }
 
   /** The link that replaces «Далі» on the last slide, found by its visible name. */
