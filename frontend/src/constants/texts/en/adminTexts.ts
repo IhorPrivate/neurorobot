@@ -103,4 +103,18 @@ export const ADMIN_TEXTS = {
     UNAUTHENTICATED: 'Your session has expired. Please log in again.',
     OTHER: 'The action did not work. Please try again.',
   },
+  GUIDE_REMOTE: {
+    TITLE: 'Projector',
+    SESSION: 'Session',
+    NONE: 'No live session: slides on this device only.',
+    LOADING: 'Checking the projector…',
+    SENDING: 'Sending the slide…',
+    OFF: 'The projector shows the lobby or the board.',
+    ON: 'The projector shows this slide.',
+    TURN_ON: 'Show on the projector',
+    TURN_OFF: 'Take off the projector',
+    ENDED: 'The session is over: the projector shows the results.',
+    CONFLICT: 'The projector was changed from another device: showing its slide.',
+    RETRY: 'Retry',
+  },
 } as const;

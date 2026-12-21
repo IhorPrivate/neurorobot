@@ -6,6 +6,8 @@ import type {
   CreateSessionRequest,
   CreateSessionResponse,
   PauseSessionRequest,
+  PresentationCommandRequest,
+  PresentationDto,
   ScreenTokenResponse,
   SessionCommandRequest,
   SessionSnapshot,
@@ -141,4 +143,20 @@ export async function rotateScreenToken(sessionId: string): Promise<ScreenTokenR
 export async function getAdminDashboard(sessionId: string): Promise<AdminDashboard> {
   const response = await http.get<AdminDashboard>(`/admin/sessions/${encodeURIComponent(sessionId)}/dashboard`);
   return { ...response.data, world: localizeWorldView(response.data.world) };
+}
+
+/**
+ * `POST /admin/sessions/{sessionId}/presentation` (operation `setPresentation`).
+ * Shows a slide of the lesson deck on the projector of the session, or takes the deck off; the
+ * session version does not change.
+ *
+ * @param sessionId - id of the session
+ * @param body - complete command; `expectedStateVersion` is the presentation version, `slideIndex` null takes it off
+ * @returns the presentation after the command
+ * @throws ApiProblem `STATE_VERSION_CONFLICT`, `COMMAND_ID_REUSED` or `SESSION_FINISHED` (409), `FORBIDDEN` (403), `SESSION_NOT_FOUND` (404)
+ */
+export async function setPresentation(sessionId: string, body: PresentationCommandRequest): Promise<PresentationDto> {
+  await ensureCsrf();
+  const response = await http.post<PresentationDto>(`/admin/sessions/${encodeURIComponent(sessionId)}/presentation`, body);
+  return response.data;
 }
