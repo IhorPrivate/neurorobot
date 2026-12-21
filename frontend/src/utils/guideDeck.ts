@@ -63,3 +63,14 @@ export function guideExitPath(state: unknown, fallback: string): string {
   if (typeof from !== 'string') return fallback;
   return from.startsWith('/player/') || from.startsWith('/admin') ? from : fallback;
 }
+
+/**
+ * The element of a non-empty list at `index` clamped to 0..length-1 (a non-integer index counts as 0), with that index.
+ *
+ * @param list - a non-empty list
+ * @param index - wanted index, untrusted
+ */
+export function clampedItem<T>(list: readonly [T, ...T[]], index: number): { index: number; item: T } {
+  const at = Number.isInteger(index) ? clampIndex(index, list.length) : 0;
+  return { index: at, item: list.reduce((found, item, i) => (i === at ? item : found), list[0]) };
+}
