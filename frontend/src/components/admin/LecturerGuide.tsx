@@ -45,19 +45,36 @@ function Notes({ note }: { note: LecturerNote }): ReactElement {
  * The lecturer's phone view, a full-screen layer over the admin frame: a compact top row (position, slide title, exit),
  * the one-row stopwatch, the `remote` slot, notes or slide, and the two steps.
  */
-export function LecturerGuide({ gestures, deck, note, timer, tab, tabs, remote }: UseLecturerGuideResult & { remote?: ReactNode }): ReactElement {
+export function LecturerGuide({
+  gestures,
+  deck,
+  note,
+  timer,
+  tab,
+  tabs,
+  onTabsKeyDown,
+  layerRef,
+  panelRef,
+  remote,
+}: UseLecturerGuideResult & { remote?: ReactNode }): ReactElement {
   return (
-    <div className={styles.view} data-testid="guide-lecturer" {...gestures}>
+    <div ref={layerRef} className={styles.view} data-testid="guide-lecturer" {...gestures}>
       <div className={styles.column}>
         <header className={styles.head}>
-          <span className={styles.position} data-testid="guide-position" aria-label={deck.positionLabel}>
+          <span className={styles.position} data-testid="guide-position" aria-hidden="true">
             {deck.positionText}
           </span>
-          <h1 className={styles.title}>{deck.slide.text.TITLE}</h1>
+          {/* On the tab «Слайд» the slide's own h1 is the one heading. */}
+          <h1 className={styles.title} aria-hidden={tab === 'slide' ? true : undefined}>
+            {deck.slide.text.TITLE}
+          </h1>
           <Link className={styles.exit} to={ROUTES.ADMIN}>
             {GUIDE_LESSON_TEXTS.EXIT}
           </Link>
         </header>
+        <p className={styles.announce} role="status" data-testid="guide-announce">
+          {deck.positionLabel}. {deck.slide.text.TITLE}
+        </p>
 
         <section className={styles.timer} role="timer" aria-label={GUIDE_NOTES_TEXTS.TIMER.LABEL} data-state={timer.state}>
           <div className={styles.readings}>
@@ -83,7 +100,7 @@ export function LecturerGuide({ gestures, deck, note, timer, tab, tabs, remote }
           <div className={styles.remote} data-testid="guide-remote">{remote}</div>
         )}
 
-        <div className={styles.tabs} role="tablist" aria-label={GUIDE_NOTES_TEXTS.VIEW.TABS}>
+        <div className={styles.tabs} role="tablist" aria-label={GUIDE_NOTES_TEXTS.VIEW.TABS} onKeyDown={onTabsKeyDown}>
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -101,7 +118,7 @@ export function LecturerGuide({ gestures, deck, note, timer, tab, tabs, remote }
           ))}
         </div>
 
-        <div className={styles.panel} role="tabpanel" id={PANEL_ID} aria-labelledby={tabId(tab)} tabIndex={0}>
+        <div ref={panelRef} className={styles.panel} role="tabpanel" id={PANEL_ID} aria-labelledby={tabId(tab)} tabIndex={0}>
           {tab === 'notes' ? <Notes note={note} /> : <GuideSlideView key={deck.slide.id} slide={deck.slide} variant="phone" />}
         </div>
 

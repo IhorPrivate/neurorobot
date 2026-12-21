@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { type KeyboardEvent as ReactKeyboardEvent, type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { GUIDE_NOTES_TEXTS } from '@/constants/guideNotesTexts';
 import { LESSON_GUIDE_SLIDES } from '@/constants/guideLesson';
 import { ROUTES } from '@/constants/routes';
-import { clampedItem } from '@/utils/guideDeck';
 
 import { type DeckGestures, useDeckNavigation } from './useDeckNavigation';
 import { type GuideDeckView, useGuideDeck } from './useGuideDeck';
@@ -35,19 +34,25 @@ export interface UseLecturerGuideResult {
   timer: GuideTimerView;
   tab: 'notes' | 'slide';
   tabs: readonly LecturerTab[];
+  /** Keys of the tablist: ArrowLeft / ArrowRight move between the tabs and never turn the deck. */
+  onTabsKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => void;
+  /** Root of the full-screen layer: everything outside it is inert while the view is open. */
+  layerRef: RefObject<HTMLDivElement | null>;
+  /** The tab panel, the one scroll container: back at its top for every new slide and tab. */
+  panelRef: RefObject<HTMLDivElement | null>;
 }
 
 /** Budget of every slide, in seconds, in deck order. */
 const BUDGETS: readonly number[] = LESSON_GUIDE_SLIDES.map((slide) => slide.seconds);
 
-/** The notes in deck order (the order of `LESSON_GUIDE_SLIDES`), so a note is picked by the slide's index. */
-const N = GUIDE_NOTES_TEXTS.NOTES;
-const NOTES: readonly [LecturerNote, ...LecturerNote[]] = [
-  N.hello, N.join, N.loop, N.sensors, N.network, N.weights, N.architect, N.run, N.score, N.training, N.trainer, N.rating, N.go,
-];
+/** The notes by slide id: a note is picked by the id of its slide, never by its place. */
+const NOTES: Readonly<Partial<Record<string, LecturerNote>>> = GUIDE_NOTES_TEXTS.NOTES;
 
-/** Test id, and selector, of the root of the lecturer's view (`LecturerGuide`). */
-const LAYER = '[data-testid="guide-lecturer"]';
+/** A note for a slide without one (none of the 13 slides). */
+const NO_NOTE: LecturerNote = { SAY: [], ASK: [], SHOW: [] };
+
+/** The two tabs in order. */
+const TAB_IDS = ['notes', 'slide'] as const;
 
 /**
  * Makes everything outside the full-screen layer inert (the admin frame's header and banner behind it), so Tab never
@@ -75,11 +80,13 @@ const TYPING = 'input, textarea, select, [contenteditable]';
  * the two tabs (notes by default); Escape leads back to the teacher's panel, as the exit link does.
  */
 export function useLecturerGuide(): UseLecturerGuideResult {
-  const { index, onIndexChange, gestures } = useDeckNavigation(LESSON_GUIDE_SLIDES.length, ROUTES.ADMIN);
+  const { index, onIndexChange, gestures } = useDeckNavigation(LESSON_GUIDE_SLIDES.length);
   const deck = useGuideDeck({ slides: LESSON_GUIDE_SLIDES, index, onIndexChange });
   const timer = useGuideTimer(BUDGETS, deck.number - 1);
   const [tab, setTab] = useState<'notes' | 'slide'>('notes');
   const navigate = useNavigate();
+  const layerRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -94,9 +101,29 @@ export function useLecturerGuide(): UseLecturerGuideResult {
   }, [navigate]);
 
   useEffect(() => {
-    const layer = document.querySelector(LAYER);
+    const layer = layerRef.current;
     return layer === null ? undefined : inertBehind(layer);
   }, []);
+
+  const slideId = deck.slide.id;
+  useLayoutEffect(() => {
+    if (panelRef.current !== null) panelRef.current.scrollTop = 0;
+  }, [tab, slideId]);
+
+  const onTabsKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLElement>) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      // The deck listens on window: the arrows of the tablist stop here.
+      event.preventDefault();
+      event.stopPropagation();
+      const step = event.key === 'ArrowRight' ? 1 : -1;
+      const next = (TAB_IDS.indexOf(tab) + step + TAB_IDS.length) % TAB_IDS.length;
+      setTab(TAB_IDS[next] ?? 'notes');
+      event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
+    },
+    [tab],
+  );
 
   const tabs = useMemo<readonly LecturerTab[]>(
     () => [
@@ -106,5 +133,17 @@ export function useLecturerGuide(): UseLecturerGuideResult {
     [tab],
   );
 
-  return { index, onIndexChange, gestures, deck, note: clampedItem(NOTES, deck.number - 1).item, timer, tab, tabs };
+  return {
+    index,
+    onIndexChange,
+    gestures,
+    deck,
+    note: NOTES[slideId] ?? NO_NOTE,
+    timer,
+    tab,
+    tabs,
+    onTabsKeyDown,
+    layerRef,
+    panelRef,
+  };
 }

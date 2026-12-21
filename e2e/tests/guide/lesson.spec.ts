@@ -1,13 +1,12 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { GuidePage } from '../../pages/GuidePage';
-import { FIRST_NOTE_UK, LecturerGuidePage } from '../../pages/LecturerGuidePage';
+import { FIRST_NOTE_UK, LECTURER_TEXTS, LecturerGuidePage } from '../../pages/LecturerGuidePage';
 import { expectDeckFits, expectTargets, touchSwipe } from '../../support/guide';
 import { LANGS, withLang, type Lang } from '../../support/language';
-import { expectInside } from '../../support/layout';
 
 /*
- * Rows L17 to L23 of the feature 23 test plan: the class deck `/guide/lesson` at projector and phone sizes, its keys and widgets, the lecturer's
+ * Rows L17 to L23 and L31 to L36 of the feature 23 test plan: the class deck `/guide/lesson` at projector and phone sizes, its keys and widgets, the lecturer's
  * phone view `/admin/guide` with the teacher stubbed, the guard, the chunk that holds the notes and the two links of the teacher's panel.
  * Layout needs a real browser. The teacher's API and socket are stubbed as e2e/tests/admin/fit.spec.ts does. Texts are copied from the dictionaries.
  */
@@ -15,8 +14,12 @@ import { expectInside } from '../../support/layout';
 /** The ids of the 13 slides of the class deck, in order (`data-slide-id`). */
 const SLIDE_IDS = ['hello', 'join', 'loop', 'sensors', 'network', 'weights', 'architect', 'run', 'score', 'training', 'trainer', 'rating', 'go'] as const;
 const COUNT = SLIDE_IDS.length;
-/** A walk over 13 slides makes about 30 browser calls per slide: more than the default 30 s when four workers share the machine. */
-const WALK_TIMEOUT_MS = 120_000;
+/**
+ * A walk over 13 slides: one wait for the slide, the deck check of `expectDeckFits`, one `evaluate` for the boxes and one key per slide. Measured at
+ * 13 to 16 s at a projector and 18 to 24 s on a phone (at most 11 s with the machine to itself) (its targets are read too) with two workers (the entrance animation of a slide, 0.3 s, is waited
+ * for in every check); the budget is 2.5 times the longest.
+ */
+const WALK_TIMEOUT_MS = 60_000;
 
 const PROJECTORS = [
   { width: 1024, height: 768 },
@@ -35,9 +38,18 @@ const REMOTE_BLOCK_PX = 125;
 
 /** Texts of the class deck and its widgets in both languages (`GUIDE_TEXTS`, `ADMIN_TEXTS.GUIDE`, `GUIDE_LESSON_TEXTS`). */
 const TEXTS: Readonly<Record<Lang, { sensor: string; more: string; train: string; classDeck: string; lecturer: string; exit: string; login: string }>> = {
-  uk: { sensor: 'Стіна попереду', more: 'Більше: Зіткнення', train: 'Почати навчання', classDeck: 'Презентація для класу', lecturer: 'Нотатки лектора', exit: 'Закрити', login: 'Вхід для вчителя' },
-  en: { sensor: 'Wall ahead', more: 'More: Collisions', train: 'Start training', classDeck: 'Class presentation', lecturer: 'Lecturer notes', exit: 'Close', login: 'Teacher login' },
+  uk: { sensor: 'Стіна попереду', more: 'Більше зіткнень', train: 'Почати навчання', classDeck: 'Презентація для класу', lecturer: 'Нотатки лектора', exit: 'Закрити', login: 'Вхід для вчителя' },
+  en: { sensor: 'Wall ahead', more: 'More collisions', train: 'Start training', classDeck: 'Class presentation', lecturer: 'Lecturer notes', exit: 'Close', login: 'Teacher login' },
 };
+
+/** `GUIDE_TEXTS.DECK.POSITION` of both languages: the text the layer's live region starts with. */
+const POSITION: Readonly<Record<Lang, (slide: number, count: number) => string>> = {
+  uk: (slide, count) => `Слайд ${String(slide)} з ${String(count)}`,
+  en: (slide, count) => `Slide ${String(slide)} of ${String(count)}`,
+};
+
+/** A font wider than the ones of this machine and of the CI runner: every text of the page is set in it (L36). */
+const WIDE_FONT_CSS = '* { font-family: "DejaVu Sans" !important }';
 
 const SESSION_EXPIRES = '2030-01-01T18:00:00Z';
 const PROBLEM_401 = { type: 'urn:neurorobot:problem:unauthenticated', title: 'UNAUTHENTICATED', status: 401, code: 'UNAUTHENTICATED' };
@@ -68,9 +80,89 @@ async function expectSlide(page: Page, id: string): Promise<void> {
   await expect(page.getByTestId('guide-slide')).toHaveAttribute('data-slide-id', id);
 }
 
-/** The pixels of a number as `getComputedStyle` writes it. */
-async function fontSizeOf(page: Page): Promise<number> {
-  return page.getByRole('heading', { level: 1 }).evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+/** The top row of the lecturer's view is 44 px (the exit's target) and at most 56 px; the title takes two lines at most; a target is 44 px. */
+const MAX_HEAD_PX = 56;
+const MAX_TITLE_LINES = 2;
+const MIN_TARGET_PX = 44;
+const FIVE_SECONDS_MS = 5000;
+const TEN_MINUTES_MS = 600_000;
+/** The page clock is paused this far ahead of its own reading. */
+const PAUSE_AHEAD_MS = 1000;
+
+/**
+ * Pauses the page clock (installed before the load) just ahead of its own reading: no timer of the page fires until `runFor` or `fastForward`, so
+ * the timer's reading depends on nothing but the calls of the test.
+ */
+async function pauseClock(page: Page): Promise<void> {
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(now + PAUSE_AHEAD_MS);
+}
+
+/** A box in CSS pixels. */
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** What one `evaluate` reads from the class deck: the boxes of the title and the visual, the title's `font-size` and the texts of the drawings that leave their drawing. */
+interface DeckFacts {
+  title: Box | null;
+  visual: Box | null;
+  titleFontSize: number;
+  strayText: string[];
+}
+
+/** The facts of the slide on screen, in one browser call (the entrance animation has to be over: `expectDeckFits` waits for it). */
+async function deckFacts(page: Page): Promise<DeckFacts> {
+  return page.evaluate(() => {
+    const box = (element: Element | null): Box | null => {
+      if (element === null) return null;
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height };
+    };
+    const title = document.querySelector('h1');
+    // a drawing is an inline SVG that clips at its own box: a text whose box leaves it sideways is cut (the CI runner's wider font did that to the podium and the strategies);
+    // up and down the box of a text is its line box, a little taller than its letters, so only the sides are measured
+    const strayText = [...document.querySelectorAll('[data-testid="guide-slide"] svg')].flatMap((svg) => {
+      const frame = svg.getBoundingClientRect();
+      return [...svg.querySelectorAll('text')]
+        .filter((text) => {
+          const at = text.getBoundingClientRect();
+          return at.left < frame.left - 0.5 || at.right > frame.right + 0.5;
+        })
+        .map((text) => text.textContent);
+    });
+    return {
+      title: box(title),
+      visual: box(document.querySelector('[data-testid="guide-visual"]')),
+      titleFontSize: title === null ? Number.NaN : Number.parseFloat(getComputedStyle(title).fontSize),
+      strayText,
+    };
+  });
+}
+
+/**
+ * Walks the 13 slides of `/guide/lesson` with the right arrow: on each one waits for it, checks that it fits (and, on a phone, its targets), reads the facts once and
+ * hands them to `check`. The key and not a click: the click waits for the moving button, and «Далі» is proved by L08 and L19.
+ */
+async function walkClassDeck(page: Page, targets: boolean, check: (id: string, facts: DeckFacts) => void): Promise<void> {
+  for (const [index, id] of SLIDE_IDS.entries()) {
+    await expectSlide(page, id);
+    await expectDeckFits(page);
+    if (targets) await expectTargets(page);
+    const facts = await deckFacts(page);
+    expect(facts.strayText, `${id}: a text of the drawing leaves its drawing`).toEqual([]);
+    check(id, facts);
+    if (index < COUNT - 1) await page.keyboard.press('ArrowRight');
+  }
+}
+
+/** Sets every text of the page in the wide font and waits until the font is applied. */
+async function forceWideFont(page: Page): Promise<void> {
+  await page.addStyleTag({ content: WIDE_FONT_CSS });
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
 test.describe('L17 the class deck at projector sizes', { tag: '@page' }, () => {
@@ -88,17 +180,12 @@ test.describe('L17 the class deck at projector sizes', { tag: '@page' }, () => {
 
           await guide.open(withLang('/guide/lesson', lang));
 
-          for (const [index, id] of SLIDE_IDS.entries()) {
-            await expectSlide(page, id);
-            await expectDeckFits(page);
-            const title = await guide.title().boundingBox();
-            const visual = await guide.visual().boundingBox();
+          await walkClassDeck(page, false, (id, { title, visual, titleFontSize }) => {
             expect(title, `${id} title box`).not.toBeNull();
             expect(visual, `${id} visual box`).not.toBeNull();
             if (title !== null && visual !== null) expect(visual.x, `${id}: the visual is right of the title`).toBeGreaterThanOrEqual(title.x + title.width - 0.5);
-            expect(await fontSizeOf(page), `${id} title font size`).toBeCloseTo(2.5 * unit, 1);
-            if (index < COUNT - 1) await guide.next().click();
-          }
+            expect(titleFontSize, `${id} title font size`).toBeCloseTo(2.5 * unit, 1);
+          });
         });
       });
     }
@@ -119,17 +206,11 @@ test.describe('L18 the class deck on a phone', { tag: '@page' }, () => {
 
           await guide.open(withLang('/guide/lesson', lang));
 
-          for (const [index, id] of SLIDE_IDS.entries()) {
-            await expectSlide(page, id);
-            await expectDeckFits(page);
-            await expectTargets(page);
-            const title = await guide.title().boundingBox();
-            const visual = await guide.visual().boundingBox();
+          await walkClassDeck(page, true, (id, { title, visual }) => {
             expect(title, `${id} title box`).not.toBeNull();
             expect(visual, `${id} visual box`).not.toBeNull();
             if (title !== null && visual !== null) expect(visual.y, `${id}: one column, the visual is under the title`).toBeGreaterThanOrEqual(title.y + title.height - 0.5);
-            if (index < COUNT - 1) await guide.next().click();
-          }
+          });
         });
       });
     }
@@ -189,6 +270,111 @@ test.describe('L19 keys, hash and widgets of the class deck', { tag: '@page' }, 
   });
 });
 
+/** A box, or `null` when the element is not found (a control: not found exactly once). */
+type Rect = Box | null;
+
+/** What one `evaluate` reads from the lecturer's view on one slide. */
+interface LecturerFacts {
+  layer: { y: number; x: number; pageY: number };
+  title: { lines: number; head: number };
+  overflowY: string;
+  readings: Rect;
+  inside: Record<'timer' | 'tabs' | 'prev' | 'next' | 'exit', Rect>;
+  targets: Record<'start' | 'reset' | 'tabNotes' | 'tabSlide' | 'prev' | 'next' | 'exit', Rect>;
+}
+
+/** The layer, the title row, the timer row and the boxes of every control of the view, in one browser call. */
+async function lecturerFacts(page: Page, lang: Lang): Promise<LecturerFacts> {
+  const t = LECTURER_TEXTS[lang];
+  const names = { start: t.start, reset: t.reset, tabNotes: t.tabNotes, tabSlide: t.tabSlide, prev: t.prev, next: t.next, exit: t.exit };
+  return page.evaluate((labels) => {
+    const rect = (element: Element | null): Box | null => {
+      if (element === null) return null;
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height };
+    };
+    /** The one button or link whose text, without the arrows, is `name`. */
+    const control = (name: string, selector: string): Box | null => {
+      const found = [...document.querySelectorAll(selector)].filter((element) => element.textContent.replace(/[←→]/g, '').trim() === name);
+      return found.length === 1 ? rect(found[0] ?? null) : null;
+    };
+    const view = document.querySelector('[data-testid="guide-lecturer"]');
+    const h1 = document.querySelector('h1');
+    const panel = document.querySelector('[role="tabpanel"]');
+    const root = document.documentElement;
+    const lineHeight = h1 === null ? Number.NaN : Number.parseFloat(getComputedStyle(h1).lineHeight);
+    return {
+      layer: {
+        y: view === null ? -1 : view.scrollHeight - view.clientHeight,
+        x: view === null ? -1 : view.scrollWidth - view.clientWidth,
+        pageY: root.scrollHeight - root.clientHeight,
+      },
+      title: {
+        lines: h1 === null ? Number.NaN : h1.getBoundingClientRect().height / lineHeight,
+        head: h1?.parentElement?.getBoundingClientRect().height ?? Number.NaN,
+      },
+      overflowY: panel === null ? '' : getComputedStyle(panel).overflowY,
+      readings: rect(document.querySelector('[data-testid="guide-timer-elapsed"]')),
+      inside: {
+        timer: rect(document.querySelector('[role="timer"]')),
+        tabs: rect(document.querySelector('[role="tablist"]')),
+        prev: control(labels.prev, 'button'),
+        next: control(labels.next, 'button'),
+        exit: control(labels.exit, 'a'),
+      },
+      targets: {
+        start: control(labels.start, 'button'),
+        reset: control(labels.reset, 'button'),
+        tabNotes: control(labels.tabNotes, '[role="tab"]'),
+        tabSlide: control(labels.tabSlide, '[role="tab"]'),
+        prev: control(labels.prev, 'button'),
+        next: control(labels.next, 'button'),
+        exit: control(labels.exit, 'a'),
+      },
+    };
+  }, names);
+}
+
+/** A box lies inside the viewport (the check of `expectInside`, on a box that is already read). */
+function expectBoxInside(box: Box, viewport: { width: number; height: number }, what: string): void {
+  expect(box.x, `${what}: left`).toBeGreaterThanOrEqual(-0.5);
+  expect(box.y, `${what}: top`).toBeGreaterThanOrEqual(-0.5);
+  expect(box.x + box.width, `${what}: right`).toBeLessThanOrEqual(viewport.width + 0.5);
+  expect(box.y + box.height, `${what}: bottom`).toBeLessThanOrEqual(viewport.height + 0.5);
+}
+
+/** Walks the 13 slides of the lecturer's view with «Далі»: the layer fits, the title and the top row, the timer row, every control inside the viewport and at least 44 px. */
+async function walkLecturer(page: Page, lecturer: LecturerGuidePage, lang: Lang, viewport: { width: number; height: number }): Promise<void> {
+      for (let slide = 1; slide <= COUNT; slide += 1) {
+        await expect(lecturer.position()).toHaveText(`${String(slide)} / ${String(COUNT)}`);
+        await expect(lecturer.notes()).toBeVisible();
+        const facts = await lecturerFacts(page, lang);
+        const at = `slide ${String(slide)}`;
+        expect(facts.layer, `${at}: the layer scrolls or clips`).toEqual({ y: 0, x: 0, pageY: 0 });
+        expect(Math.round(facts.title.lines), `${at}: the title takes two lines at most`).toBeLessThanOrEqual(MAX_TITLE_LINES);
+        expect(facts.title.head, `${at}: the top row is at most 56 px`).toBeLessThanOrEqual(MAX_HEAD_PX + 0.5);
+        expect(['auto', 'scroll'], `${at}: only the panel scrolls`).toContain(facts.overflowY);
+        const { readings, targets } = facts;
+        expect(readings, `${at}: readings box`).not.toBeNull();
+        expect(targets.start, `${at}: start box`).not.toBeNull();
+        if (readings !== null && targets.start !== null) {
+          expect(readings.x + readings.width, `${at}: the timer is one row, readings left of the buttons`).toBeLessThanOrEqual(targets.start.x + 0.5);
+          expect(Math.abs(readings.y + readings.height / 2 - (targets.start.y + targets.start.height / 2)), `${at}: readings and buttons share a row`).toBeLessThanOrEqual(targets.start.height);
+        }
+        for (const [name, box] of Object.entries(facts.inside)) {
+          expect(box, `${at}: ${name} is found`).not.toBeNull();
+          if (box !== null) expectBoxInside(box, viewport, `${at}: ${name}`);
+        }
+        for (const [name, box] of Object.entries(targets)) {
+          expect(box, `${at}: control ${name} is found once`).not.toBeNull();
+          if (box === null) continue;
+          expect(box.width, `${at}: ${name} width`).toBeGreaterThanOrEqual(MIN_TARGET_PX);
+          expect(box.height, `${at}: ${name} height`).toBeGreaterThanOrEqual(MIN_TARGET_PX);
+        }
+        if (slide < COUNT) await lecturer.next().click();
+      }
+}
+
 test.describe('L20 the lecturer view on a phone', { tag: '@page' }, () => {
 
   for (const size of PHONES) {
@@ -197,12 +383,14 @@ test.describe('L20 the lecturer view on a phone', { tag: '@page' }, () => {
         test.use({ viewport: { width: size.width, height: size.height }, hasTouch: true, isMobile: true });
 
         // Red when the tab panel gets `overflow: visible` (main would scroll or clip, the panel would not scroll by itself), `gestures` leave the root (the drag does nothing),
-        // the slide tab loses the accent background, or the timer does not count the clock.
-        test(`L20 all 13 slides: layer fits, one-line title and timer row, controls inside the viewport and 44 px, drag, tab Слайд, timer, room beside a remote block [${lang}]`, async ({ page }) => {
+        // the slide tab loses the accent background, the title takes three lines or the top row passes 56 px, a control (the reset too) falls under 44 px, the timer does not
+        // count the (paused) page clock, or the real remote block passes the 125 px the notes budget counts on.
+        test(`L20 all 13 slides: layer fits, title in two lines at most and top row of 56 px, timer row, controls inside the viewport and 44 px, drag, tab Слайд, timer, room beside a remote block [${lang}]`, async ({ page }) => {
           test.setTimeout(WALK_TIMEOUT_MS);
           await stubStack(page);
           await page.clock.install();
           const lecturer = new LecturerGuidePage(page, lang);
+          const viewport = { width: size.width, height: size.height };
 
           await lecturer.open();
 
@@ -212,41 +400,7 @@ test.describe('L20 the lecturer view on a phone', { tag: '@page' }, () => {
           await lecturer.prev().click();
           await expect(lecturer.position()).toHaveText(`1 / ${String(COUNT)}`);
 
-          for (let slide = 1; slide <= COUNT; slide += 1) {
-            await expect(lecturer.position()).toHaveText(`${String(slide)} / ${String(COUNT)}`);
-            await expect(lecturer.notes()).toBeVisible();
-            const layer = await lecturer.view().evaluate((view) => ({
-              y: view.scrollHeight - view.clientHeight,
-              x: view.scrollWidth - view.clientWidth,
-              pageY: document.documentElement.scrollHeight - document.documentElement.clientHeight,
-            }));
-            expect(layer, `slide ${String(slide)}: the layer scrolls or clips`).toEqual({ y: 0, x: 0, pageY: 0 });
-            const row = await lecturer.title().evaluate((h1) => {
-              const style = getComputedStyle(h1);
-              return { lines: h1.getBoundingClientRect().height / Number.parseFloat(style.fontSize), head: h1.parentElement?.getBoundingClientRect().height ?? 0 };
-            });
-            expect(row.lines, `slide ${String(slide)}: the title is one line`).toBeLessThan(2);
-            expect(row.head, `slide ${String(slide)}: the top row is at most 48 px`).toBeLessThanOrEqual(48.5);
-            const [readings, start] = [await lecturer.elapsed().boundingBox(), await lecturer.start().boundingBox()];
-            expect(readings, 'readings box').not.toBeNull();
-            expect(start, 'start box').not.toBeNull();
-            if (readings !== null && start !== null) {
-              expect(readings.x + readings.width, `slide ${String(slide)}: the timer is one row, readings left of the buttons`).toBeLessThanOrEqual(start.x + 0.5);
-              expect(Math.abs(readings.y + readings.height / 2 - (start.y + start.height / 2)), `slide ${String(slide)}: readings and buttons share a row`).toBeLessThanOrEqual(start.height);
-            }
-            const overflow = await lecturer.panel().evaluate((panel) => getComputedStyle(panel).overflowY);
-            expect(['auto', 'scroll'], `slide ${String(slide)}: only the panel scrolls`).toContain(overflow);
-            for (const target of [lecturer.timer(), lecturer.tabs(), lecturer.prev(), lecturer.next(), lecturer.exit()]) await expectInside(page, target);
-            for (const target of [lecturer.start(), lecturer.tab('notes'), lecturer.tab('slide'), lecturer.prev(), lecturer.next(), lecturer.exit()]) {
-              const box = await target.boundingBox();
-              expect(box, `slide ${String(slide)}: a control has a box`).not.toBeNull();
-              if (box !== null) {
-                expect(box.width, `slide ${String(slide)}: control width`).toBeGreaterThanOrEqual(44);
-                expect(box.height, `slide ${String(slide)}: control height`).toBeGreaterThanOrEqual(44);
-              }
-            }
-            if (slide < COUNT) await lecturer.next().click();
-          }
+          await walkLecturer(page, lecturer, lang, viewport);
 
           await lecturer.open('#1');
           await expect(lecturer.position()).toHaveText(`1 / ${String(COUNT)}`);
@@ -267,13 +421,18 @@ test.describe('L20 the lecturer view on a phone', { tag: '@page' }, () => {
           expect(colours.card, 'the slide is not on the dark main colour').not.toBe(colours.main);
           await lecturer.tab('notes').click();
 
-          await lecturer.start().click();
-          await page.clock.fastForward(5000);
-          await expect(lecturer.elapsed()).toContainText('0:05');
-
+          // the real block of the `remote` slot (feature 24) is read before anything is forced: it has to fit the 125 px that the room of the notes is measured with
           await lecturer.open('#1');
           await expect(lecturer.notes()).toBeVisible();
-          // the slot is forced to exactly 125 px (an empty slot is made first), so the measure is the same whatever the slot holds
+          const real = await page.evaluate(() => {
+            const slot = document.querySelector<HTMLElement>('[data-testid="guide-remote"]');
+            return slot === null ? null : { box: slot.getBoundingClientRect().height, content: slot.scrollHeight };
+          });
+          if (real !== null) {
+            expect(real.content, 'the real content of the remote slot is at most 125 px high').toBeLessThanOrEqual(REMOTE_BLOCK_PX);
+            expect(real.box, 'the remote slot is at most 125 px high').toBeLessThanOrEqual(REMOTE_BLOCK_PX);
+          }
+          // then the slot is forced to exactly 125 px (an empty slot is made first when the page has none), so the measure is the same whatever the slot holds
           await page.evaluate((height) => {
             let slot = document.querySelector<HTMLElement>('[data-testid="guide-remote"]');
             if (slot === null) {
@@ -288,6 +447,14 @@ test.describe('L20 the lecturer view on a phone', { tag: '@page' }, () => {
           const panel = await lecturer.panel().boundingBox();
           expect(panel, 'the panel has a box').not.toBeNull();
           expect(panel?.height ?? 0, 'the notes panel beside a 125 px remote block').toBeGreaterThanOrEqual(size.notesMin);
+
+          // the timer follows the page clock and only it: paused, then five seconds run
+          await lecturer.open('#1');
+          await expect(lecturer.notes()).toBeVisible();
+          await pauseClock(page);
+          await lecturer.start().click();
+          await page.clock.runFor(FIVE_SECONDS_MS);
+          await expect(lecturer.elapsed()).toContainText('0:05');
         });
       });
     }
@@ -368,4 +535,189 @@ test.describe('L23 the two links of the teacher panel', { tag: '@page' }, () => 
     await expect(page).toHaveURL(/\/admin\/guide/);
     await expect(new LecturerGuidePage(page).notes()).toBeVisible();
   });
+});
+
+test.describe('L31 the timer readings at ten minutes', { tag: '@page' }, () => {
+
+  for (const size of PHONES) {
+    for (const lang of LANGS) {
+      for (const wide of size.width === PHONES[0].width ? [false, true] : [false]) {
+      test.describe(`${String(size.width)}x${String(size.height)}${wide ? ' wide font' : ''}`, () => {
+        test.use({ viewport: { width: size.width, height: size.height }, hasTouch: true, isMobile: true });
+
+        // Red when a reading is cut by its ellipsis from `10:00` (the toggle gets its `min-width` back, the readings lose their tabular figures or their type stops scaling with the room
+        // and is a fixed 1rem): `scrollWidth` passes `clientWidth`; with the wide font at 360x640 a reading that fits only in this machine's font is red too.
+        test(`L31 at 10:00 neither reading is cut [${lang}]`, async ({ page }) => {
+          await stubStack(page);
+          await page.clock.install();
+          const lecturer = new LecturerGuidePage(page, lang);
+
+          await lecturer.open();
+          if (wide) await forceWideFont(page);
+          await expect(lecturer.notes()).toBeVisible();
+          await pauseClock(page);
+          await lecturer.start().click();
+          await page.clock.fastForward(TEN_MINUTES_MS);
+
+          await expect(lecturer.elapsed()).toContainText('10:00');
+          await expect(lecturer.slideTime()).toContainText('10:00');
+          for (const reading of [lecturer.elapsed(), lecturer.slideTime()]) {
+            const over = await reading.evaluate((element) => ({ x: element.scrollWidth - element.clientWidth }));
+            expect(over, 'a reading is cut').toEqual({ x: 0 });
+          }
+        });
+      });
+      }
+    }
+  }
+});
+
+test.describe('L37 the lecturer view with a wider font', { tag: '@page' }, () => {
+  test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
+
+  for (const lang of LANGS) {
+    // Red when a control, the timer row or the top row fits only in this machine's font: with every text in a wide font a slide's title takes a third line, the top row passes 56 px,
+    // a reading leaves its row or a control leaves the viewport.
+    test(`L37 all 13 slides: layer, top row, timer row and controls hold with every text in a wide font [${lang}]`, async ({ page }) => {
+      test.setTimeout(WALK_TIMEOUT_MS);
+      await stubStack(page);
+      const lecturer = new LecturerGuidePage(page, lang);
+
+      await lecturer.open();
+      await forceWideFont(page);
+      await walkLecturer(page, lecturer, lang, { width: 360, height: 640 });
+
+      await expect(lecturer.position()).toHaveText(`${String(COUNT)} / ${String(COUNT)}`);
+    });
+  }
+});
+
+test.describe('L33 the panel starts at its top', { tag: '@page' }, () => {
+  test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
+
+  // Red when the panel keeps its `scrollTop` for the next slide or the other tab (no `key`, no reset in the hook): the next note opens in the middle, the next slide without its title.
+  test('L33 after a scroll, «Далі» and a tab switch show the panel at its top', async ({ page }) => {
+    await stubStack(page);
+    const lecturer = new LecturerGuidePage(page);
+    const scrollTop = (): Promise<number> => lecturer.panel().evaluate((panel) => panel.scrollTop);
+    /** Scrolls the panel to its bottom; the panel has to be taller than its box, or the row proves nothing. */
+    const scrollDown = async (what: string): Promise<void> => {
+      const room = await lecturer.panel().evaluate((panel) => {
+        panel.scrollTop = panel.scrollHeight;
+        return { over: panel.scrollHeight - panel.clientHeight, top: panel.scrollTop };
+      });
+      expect(room.over, `${what}: the panel is taller than its box`).toBeGreaterThan(0);
+      expect(room.top, `${what}: the panel scrolled`).toBeGreaterThan(0);
+    };
+
+    await lecturer.open(`#${String(SLIDE_IDS.indexOf('architect') + 1)}`);
+    await expect(lecturer.notes()).toBeVisible();
+    await scrollDown('the notes of architect');
+    await lecturer.next().click();
+    await expect(lecturer.position()).toHaveText(`${String(SLIDE_IDS.indexOf('architect') + 2)} / ${String(COUNT)}`);
+    expect(await scrollTop(), 'after «Далі» on the notes').toBe(0);
+
+    await scrollDown('the notes of run');
+    await lecturer.tab('slide').click();
+    await expect(page.getByTestId('guide-slide')).toBeVisible();
+    expect(await scrollTop(), 'after the tab «Слайд»').toBe(0);
+
+    await scrollDown('the slide of run');
+    await lecturer.next().click();
+    await expect(lecturer.position()).toHaveText(`${String(SLIDE_IDS.indexOf('architect') + 3)} / ${String(COUNT)}`);
+    expect(await scrollTop(), 'after «Далі» on the slide tab').toBe(0);
+
+    await scrollDown('the slide of score');
+    await lecturer.tab('notes').click();
+    await expect(lecturer.notes()).toBeVisible();
+    expect(await scrollTop(), 'after the tab «Нотатки»').toBe(0);
+  });
+});
+
+test.describe('L34 the keys of the tablist', { tag: '@page' }, () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  // Red when ArrowLeft / ArrowRight in the tablist also turn the deck (the hash changes), do not wrap, do not move the focus, or when elsewhere they stop stepping the deck.
+  test('L34 in the tablist ArrowLeft and ArrowRight switch the tabs with wrap and keep the hash; elsewhere they step the deck', async ({ page }) => {
+    await stubStack(page);
+    const lecturer = new LecturerGuidePage(page);
+
+    await lecturer.open('#3');
+    await expect(lecturer.position()).toHaveText(`3 / ${String(COUNT)}`);
+    await lecturer.tab('notes').focus();
+
+    await page.keyboard.press('ArrowRight');
+    await expect(lecturer.tab('slide')).toHaveAttribute('aria-selected', 'true');
+    await expect(lecturer.tab('slide')).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(lecturer.tab('notes'), 'ArrowRight wraps to the first tab').toHaveAttribute('aria-selected', 'true');
+    await expect(lecturer.tab('notes')).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(lecturer.tab('slide'), 'ArrowLeft wraps to the last tab').toHaveAttribute('aria-selected', 'true');
+    await expect(lecturer.tab('slide')).toBeFocused();
+    await expect(lecturer.position(), 'the tab keys never turn the deck').toHaveText(`3 / ${String(COUNT)}`);
+    await expect(page).toHaveURL(/#3$/);
+
+    await lecturer.exit().focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(lecturer.position(), 'elsewhere the arrows step the deck').toHaveText(`4 / ${String(COUNT)}`);
+    await expect(page).toHaveURL(/#4$/);
+  });
+});
+
+test.describe('L35 one heading and one announcement', { tag: '@page' }, () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  for (const lang of LANGS) {
+    // Red when the layer's title stays in the accessibility tree on the tab «Слайд» (two level-1 headings), the position is read out (`aria-label`), or the live region is missing or doubled.
+    test(`L35 on the tab «Слайд» one accessible h1 and one live region with the number and the title [${lang}]`, async ({ page }) => {
+      await stubStack(page);
+      const lecturer = new LecturerGuidePage(page, lang);
+
+      await lecturer.open('#2');
+      await expect(lecturer.notes()).toBeVisible();
+      const title = (await lecturer.title().textContent()) ?? '';
+      expect(title, 'the title is read').not.toBe('');
+      await expect(lecturer.position()).toHaveAttribute('aria-hidden', 'true');
+      await expect(lecturer.position()).not.toHaveAttribute('aria-label');
+
+      await lecturer.tab('slide').click();
+      await expect(page.getByTestId('guide-slide')).toBeVisible();
+
+      await expect(page.getByRole('heading', { level: 1 }), 'one level-1 heading in the accessibility tree').toHaveCount(1);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+      await expect(page.getByTestId('guide-announce')).toHaveCount(1);
+      await expect(page.getByTestId('guide-announce')).toHaveAttribute('role', 'status');
+      await expect(page.getByTestId('guide-announce')).toHaveText(`${POSITION[lang](2, COUNT)}. ${title}`);
+    });
+  }
+});
+
+test.describe('L36 the class deck with a wider font', { tag: '@page' }, () => {
+  const SIZES = [
+    { width: 360, height: 640, phone: true },
+    { width: 390, height: 844, phone: true },
+    { width: 1024, height: 768, phone: false },
+  ] as const;
+
+  for (const size of SIZES) {
+    for (const lang of LANGS) {
+      test.describe(`${String(size.width)}x${String(size.height)}`, () => {
+        test.use({ viewport: { width: size.width, height: size.height }, hasTouch: size.phone, isMobile: size.phone });
+
+        // Red when a drawing's text leaves the slide with a wider font (the SVG text of `GuideArt.tsx` without its fit) or any slide scrolls, clips or overflows in "DejaVu Sans".
+        test(`L36 all 13 slides fit with every text in a wide font [${lang}]`, async ({ page }) => {
+          test.setTimeout(WALK_TIMEOUT_MS);
+          const guide = new GuidePage(page);
+
+          await guide.open(withLang('/guide/lesson', lang));
+          await forceWideFont(page);
+
+          await walkClassDeck(page, size.phone, () => undefined);
+
+          await expect(page.getByTestId('guide-slide'), 'the walk ended on the last slide').toHaveAttribute('data-slide-id', SLIDE_IDS.at(-1) ?? '');
+        });
+      });
+    }
+  }
 });

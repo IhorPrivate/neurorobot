@@ -2,8 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LESSON_GUIDE_SLIDES } from './guideLesson';
 import { GUIDE_NOTES_TEXTS } from './guideNotesTexts';
+import * as enArchitect from './texts/en/architectTexts';
 import * as en from './texts/en/guideNotesTexts';
+import * as enPlayer from './texts/en/playerTexts';
+import * as ukArchitect from './texts/uk/architectTexts';
 import * as uk from './texts/uk/guideNotesTexts';
+import * as ukPlayer from './texts/uk/playerTexts';
 
 /** Item counts and longest items of the three lists of a note (plan of feature 23, section 5). */
 const LIMITS = {
@@ -59,5 +63,23 @@ describe('guide notes dictionaries', () => {
     vi.doMock('@/utils/language', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), LANGUAGE: 'en' as const }));
     const english = await import('./guideNotesTexts');
     expect(english.GUIDE_NOTES_TEXTS).toBe((await import('./texts/en/guideNotesTexts')).GUIDE_NOTES_TEXTS);
+  });
+
+  // Red when a note quotes a name the product does not show («Finish level» for «Finish the level», «Scoring» for «How scoring works», «Pause» for «Paused»), or when the note of
+  // `weights` sends the lecturer to a weight change that the slide does not have.
+  it('L03 the notes quote the product names by their keys and promise no weight change on the slide', () => {
+    const joined = (dictionary: typeof uk.GUIDE_NOTES_TEXTS | typeof en.GUIDE_NOTES_TEXTS, id: 'run' | 'score' | 'go' | 'weights'): string => {
+      const note = dictionary.NOTES[id];
+      return [...note.SAY, ...note.ASK, ...note.SHOW].join('\n');
+    };
+
+    expect(joined(uk.GUIDE_NOTES_TEXTS, 'run')).toContain(`«${ukPlayer.SHELL_TEXTS.STAGE_COMPLETE.ASK}»`);
+    expect(joined(uk.GUIDE_NOTES_TEXTS, 'score')).toContain(`«${ukArchitect.ARCHITECT_TEXTS.RULES.TITLE}»`);
+    expect(joined(uk.GUIDE_NOTES_TEXTS, 'go')).toContain(`«${ukPlayer.SHELL_TEXTS.PAUSE.TITLE}»`);
+    expect(joined(en.GUIDE_NOTES_TEXTS, 'run')).toContain(`“${enPlayer.SHELL_TEXTS.STAGE_COMPLETE.ASK}”`);
+    expect(joined(en.GUIDE_NOTES_TEXTS, 'score')).toContain(`“${enArchitect.ARCHITECT_TEXTS.RULES.TITLE}”`);
+    expect(joined(en.GUIDE_NOTES_TEXTS, 'go')).toContain(`“${enPlayer.SHELL_TEXTS.PAUSE.TITLE}”`);
+    expect(joined(uk.GUIDE_NOTES_TEXTS, 'weights')).not.toMatch(/зміну ваги/i);
+    expect(joined(en.GUIDE_NOTES_TEXTS, 'weights')).not.toMatch(/weight change/i);
   });
 });
