@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import { GuidePage } from '../../pages/GuidePage';
-import { expectDeckFits, expectTargets, touchSwipe } from '../../support/guide';
+import { expectDeckFits, expectTargets, settleAnimations, touchSwipe } from '../../support/guide';
 
 /*
  * Feature 22: the pupil's guide `/guide` in a browser, at phone sizes, no backend (`vite preview`). Rows P13-P20 of
@@ -66,9 +66,11 @@ function guideUrl(lang: Lang, hash = ''): string {
 }
 
 /** Waits until the deck shows the slide `index` (0-based), by its `data-slide-id`. */
-async function expectSlide(page: Page, index: number): Promise<void> {
+async function expectSlide(page: Page, index: number, settled = true): Promise<void> {
   await expect(slide(page)).toHaveAttribute('data-slide-id', IDS[index] ?? '');
   await expect(position(page)).toHaveText(`${String(index + 1)} / ${String(COUNT)}`);
+  // boxes are measured and touches start on the slide after this: wait until its entrance transform has ended
+  if (settled) await settleAnimations(page);
 }
 
 /** The page does not scroll sideways. */
@@ -307,7 +309,7 @@ test.describe("pupil's guide, address and language", { tag: '@page' }, () => {
       // animations that have started since the page loaded (an animation too short to be caught by `getAnimations` still counts)
       const started = (): Promise<number> => page.evaluate(() => (window as unknown as { __started?: number }).__started ?? 0);
       await page.goto('/guide#3');
-      await expectSlide(page, 2);
+      await expectSlide(page, 2, false);
       await page.evaluate(() => {
         const counter = window as unknown as { __started?: number };
         counter.__started = 0;
@@ -315,7 +317,7 @@ test.describe("pupil's guide, address and language", { tag: '@page' }, () => {
       });
 
       await nextTarget(page, 'uk').click();
-      await expectSlide(page, 3);
+      await expectSlide(page, 3, false);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(title('uk', 3));
       expect(await animations(), 'animations after a slide change').toBe(0);
       await page.getByTestId('guide-training').getByRole('button').first().click();
@@ -325,7 +327,7 @@ test.describe("pupil's guide, address and language", { tag: '@page' }, () => {
 
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await nextTarget(page, 'uk').click();
-      await expectSlide(page, 4);
+      await expectSlide(page, 4, false);
       await expect.poll(started, { message: 'a slide change starts an animation' }).toBeGreaterThan(0);
     });
   });
