@@ -54,6 +54,7 @@
   margin: 0;
   overflow: hidden;
   font-size: var(--font-size-l);
+  touch-action: pan-y;
   line-height: var(--line-height-tight);
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -116,6 +117,7 @@
   overflow: hidden;
   line-height: var(--line-height-tight);
   white-space: nowrap;
+  touch-action: pan-y;
   text-overflow: ellipsis;
 }
 
@@ -134,6 +136,7 @@
   margin: 0;
   overflow: hidden;
   color: var(--color-text-muted);
+  touch-action: pan-y;
   font-weight: var(--font-weight-medium);
   font-size: var(--font-size-xs);
   line-height: var(--line-height-tight);
@@ -228,6 +231,8 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  // touch-action stops at a scroll container: without this the layer's pan-y does not reach a swipe on the panel.
+  touch-action: pan-y;
   border-radius: var(--radius-m);
 
   &:focus-visible {

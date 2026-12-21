@@ -10,13 +10,10 @@ const SECOND_MS = 1000;
  * Planned time up to the end of a slide: the budgets of slides `0..index`, in ms.
  *
  * @param budgetsSeconds - budget of every slide, in seconds
- * @param index - the current slide; clamped to the list
+ * @param index - the current slide; past the end counts every slide, below 0 none
  */
 export function plannedUntilMs(budgetsSeconds: readonly number[], index: number): number {
-  const last = Math.min(index, budgetsSeconds.length - 1);
-  let total = 0;
-  for (let i = 0; i <= last; i += 1) total += budgetsSeconds[i] ?? 0;
-  return total * SECOND_MS;
+  return budgetsSeconds.reduce((total, seconds, i) => (i <= index ? total + seconds : total), 0) * SECOND_MS;
 }
 
 /**
@@ -35,6 +32,6 @@ export function guideTimerState(input: {
   const { started, elapsedMs, slideElapsedMs, budgetsSeconds, index } = input;
   if (!started) return 'idle';
   if (elapsedMs > plannedUntilMs(budgetsSeconds, index)) return 'behind';
-  if (slideElapsedMs > (budgetsSeconds[index] ?? 0) * SECOND_MS) return 'slide-over';
+  if (slideElapsedMs > plannedUntilMs(budgetsSeconds, index) - plannedUntilMs(budgetsSeconds, index - 1)) return 'slide-over';
   return 'on-time';
 }

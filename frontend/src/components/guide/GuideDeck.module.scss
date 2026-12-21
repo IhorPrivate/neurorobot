@@ -76,6 +76,9 @@
   display: flex;
   min-height: 0;
   overflow: auto;
+  // `main` scrolls, and touch-action stops at a scroll container: without this the root's pan-y does not
+  // reach the slide, the browser claims a horizontal touch and the swipe ends in pointercancel.
+  touch-action: pan-y;
 }
 
 .bottom {

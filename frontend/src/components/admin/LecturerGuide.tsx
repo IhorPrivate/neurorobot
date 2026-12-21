@@ -46,7 +46,6 @@ function Notes({ note }: { note: LecturerNote }): ReactElement {
  * the one-row stopwatch, the `remote` slot, notes or slide, and the two steps.
  */
 export function LecturerGuide({ gestures, deck, note, timer, tab, tabs, remote }: UseLecturerGuideResult & { remote?: ReactNode }): ReactElement {
-  const selected = tabs.find((t) => t.selected) ?? tabs[0];
   return (
     <div className={styles.view} data-testid="guide-lecturer" {...gestures}>
       <div className={styles.column}>
@@ -102,7 +101,7 @@ export function LecturerGuide({ gestures, deck, note, timer, tab, tabs, remote }
           ))}
         </div>
 
-        <div className={styles.panel} role="tabpanel" id={PANEL_ID} aria-labelledby={tabId(selected?.id ?? tab)} tabIndex={0}>
+        <div className={styles.panel} role="tabpanel" id={PANEL_ID} aria-labelledby={tabId(tab)} tabIndex={0}>
           {tab === 'notes' ? <Notes note={note} /> : <GuideSlideView key={deck.slide.id} slide={deck.slide} variant="phone" />}
         </div>
 

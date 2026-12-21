@@ -23,6 +23,8 @@ export interface DeckNavigation {
 const TYPING = 'input, textarea, select, [contenteditable]';
 /** Targets where Space presses the control. */
 const PRESSABLE = 'button, a';
+/** Controls where a pointer belongs to the control: a drag that starts on one never turns the slide. */
+const CONTROLS = 'button, a, input, textarea, select, [contenteditable], [role="slider"]';
 
 /** True when the deck must leave this key event to its target. */
 function ignoresKey(event: KeyboardEvent): boolean {
@@ -73,7 +75,8 @@ export function useDeckNavigation(count: number, exitFallback: string = ROUTES.R
 
   const start = useRef<{ x: number; y: number } | null>(null);
   const onPointerDown = useCallback((e: PointerEvent<HTMLElement>) => {
-    start.current = { x: e.clientX, y: e.clientY };
+    const onControl = e.target instanceof Element && e.target.closest(CONTROLS) !== null;
+    start.current = onControl ? null : { x: e.clientX, y: e.clientY };
   }, []);
   const onPointerUp = useCallback(
     (e: PointerEvent<HTMLElement>) => {
