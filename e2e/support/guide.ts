@@ -7,6 +7,14 @@ import { expectInside } from './layout';
  * stay in the viewport. Layout needs a real browser.
  */
 
+/** Waits until the finite animations of the page have ended (the slide's entrance transform moves boxes while it runs); infinite ones are left alone. */
+export async function settleAnimations(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const finite = document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity);
+    await Promise.all(finite.map((animation) => animation.finished.catch(() => undefined)));
+  });
+}
+
 /**
  * The deck fits one screen: the document scrolls in neither direction; `main` and the slide neither scroll nor clip; nothing of the
  * slide leaves `main`; title, visual and the bottom buttons lie inside the viewport. Waits first for the finite animations (the
@@ -14,10 +22,7 @@ import { expectInside } from './layout';
  */
 export async function expectDeckFits(page: Page): Promise<void> {
   await expect(page.getByTestId('guide-slide')).toBeVisible();
-  await page.evaluate(async () => {
-    const finite = document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity);
-    await Promise.all(finite.map((animation) => animation.finished.catch(() => undefined)));
-  });
+  await settleAnimations(page);
   const facts = await page.evaluate(() => {
     const root = document.documentElement;
     const main = document.querySelector('main');
@@ -78,6 +83,7 @@ export async function expectTargets(page: Page): Promise<void> {
  * @param direction - `left` turns to the next slide, `right` to the previous one
  */
 export async function touchSwipe(page: Page, selector: string, direction: 'left' | 'right'): Promise<void> {
+  await settleAnimations(page);
   const box = await page.locator(selector).first().boundingBox();
   if (box === null) throw new Error(`no box for ${selector}`);
   const y = box.y + box.height / 2;
