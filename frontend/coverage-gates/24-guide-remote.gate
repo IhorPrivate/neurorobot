@@ -1,0 +1,5 @@
+# feature 24 guide-remote: 90 % lines and branches per file
+src/hooks/useGuideRemote.ts
+src/utils/guideRemote.ts
+src/components/admin/GuideRemotePanel.tsx
+src/components/screen/ScreenDeck.tsx

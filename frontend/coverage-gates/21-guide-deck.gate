@@ -1,0 +1,14 @@
+# feature 21 guide-deck: 90 % lines and branches per file
+# src/types/guide.ts is types only and is not listed; the dictionaries and the selector are gated by 19-languages.gate
+src/constants/guide.ts
+src/utils/guideDeck.ts
+src/utils/guideWidgets.ts
+src/hooks/useDeckNavigation.ts
+src/hooks/useGuideDeck.ts
+src/hooks/useSensorsWidget.ts
+src/hooks/useTrainingWidget.ts
+src/hooks/useScoreWidget.ts
+src/hooks/useGuideEntryLink.ts
+src/components/guide/*.tsx
+src/pages/guide/*.tsx
+src/routes/GuideRoutes.tsx

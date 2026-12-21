@@ -1,0 +1,170 @@
+@use '@/styles/mixins' as m;
+
+.art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  overflow: visible;
+  color: var(--guide-ink);
+}
+
+.ink {
+  fill: var(--guide-ink);
+}
+
+.paper {
+  fill: var(--guide-paper);
+}
+
+.paper-cell {
+  fill: var(--guide-paper);
+  stroke: var(--guide-ink);
+  stroke-width: 2;
+}
+
+.sun {
+  fill: var(--guide-sun);
+}
+
+.mint {
+  fill: var(--guide-mint);
+}
+
+.sky {
+  fill: var(--guide-sky);
+}
+
+.coral {
+  fill: var(--guide-coral);
+}
+
+.violet {
+  fill: var(--guide-violet);
+}
+
+.badge,
+.neuron,
+.step {
+  stroke: var(--guide-ink);
+  stroke-width: 2.5;
+}
+
+.sun-star {
+  fill: var(--guide-sun);
+  stroke: var(--guide-ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.ink-line {
+  fill: none;
+  stroke: var(--guide-ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.route {
+  fill: none;
+  stroke: var(--guide-ink);
+  stroke-width: 3;
+  stroke-dasharray: 2 7;
+  stroke-linecap: round;
+}
+
+.arc {
+  fill: none;
+  stroke-width: 12;
+  stroke-linecap: round;
+
+  @each $tone in (sun, mint, sky, coral) {
+    &[data-tone='#{$tone}'] {
+      stroke: var(--guide-#{$tone});
+    }
+  }
+}
+
+// Fill of a shape that also has its own class (badge, neuron, step, tab, hatch).
+@each $tone in (paper, sun, mint, sky, coral, violet) {
+  .badge,
+  .neuron,
+  .step,
+  .tab,
+  .hatch {
+    &[data-tone='#{$tone}'] {
+      fill: var(--guide-#{$tone});
+    }
+  }
+}
+
+.edge {
+  stroke: var(--guide-line);
+  stroke-width: 1.5;
+}
+
+.edge-plus {
+  stroke: var(--guide-positive);
+  stroke-width: 4;
+}
+
+.edge-minus {
+  stroke: var(--guide-negative);
+  stroke-width: 3;
+  stroke-dasharray: 6 4;
+}
+
+.hatch {
+  stroke: var(--guide-ink);
+  stroke-width: 2;
+}
+
+.hatch-lines {
+  stroke: var(--guide-ink);
+  stroke-width: 1.5;
+}
+
+.word,
+.code,
+.small,
+.tiny {
+  fill: var(--guide-ink);
+  font-weight: 800;
+}
+
+.word {
+  font-size: var(--guide-svg-big);
+}
+
+.code {
+  font-size: var(--guide-svg-big);
+  font-family: ui-monospace, monospace;
+  letter-spacing: 0.15em;
+}
+
+.small {
+  font-size: var(--guide-svg-text);
+}
+
+.tiny {
+  font-size: var(--guide-svg-small);
+}
+
+// The state label of the reused RobotAvatar (its `data-role` hook): ink on the paper card.
+.art [data-role='state-label'] {
+  fill: var(--guide-ink);
+  stroke: var(--guide-paper);
+}
+
+@include m.reduced-motion-safe {
+  .sun-star {
+    animation: twinkle 2.4s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+}
+
+@keyframes twinkle {
+  50% {
+    transform: scale(1.15) rotate(8deg);
+  }
+}

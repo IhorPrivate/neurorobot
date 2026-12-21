@@ -1,0 +1,3 @@
+# feature 24 guide-remote
+ua.nure.neurorobot.sessions.service.DefaultSessionPresentationService*
+ua.nure.neurorobot.sessions.controller.SessionPresentationController*

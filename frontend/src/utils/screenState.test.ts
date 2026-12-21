@@ -47,4 +47,46 @@ describe('screenState', () => {
     expect(screenEventAction(anEvent('participant.status', 6))).toBeNull();
     expect(screenEventAction(anEvent('model.updated', 6))).toBeNull();
   });
+
+  // Red when the `presentation/changed` case returns the state unchanged.
+  it('F01 presentation/changed with a higher version replaces the presentation, also when the snapshot had none', () => {
+    const bare = { screen: aScreenSession('LOBBY'), leaderboard: null };
+    expect(bare.screen.presentation).toBeUndefined();
+    const first = screenBoardReducer(bare, { type: 'presentation/changed', presentation: { slideIndex: 2, version: 1 } });
+    expect(first.screen?.presentation).toEqual({ slideIndex: 2, version: 1 });
+
+    const second = screenBoardReducer(first, { type: 'presentation/changed', presentation: { slideIndex: 4, version: 2 } });
+    expect(second.screen?.presentation).toEqual({ slideIndex: 4, version: 2 });
+    expect(second.screen?.session).toBe(bare.screen.session);
+  });
+
+  // Red when the version comparison is removed (a late event would win over the snapshot) or the no-screen guard is.
+  it('F02 presentation/changed with an equal or lower version is ignored, and so is one before the first snapshot', () => {
+    const shown = { screen: aScreenSession('LOBBY', { presentation: { slideIndex: 3, version: 5 } }), leaderboard: null };
+    expect(screenBoardReducer(shown, { type: 'presentation/changed', presentation: { slideIndex: 1, version: 5 } })).toBe(shown);
+    expect(screenBoardReducer(shown, { type: 'presentation/changed', presentation: { slideIndex: null, version: 4 } })).toBe(shown);
+    expect(screenBoardReducer(INITIAL_SCREEN_BOARD, { type: 'presentation/changed', presentation: { slideIndex: 1, version: 1 } })).toBe(INITIAL_SCREEN_BOARD);
+  });
+
+  // Red when `snapshot/loaded` keeps the held presentation or `session/changed` drops it.
+  it('F03 session/changed keeps the held presentation; snapshot/loaded replaces it, also by off', () => {
+    const shown = { screen: aScreenSession('LOBBY', { presentation: { slideIndex: 3, version: 5 } }), leaderboard: null };
+    const changed = screenBoardReducer(shown, { type: 'session/changed', session: aSession(9) });
+    expect(changed.screen?.presentation).toEqual({ slideIndex: 3, version: 5 });
+    expect(changed.screen?.session.version).toBe(9);
+
+    const off = aScreenSession('LOBBY', { presentation: { slideIndex: null, version: 6 } });
+    expect(screenBoardReducer(shown, { type: 'snapshot/loaded', screen: off, leaderboard: null }).screen?.presentation).toEqual({ slideIndex: null, version: 6 });
+    const absent = aScreenSession('LOBBY');
+    expect(screenBoardReducer(shown, { type: 'snapshot/loaded', screen: absent, leaderboard: null }).screen?.presentation).toBeUndefined();
+  });
+
+  // Red when the `presentation.updated` branch of `screenEventAction` is removed.
+  it('F04 screenEventAction maps presentation.updated to presentation/changed; other events as before', () => {
+    const event = anEvent('presentation.updated', 6, { slideIndex: 7, version: 3 });
+    expect(screenEventAction(event)).toEqual({ type: 'presentation/changed', presentation: { slideIndex: 7, version: 3 } });
+    expect(screenEventAction(anEvent('session.paused', 6))?.type).toBe('session/changed');
+    expect(screenEventAction(anEvent('leaderboard.updated', 6))?.type).toBe('leaderboard/changed');
+    expect(screenEventAction(anEvent('participant.status', 6))).toBeNull();
+  });
 });

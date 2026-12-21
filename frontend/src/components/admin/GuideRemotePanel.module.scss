@@ -1,0 +1,126 @@
+@use '@/styles/mixins' as m;
+
+// The projector remote above the notes of a 360 px phone: the caption beside the one button, the status
+// across the full width below them, an error row only when a command failed. The border follows `data-state`.
+.panel {
+  display: grid;
+  grid-template-areas:
+    'caption action'
+    'status status'
+    'error error';
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-m);
+
+  &[data-state='on'] {
+    border-color: var(--color-accent);
+  }
+
+  &[data-state='failed'],
+  &[data-state='ended'] {
+    border-color: var(--color-warning);
+  }
+}
+
+.caption {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: caption;
+  gap: 0 var(--space-2);
+  align-items: baseline;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-tight);
+}
+
+.title {
+  color: var(--color-accent);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.code {
+  color: var(--color-text);
+  font-weight: var(--font-weight-bold);
+  font-family: var(--font-family-mono);
+  letter-spacing: 0.08em;
+}
+
+.status {
+  grid-area: status;
+  margin: 0;
+  font-size: var(--font-size-s);
+  line-height: var(--line-height-tight);
+}
+
+%button {
+  @include m.touch-target;
+
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-s);
+  line-height: var(--line-height-tight);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+
+  &:focus-visible {
+    @include m.focus-ring;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+.toggle {
+  @extend %button;
+
+  grid-area: action;
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  border: 2px solid var(--color-accent);
+
+  .panel[data-state='on'] & {
+    color: var(--color-text);
+    background: transparent;
+    border-color: var(--color-border);
+  }
+}
+
+.error {
+  display: flex;
+  grid-area: error;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.problem {
+  margin: 0;
+  color: var(--color-warning);
+  font-size: var(--font-size-s);
+  line-height: var(--line-height-tight);
+}
+
+.retry {
+  @extend %button;
+
+  flex: none;
+  color: var(--color-text);
+  background: transparent;
+  border: 2px solid var(--color-warning);
+}
+
+@include m.reduced-motion-safe {
+  .panel {
+    transition: border-color var(--duration-fast) ease-out;
+  }
+}

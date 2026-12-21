@@ -103,6 +103,7 @@ function judgeKind(state: SyncState, event: NeuroRobotEvent): Judgement {
     case EVENT.SESSION_RESUMED:
     case EVENT.SESSION_FINISHED:
     case EVENT.PARTICIPANT_STATUS:
+    case EVENT.PRESENTATION_UPDATED:
       return { verdict: 'apply', patch: {} };
   }
 }

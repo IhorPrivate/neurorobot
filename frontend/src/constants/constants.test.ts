@@ -10,10 +10,10 @@ type MissingEventName = Exclude<NeuroRobotEventType, (typeof EVENT)[keyof typeof
 const everyEventIsNamed: MissingEventName extends never ? true : false = true;
 
 describe('event names', () => {
-  it('lists each of the eleven events of events.md once', () => {
+  it('lists each of the twelve events of events.md once', () => {
     expect(everyEventIsNamed).toBe(true);
-    expect(new Set(EVENT_TYPES).size).toBe(11);
-    expect(EVENT_TYPES).toHaveLength(11);
+    expect(new Set(EVENT_TYPES).size).toBe(12);
+    expect(EVENT_TYPES).toHaveLength(12);
   });
 });
 
