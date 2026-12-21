@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { GUIDE_TRAINING_DEMO } from '@/constants/guide';
 import { GUIDE_TEXTS } from '@/constants/guideTexts';
+import { clampedItem } from '@/utils/guideDeck';
 
 /** Geometry of the chart, in its viewBox units (0 0 240 120). */
 const CHART = { left: 24, step: 48, bottom: 104, height: 92 } as const;
@@ -72,7 +73,7 @@ export function useTrainingWidget(): TrainingWidgetView {
       setPacks(0);
     },
     episodesText: texts.EPISODES(packs * GUIDE_TRAINING_DEMO.episodesPerPack),
-    successText: texts.SUCCESS(shares[shares.length - 1] ?? 0),
+    successText: texts.SUCCESS(clampedItem(GUIDE_TRAINING_DEMO.successPercent, packs).item),
     note: texts.NOTE,
     chartLabel: texts.CHART,
     packs,
