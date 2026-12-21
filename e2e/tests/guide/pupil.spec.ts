@@ -17,8 +17,6 @@ const SIZES = [
   { width: 360, height: 640 },
   { width: 390, height: 844 },
 ] as const;
-/** The smallest touch target, in CSS px. */
-const TARGET = 44;
 
 const TEXTS = {
   uk: {
@@ -60,8 +58,6 @@ const JOIN_URL = '/player/join?code=ABCD23';
 
 const slide = (page: Page): Locator => page.getByTestId('guide-slide');
 const position = (page: Page): Locator => page.getByTestId('guide-position');
-/** The two bottom buttons: «Назад» and «Далі» (or the finish link). */
-const bottom = (page: Page): Locator => page.getByRole('navigation').locator('button, a');
 const nextTarget = (page: Page, lang: Lang): Locator => page.getByRole('button', { name: new RegExp(TEXTS[lang].next) });
 
 /** The path with `lang` set (the default language is Ukrainian and keeps the plain path). */
@@ -109,6 +105,7 @@ for (const size of SIZES) {
 
     // Red when a slide scrolls, clips or hides a button on a phone, or a target is under 44 px: `title` of 3u in `_guide.scss`, or a `min-height: 420px` on the visual.
     test(`P13 ${label}: each of the six slides fits without scrolling and has 44 px targets, in uk and en`, async ({ page }) => {
+      test.setTimeout(90_000); // 24 slides with settling and target checks
       for (const lang of LANGS) {
         await page.goto(guideUrl(lang));
         for (let index = 0; index < COUNT; index += 1) {
