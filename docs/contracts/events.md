@@ -2,7 +2,7 @@
 
 Frozen with `openapi.yaml`. Type names used below (`SessionSnapshot`, `ParticipantDto`,
 `StageProgressDto`, `TrainingJobDto`, `TrainingSummaryDto`, `AttemptDto`, `AttemptStepDto`,
-`PlayerScoresDto`, `LeaderboardView`, `ModelOrigin`, `TrainingJobStatus`) are the schemas of
+`PlayerScoresDto`, `LeaderboardView`, `ModelOrigin`, `TrainingJobStatus`, `PresentationDto`) are the schemas of
 `openapi.yaml` with the same names. Source: specification sections 16.4, 21.1, 21.2.
 
 The socket only announces changes. The authoritative state is always REST:
@@ -83,9 +83,11 @@ One row per event of specification section 21.1.
 | `attempt.step` | `/user/queue/player`, `/topic/admin.{sessionId}` | `attempts` | every recorded tick of a scored run |
 | `attempt.finished` | `/user/queue/player`, `/topic/admin.{sessionId}` | `attempts` | a scored run is settled (SUCCESS, FAILURE, ABORTED) |
 | `leaderboard.updated` | `/topic/screen.{sessionId}`, `/topic/admin.{sessionId}` | `scores` | a participant joined, a best score changed, the stage changed, the final table was frozen |
+| `presentation.updated` | `/topic/screen.{sessionId}` | `sessions` | the teacher showed a slide of the lesson presentation on the projector, changed it or took the presentation off |
 
 Exactly one `session.*` event is published for every increment of the session version; its
 `sessionVersion` equals `data.session.version`.
+`presentation.updated` does not increment the session version; its envelope carries the unchanged `sessionVersion`.
 
 `data` shapes:
 
@@ -203,6 +205,11 @@ interface AttemptFinishedData {
 
 type LeaderboardUpdatedData = LeaderboardView;
 
+// ---- presentation.updated --------------------------------------------------------------------
+
+/** presentation.updated - the whole presentation after the command. */
+type PresentationUpdatedData = PresentationDto;
+
 // ---- union -----------------------------------------------------------------------------------
 
 type NeuroRobotEvent =
@@ -216,7 +223,8 @@ type NeuroRobotEvent =
   | EventEnvelope<'training.finished', TrainingFinishedData>
   | EventEnvelope<'attempt.step', AttemptStepData>
   | EventEnvelope<'attempt.finished', AttemptFinishedData>
-  | EventEnvelope<'leaderboard.updated', LeaderboardUpdatedData>;
+  | EventEnvelope<'leaderboard.updated', LeaderboardUpdatedData>
+  | EventEnvelope<'presentation.updated', PresentationUpdatedData>;
 ```
 
 Notes on single events:
@@ -259,6 +267,7 @@ Client rules (implemented once, in the frontend hook `useSnapshotSync` of `featu
 | step number | `data.step.stepNo` of `attempt.step`, per `attemptId` | `stepNo <= last`: ignore. `stepNo == last + 1`: apply. Larger: refetch `GET /player/attempts/{id}/replay` |
 | episode counter | `data.completedEpisodes` of `training.progress`, per `jobId` | smaller than the last seen: ignore; otherwise apply (each event is cumulative, no gap handling needed) |
 | leaderboard version | `LeaderboardView.version` | `v <= known`: ignore. `v == known + 1`: apply. Larger: apply it (the table is complete in itself) |
+| presentation version | `PresentationDto.version` (event data, `ScreenSessionResponse.presentation`) | `v <= known`: ignore. Larger: apply it (the state is complete in itself) |
 
 "Refetch" means: player `GET /player/me/snapshot`; admin `GET /admin/sessions/{id}/dashboard`;
 screen `GET /screen/{id}/session` and `GET /screen/{id}/leaderboard`. The fetched state replaces the

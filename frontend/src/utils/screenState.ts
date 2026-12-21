@@ -1,5 +1,6 @@
 import { EVENT } from '@/constants/events';
 import type { LeaderboardView, NeuroRobotEvent, ScreenSessionResponse, SessionSnapshot } from '@/types';
+import type { PresentationDto } from '@/types';
 
 /** What the projector holds of the session. */
 export interface ScreenBoardState {
@@ -14,7 +15,9 @@ export type ScreenBoardAction =
   /** The session of a `session.*` event; ignored without a screen or when older than the held one. */
   | { type: 'session/changed'; session: SessionSnapshot }
   /** The board of `leaderboard.updated`; ignored unless newer than the held one. */
-  | { type: 'leaderboard/changed'; leaderboard: LeaderboardView };
+  | { type: 'leaderboard/changed'; leaderboard: LeaderboardView }
+  /** The presentation of `presentation.updated`; ignored without a screen or unless newer than the held one. */
+  | { type: 'presentation/changed'; presentation: PresentationDto };
 
 /** State before the first fetch. */
 export const INITIAL_SCREEN_BOARD: ScreenBoardState = { screen: null, leaderboard: null };
@@ -35,6 +38,12 @@ export function screenBoardReducer(state: ScreenBoardState, action: ScreenBoardA
     case 'leaderboard/changed':
       if (state.leaderboard !== null && action.leaderboard.version <= state.leaderboard.version) return state;
       return { ...state, leaderboard: action.leaderboard };
+    case 'presentation/changed':
+      if (state.screen === null) return state;
+      if (state.screen.presentation !== undefined && action.presentation.version <= state.screen.presentation.version) {
+        return state;
+      }
+      return { ...state, screen: { ...state.screen, presentation: action.presentation } };
   }
 }
 
@@ -55,6 +64,9 @@ export function screenEventAction(event: NeuroRobotEvent): ScreenBoardAction | n
   }
   if (event.type === EVENT.LEADERBOARD_UPDATED) {
     return { type: 'leaderboard/changed', leaderboard: event.data };
+  }
+  if (event.type === EVENT.PRESENTATION_UPDATED) {
+    return { type: 'presentation/changed', presentation: event.data };
   }
   return null;
 }

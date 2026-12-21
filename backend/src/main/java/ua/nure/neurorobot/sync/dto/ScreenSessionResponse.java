@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import ua.nure.neurorobot.sessions.dto.PresentationDto;
 import ua.nure.neurorobot.sessions.dto.SessionSnapshot;
 
 /**
@@ -15,6 +16,7 @@ import ua.nure.neurorobot.sessions.dto.SessionSnapshot;
  * @param joinUrl required
  * @param worldTitle required
  * @param participantCount required
+ * @param presentation the lesson presentation on the projector; not in {@code required} (a missing value reads as off)
  */
 @Schema(description = "Schema `ScreenSessionResponse` of the REST contract.")
 public record ScreenSessionResponse(
@@ -29,5 +31,8 @@ public record ScreenSessionResponse(
         String worldTitle,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @Min(0L) @Max(100L)
-        Integer participantCount) {
+        Integer participantCount,
+        @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        @Valid
+        PresentationDto presentation) {
 }

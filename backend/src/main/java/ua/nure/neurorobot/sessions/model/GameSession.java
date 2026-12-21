@@ -17,7 +17,7 @@ import ua.nure.neurorobot.sessions.dto.SessionStatus;
 
 /**
  * One class meeting: world, life cycle, stage, pause, versions, screen token and the final table.
- * Table {@code game_sessions} of {@code V1__init.sql}; the mapping is proved by Hibernate {@code validate} at start-up.
+ * Table {@code game_sessions} of {@code V1__init.sql} and {@code V2__session_presentation.sql}; the mapping is proved by Hibernate {@code validate} at start-up.
  * Columns that the SQL fills by default ({@code now()}) are set by the owning service from the application clock.
  * Never leaves the service layer of this module. Owner: {@code feature/06-sessions}.
  */
@@ -99,6 +99,18 @@ public class GameSession {
 
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
+
+    /** 0-based slide of the lesson presentation on the projector; null: no presentation. */
+    @Column(name = "presentation_slide")
+    private Integer presentationSlide;
+
+    /** Own counter of the presentation, plus one per accepted presentation command. */
+    @Column(name = "presentation_version", nullable = false)
+    private long presentationVersion;
+
+    /** Command id of the last accepted presentation command (its replay receipt). */
+    @Column(name = "presentation_command_id")
+    private UUID presentationCommandId;
 
     /** For JPA and for the owning service, which fills the fields through the setters. */
     public GameSession() {
@@ -274,5 +286,29 @@ public class GameSession {
 
     public void setExpiresAt(Instant expiresAt) {
         this.expiresAt = expiresAt;
+    }
+
+    public Integer getPresentationSlide() {
+        return presentationSlide;
+    }
+
+    public void setPresentationSlide(Integer presentationSlide) {
+        this.presentationSlide = presentationSlide;
+    }
+
+    public long getPresentationVersion() {
+        return presentationVersion;
+    }
+
+    public void setPresentationVersion(long presentationVersion) {
+        this.presentationVersion = presentationVersion;
+    }
+
+    public UUID getPresentationCommandId() {
+        return presentationCommandId;
+    }
+
+    public void setPresentationCommandId(UUID presentationCommandId) {
+        this.presentationCommandId = presentationCommandId;
     }
 }

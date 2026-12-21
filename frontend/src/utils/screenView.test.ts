@@ -8,6 +8,7 @@ import type { ProblemCode } from '@/types';
 
 import {
   accessRetryDelayMs,
+  deckIndex,
   deniedMessage,
   headCount,
   isFatalScreenStatus,
@@ -109,5 +110,16 @@ describe('screenView', () => {
     expect(winners({ ...aBoard(), overall: two }, 6).map((r) => r.participantId)).toEqual(['p0', 'p1']);
     const none = Array.from({ length: 20 }, (_v, i) => row(1, 0, i));
     expect(winners({ ...aBoard(), overall: none }, 6)).toEqual([]);
+  });
+
+  // Red when the phase condition is dropped, so a finished or connecting page keeps the deck.
+  it('F05 deckIndex gives the slide in lobby and live, null for the other phases, a null slide and a missing field', () => {
+    const on = { slideIndex: 4, version: 2 };
+    expect(deckIndex('lobby', on)).toBe(4);
+    expect(deckIndex('live', on)).toBe(4);
+    expect(deckIndex('lobby', { slideIndex: 0, version: 1 })).toBe(0);
+    for (const phase of ['finished', 'cancelled', 'connecting', 'denied'] as const) expect(deckIndex(phase, on)).toBeNull();
+    expect(deckIndex('lobby', { slideIndex: null, version: 3 })).toBeNull();
+    expect(deckIndex('live', undefined)).toBeNull();
   });
 });

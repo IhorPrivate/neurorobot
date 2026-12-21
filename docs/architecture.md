@@ -2,7 +2,7 @@
 
 Frozen together with `docs/contracts/openapi.yaml`, `docs/contracts/events.md`,
 `docs/contracts/robotics-world-v1.md` and
-`backend/src/main/resources/db/migration/V1__init.sql`. Later streams build against these five
+`backend/src/main/resources/db/migration/V1__init.sql` and `V2__session_presentation.sql`. Later streams build against these five
 files; a change to any of them is a change request to the abstract planner, not a local edit.
 
 Stack: Java 25, Spring Boot 4.1, Maven, PostgreSQL 18, Flyway, one modular monolith
@@ -110,7 +110,7 @@ Schemas of `openapi.yaml` become Java records (enums for enum schemas) with the 
 | `auth` | `CsrfTokenResponse`, `AdminLoginRequest`, `AdminMeResponse`, `ScreenAccessRequest`, `ScreenAccessResponse` |
 | `worlds` | `WorldListResponse`, `WorldSummaryDto`, `WorldLevelSummaryDto`, `WorldViewDto`, `ObservationKeyDto`, `ActionKeyDto`, `WorldLevelViewDto`, `ArchitectureOptionDto`, `ScoringPolicyDto`, `StrategyViewDto`, `CtaDto`; the enums `WorldType`, `TrainingStrategy`, `UpgradeKind` are the SDK enums (`worlds.sdk`) |
 | `ai` (value types reused as JSON shapes) | `LayerSpec`, `LayerKind`, `Activation`, `ModelArchitecture`, `ParameterTensor`, `ModelParameters` |
-| `sessions` | `SessionSnapshot`, `SessionStatus`, `StageStatus`, `SessionCode` (string), `CreateSessionRequest`, `CreateSessionResponse`, `SessionCommandRequest`, `PauseSessionRequest`, `UnlockStageRequest`, `ScreenTokenResponse`, `AdminSessionListResponse`, `AdminSessionSummaryDto` |
+| `sessions` | `SessionSnapshot`, `SessionStatus`, `StageStatus`, `SessionCode` (string), `CreateSessionRequest`, `CreateSessionResponse`, `SessionCommandRequest`, `PauseSessionRequest`, `UnlockStageRequest`, `ScreenTokenResponse`, `AdminSessionListResponse`, `AdminSessionSummaryDto`, `PresentationDto`, `PresentationCommandRequest` |
 | `participants` | `AvatarDto`, `AvatarOptionsDto`, `SessionLookupResponse`, `JoinRequest`, `JoinResponse`, `RecoverRequest`, `RecoverResponse`, `ParticipantDto`, `ParticipantStatus`, `StageProgressDto`, `ReadyRequest`, `StageCompleteRequest`, `ParticipantCommandResponse`, `HeartbeatResponse` |
 | `models` | `ModelDto`, `ModelOrigin`, `ModelVersionSummaryDto`, `ModelHistoryResponse`, `ArchitectureRequest`, `WeightChangeDto`, `BiasChangeDto`, `WeightsPatchRequest`, `RollbackRequest`, `ModelCommandResponse`, `ModelDiffResponse`, `WeightDiffDto`, `BiasDiffDto`, `ActionScoreDto`, `DecisionTraceResponse`, `TraceSourceDto`, `TraceLayerDto`, `TraceNeuronDto`, `TraceEdgeDto` |
 | `wallet` | `ShopCatalogueResponse`, `ShopItemDto`, `PurchaseRequest`, `PurchaseDto`, `PurchaseResponse`, `WalletTransactionDto`, `WalletHistoryResponse`, `WalletReason`, `WalletSourceType` |
@@ -204,6 +204,13 @@ Admin session commands: lock the session row `FOR UPDATE`; replay through
 listeners; one `session.*` realtime message after the commit. `createSession` is replayed through
 `game_sessions (admin_id, create_command_id)` and `joinSession` through
 `participants (session_id, join_command_id)`.
+
+Presentation command (`setPresentation`): lock the session row `FOR UPDATE`; owner check; replay when
+`commandId` equals `presentation_command_id` (same `slideIndex` and `expectedStateVersion = presentation_version - 1`: the stored
+state with `Idempotent-Replay: true`; else `409 COMMAND_ID_REUSED`); compare `expectedStateVersion` with `presentation_version`;
+refuse a FINISHED or CANCELLED session (`409 SESSION_FINISHED`); set `presentation_slide`, version plus one, keep the command id;
+one `presentation.updated` to `/topic/screen.{sessionId}` after the commit. No change of `state_version`, no control row, no
+`session.*` event, no `DomainEvent`.
 
 ### b.4 Application events and transactions
 
@@ -1370,6 +1377,8 @@ package ua.nure.neurorobot.sessions.service;
 
 import java.util.Optional;
 import java.util.UUID;
+import ua.nure.neurorobot.sessions.dto.PresentationCommandRequest;
+import ua.nure.neurorobot.sessions.dto.PresentationDto;
 import ua.nure.neurorobot.sessions.dto.SessionSnapshot;
 
 /** World and seed a session is bound to. */
@@ -1417,6 +1426,17 @@ public interface SessionLeaderboardStore {
 
     /** The frozen final table, when the session is FINISHED. */
     Optional<String> finalLeaderboard(UUID sessionId);
+}
+
+/** Result of the presentation command; {@code replayed} adds {@code Idempotent-Replay: true}. */
+public record PresentationOutcome(PresentationDto presentation, boolean replayed) {}
+
+/** The lesson presentation on the projector of a session (own version, not a session command). */
+public interface SessionPresentationService {
+    /** Stored slide and version; slideIndex null when none is shown or the session is FINISHED or CANCELLED. @throws ApiException SESSION_NOT_FOUND */
+    PresentationDto presentation(UUID sessionId);
+    /** @throws ApiException SESSION_NOT_FOUND, FORBIDDEN, COMMAND_ID_REUSED, STATE_VERSION_CONFLICT, SESSION_FINISHED */
+    PresentationOutcome setPresentation(UUID adminId, UUID sessionId, PresentationCommandRequest request);
 }
 ```
 
@@ -2175,6 +2195,7 @@ Participant status (`participants.status`): `JOINED` and `READY` alternate in th
 | 10 | Unique command and idempotency keys (20.1) | `command_receipts` primary key; `uq_attempt_command`; `uq_control_event_command`; `uq_session_create_command`; `uq_participant_join_command`; `UNIQUE (participant_id, idempotency_key)` on `wallet_transactions`, `purchases`, `training_jobs` | replay logic of section b.3; wallet returns the existing row for a known key | |
 | 11 | Currency, training reward and rating are three separate systems (11) | separate columns and tables; `ck_wallet_sign` | `WorldAdapter.score` receives no wallet or reward data; `reward_sum` is diagnostic only | |
 | 12 | Aliases are unique inside a session (16.1) | `uq_participant_alias` on `lower(alias)` | `joinSession` answers `ALIAS_TAKEN` | `canJoin` |
+| 13 | A presentation is set only by the teacher who owns the session, only while it is LOBBY or ACTIVE, slide 0..99 | `ck_session_presentation_slide`, `ck_session_presentation_version` | `DefaultSessionPresentationService` (owner check, `SESSION_FINISHED`; the read answers `slideIndex` null for an ended session) | |
 
 ---
 
@@ -2290,6 +2311,7 @@ export declare function unlockStage(sessionId: string, body: UnlockStageRequest)
 export declare function finishSession(sessionId: string, body: SessionCommandRequest): Promise<SessionSnapshot>;
 export declare function cancelSession(sessionId: string, body: SessionCommandRequest): Promise<SessionSnapshot>;
 export declare function rotateScreenToken(sessionId: string): Promise<ScreenTokenResponse>;
+export declare function setPresentation(sessionId: string, body: PresentationCommandRequest): Promise<PresentationDto>;
 export declare function getAdminDashboard(sessionId: string): Promise<AdminDashboard>;
 
 // ---- inspectorService.ts (feature/14-admin-app) ----------------------------------------------
@@ -2471,6 +2493,7 @@ only render them. Every command hook builds its request with `newCommandId()` an
 | `useParticipantInspector(sessionId, participantId)` | 14 | `{ model: ModelDto \| null, versions: ModelVersionSummaryDto[], attempts: AttemptDto[], replay: AttemptReplay \| null, openReplay(attemptId), liveSteps: AttemptStepDto[], loading, error }` |
 | `useScreenAccess(sessionId)` | 15 | `{ authorised: boolean, error: ApiProblem \| null }`; reads `#token=` once, exchanges it, removes it from the address bar |
 | `useScreenBoard(sessionId)` | 15 | `ScreenContextValue`; fetch, realtime subscription, leaderboard gap rule |
+| `useGuideRemote(index, onIndexChange)` | 24 | `{ view: GuideRemoteView }` |
 
 ### f.4 Routes and page components
 
@@ -2486,7 +2509,10 @@ only render them. Every command hook builds its request with `newCommandId()` an
 | `/admin` | `AdminHomePage` | 14 | without a live session: `CreateSessionForm`; with one: `SessionControls`, `LessonTimer`, `ParticipantTable`, `AnalyticsPanel`, QR and screen link |
 | `/admin/participants/:participantId` | `InspectorPage` | 14 | read-only model, weights, before and after, attempts and replay of one participant |
 | `/admin/leaderboard` | `AdminLeaderboardPage` | 14 | the three tables, preliminary or final |
-| `/screen/:sessionId` (`#token=`) | `ScreenPage` | 15 | by session state: `ScreenLobby` (QR, code, head count), `ScreenBoard` (three tables), paused banner, `ScreenFinal` (winners) |
+| `/screen/:sessionId` (`#token=`) | `ScreenPage` | 15 | by session state: `ScreenLobby` (QR, code, head count), `ScreenBoard` (three tables), paused banner, `ScreenFinal` (winners); `ScreenDeck` in place of all of them while a presentation is on and the session is LOBBY or ACTIVE |
+| `/guide` | `PupilGuidePage` | 22 | |
+| `/guide/lesson` | `LessonGuidePage` | 23 | |
+| `/admin/guide` | `AdminGuidePage` | 23 | |
 | `*` | `NotFoundPage` | S1 | |
 
 `/player/*` except join and recover redirects to `/player/join` when the snapshot request answers
@@ -2522,3 +2548,4 @@ under `src/components/player/` (13), `src/components/admin/` (14), `src/componen
 | 15 | Join and recovery codes use the alphabet `A-H J-N P-Z 2-9` | no 0/O and 1/I confusion on a projector |
 | 16 | The projector demonstration of a pupil's model is the teacher's inspector page shown on the projector; the `/screen` role has no demo mode in V1 | keeps the screen role strictly public and read-only |
 | 17 | CTA click tracking, the final survey and avatar changes after joining are not part of V1 | plan section 11 |
+| 18 | The lesson presentation has its own version (`presentation_version`) and event and is not a session command | a slide change must not make every pupil's client refetch its snapshot, nor write a control row |

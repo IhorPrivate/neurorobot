@@ -30,6 +30,8 @@ info:
     - player commands compare `expectedStateVersion` with the participant's state version
       (`PlayerSnapshot.version`);
     - admin session commands compare it with the session version (`SessionSnapshot.version`).
+    - the presentation command (`setPresentation`) compares it with the presentation version
+      (`PresentationDto.version`) and remembers only its last accepted `commandId`: an older one meets the version check.
 
     Processing order: (1) a known `commandId` with the same body returns the stored response again
     (same status, header `Idempotent-Replay: true`) and changes nothing; a known `commandId` with a
@@ -455,6 +457,55 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409':
           description: "`SESSION_FINISHED` (the session is FINISHED or CANCELLED)."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /admin/sessions/{sessionId}/presentation:
+    post:
+      operationId: setPresentation
+      tags: [Sessions]
+      summary: Shows a slide of the lesson presentation on the projector of the session, or takes the presentation off.
+      description: >-
+        `slideIndex` null takes the presentation off. `expectedStateVersion` is compared with `PresentationDto.version`;
+        the session version does not change. Allowed while the session is LOBBY or ACTIVE, paused or not.
+        Only the admin cookie is read on `/admin/**`: the projector's (screen) or a player's cookie alone gives
+        `401 UNAUTHENTICATED`; `403 FORBIDDEN` is a session of another teacher.
+      security:
+        - adminCookie: []
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PresentationCommandRequest'}
+      responses:
+        '200':
+          description: Command applied (or replayed); the presentation after it.
+          headers:
+            Idempotent-Replay:
+              description: Present with value `true` when a stored response is returned again.
+              schema: {type: boolean}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresentationDto'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401':
+          description: "`UNAUTHENTICATED` - the admin cookie is missing, expired or revoked; the projector's (screen) or a player's cookie alone is no principal here."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '403':
+          description: "`FORBIDDEN` (a session of another teacher) or `CSRF_INVALID`."
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ProblemDetail'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: "`STATE_VERSION_CONFLICT` (with `currentStateVersion`, the presentation version), `COMMAND_ID_REUSED` or `SESSION_FINISHED` (the session is FINISHED or CANCELLED)."
           content:
             application/problem+json:
               schema: {$ref: '#/components/schemas/ProblemDetail'}
@@ -1839,6 +1890,21 @@ components:
         joinUrl: {type: string, format: uri}
         worldTitle: {type: string, maxLength: 80}
         participantCount: {type: integer, format: int32, minimum: 0, maximum: 100}
+        presentation: {$ref: '#/components/schemas/PresentationDto'}
+    PresentationDto:
+      type: object
+      description: The lesson presentation on the projector of a session; complete in itself. `version` grows by one per accepted `setPresentation` command and is not the session version.
+      required: [slideIndex, version]
+      properties:
+        slideIndex: {type: [integer, 'null'], format: int32, minimum: 0, maximum: 99, description: "0-based slide shown in place of the lobby or the board; null - no presentation. Always null when the session is FINISHED or CANCELLED."}
+        version: {$ref: '#/components/schemas/StateVersion'}
+    PresentationCommandRequest:
+      type: object
+      required: [commandId, expectedStateVersion, slideIndex]
+      properties:
+        commandId: {type: string, format: uuid}
+        expectedStateVersion: {$ref: '#/components/schemas/StateVersion'}
+        slideIndex: {type: [integer, 'null'], format: int32, minimum: 0, maximum: 99, description: "Slide to show; null (or absent) takes the presentation off."}
 
     # ---------------------------------------------------------------- participants
     AvatarDto:

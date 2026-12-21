@@ -1,0 +1,316 @@
+@use '@/styles/mixins' as m;
+
+// The lecturer's phone view: a fixed layer over the whole viewport (the admin frame's header stays behind it), with a
+// centred column of at most 32rem; only the tab panel scrolls. It is the page's content, not a modal.
+.view {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  display: flex;
+  justify-content: center;
+  padding:
+    max(var(--space-2), env(safe-area-inset-top))
+    max(var(--space-3), env(safe-area-inset-right))
+    max(var(--space-2), env(safe-area-inset-bottom))
+    max(var(--space-3), env(safe-area-inset-left));
+  color: var(--color-text);
+  background: var(--color-bg);
+  touch-action: pan-y;
+}
+
+.column {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 32rem;
+  min-height: 0;
+}
+
+// Top row, at most 48 px: position, the title on one line, the exit.
+.head {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+  align-items: center;
+  max-height: 3rem;
+}
+
+.position {
+  flex: none;
+  padding: 0 var(--space-2);
+  color: var(--color-on-accent);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-s);
+  font-variant-numeric: tabular-nums;
+  background: var(--color-accent);
+  border-radius: var(--radius-s);
+}
+
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--font-size-l);
+  touch-action: pan-y;
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.exit {
+  @include m.touch-target;
+
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-3);
+  color: var(--color-text);
+  font-weight: var(--font-weight-bold);
+  text-decoration: none;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-m);
+
+  &:focus-visible {
+    @include m.focus-ring;
+  }
+}
+
+// Stopwatch in one row: three short lines (total, slide against its budget, the state), then the two buttons.
+// The state is a colour (the stripe and the word) and always a word.
+.timer {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: var(--space-1) solid var(--color-border);
+  border-radius: var(--radius-m);
+
+  &[data-state='on-time'] {
+    border-left-color: var(--color-positive);
+  }
+
+  &[data-state='slide-over'] {
+    border-left-color: var(--color-warning);
+  }
+
+  &[data-state='behind'] {
+    border-left-color: var(--color-negative);
+  }
+}
+
+.readings {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.reading {
+  margin: 0;
+  overflow: hidden;
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+  touch-action: pan-y;
+  text-overflow: ellipsis;
+}
+
+.reading-label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.reading-value {
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-m);
+  font-variant-numeric: tabular-nums;
+}
+
+.state {
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  touch-action: pan-y;
+  font-weight: var(--font-weight-medium);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+
+  .timer[data-state='on-time'] & {
+    color: var(--color-positive);
+  }
+
+  .timer[data-state='slide-over'] & {
+    color: var(--color-warning);
+  }
+
+  .timer[data-state='behind'] & {
+    color: var(--color-negative);
+  }
+}
+
+%button {
+  @include m.touch-target;
+
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-weight: var(--font-weight-bold);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+
+  &:focus-visible {
+    @include m.focus-ring;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+.toggle {
+  @extend %button;
+
+  flex: none;
+  min-width: 4.5rem;
+  font-size: var(--font-size-s);
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  border: 2px solid var(--color-accent);
+}
+
+.reset {
+  @extend %button;
+
+  flex: none;
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+  background: transparent;
+  border: 2px solid var(--color-border);
+}
+
+.remote {
+  flex: none;
+}
+
+.tabs {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-1);
+  background: var(--color-surface);
+  border-radius: var(--radius-m);
+}
+
+.tab {
+  @extend %button;
+
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 2px solid transparent;
+
+  &[aria-selected='true'] {
+    color: var(--color-text);
+    background: var(--color-bg);
+    border-color: var(--color-accent);
+  }
+}
+
+// The one part that scrolls. Block, not flex: the slide keeps its natural height instead of shrinking and centring
+// out of reach.
+.panel {
+  display: block;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  // touch-action stops at a scroll container: without this the layer's pan-y does not reach a swipe on the panel.
+  touch-action: pan-y;
+  border-radius: var(--radius-m);
+
+  &:focus-visible {
+    @include m.focus-ring;
+  }
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.heading {
+  margin: 0;
+  color: var(--color-accent);
+  font-size: var(--font-size-s);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.item {
+  font-size: var(--font-size-m);
+  line-height: var(--line-height-normal);
+}
+
+.steps {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.prev,
+.next {
+  @extend %button;
+
+  min-height: 3.5rem;
+  font-size: var(--font-size-l);
+}
+
+.prev {
+  color: var(--color-text);
+  background: transparent;
+  border: 2px solid var(--color-border);
+}
+
+.next {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  border: 2px solid var(--color-accent);
+}
+
+@include m.reduced-motion-safe {
+  .timer,
+  .tab {
+    transition:
+      border-color var(--duration-fast) ease-out,
+      background-color var(--duration-fast) ease-out;
+  }
+
+  .prev:not(:disabled):active,
+  .next:not(:disabled):active {
+    transform: translateY(2px);
+  }
+}
