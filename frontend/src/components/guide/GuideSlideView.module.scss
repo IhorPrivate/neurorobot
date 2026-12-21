@@ -25,7 +25,8 @@
   flex: 1 1 auto;
   flex-direction: column;
   gap: var(--guide-space-3);
-  justify-content: center;
+  // `safe`: a slide taller than the stage starts at its top and scrolls, instead of overflowing upwards.
+  justify-content: safe center;
   width: 100%;
   max-width: var(--guide-phone-column);
   min-height: 0;

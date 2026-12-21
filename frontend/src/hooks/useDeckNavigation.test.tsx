@@ -231,4 +231,25 @@ describe('useDeckNavigation', () => {
     swipe(content);
     expect(result.current.location.hash).toBe('#4');
   });
+
+  // Red when a key steps from the index of the last render: two quick presses before the re-render both land on the same slide (the projector stays one behind, A24-1).
+  it('D37 two ArrowRight before a re-render move two slides; End then ArrowLeft before a re-render is the one before the last', () => {
+    const { result } = renderNav(['/guide#1']);
+    const press = (key: string): void => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key }));
+    };
+
+    act(() => {
+      press('ArrowRight');
+      press('ArrowRight');
+    });
+    expect(result.current.nav.index).toBe(2);
+    expect(result.current.location.hash).toBe('#3');
+
+    act(() => {
+      press('End');
+      press('ArrowLeft');
+    });
+    expect(result.current.location.hash).toBe('#5');
+  });
 });

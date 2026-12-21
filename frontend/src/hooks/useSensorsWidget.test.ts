@@ -13,13 +13,14 @@ describe('useSensorsWidget', () => {
     const { result } = renderHook(() => useSensorsWidget());
     expect(result.current.resultText).toBe(CHOSEN(ACTION.forward));
     expect(result.current.sensors.map((sensor) => sensor.on)).toEqual([false, false, false]);
+    expect(result.current.actions.map((action) => action.scoreText)).toEqual(['0,0', '0,0', '0,0']);
 
     act(() => {
       result.current.sensors[0]?.onToggle();
     });
     expect(result.current.sensors[0]?.on).toBe(true);
     expect(result.current.resultText).toBe(CHOSEN(ACTION.left));
-    expect(result.current.actions.map((action) => action.scoreText)).toEqual(['−0,5', '+0,4', '+0,3']);
+    expect(result.current.actions.map((action) => action.scoreText)).toEqual(['−1,0', '+0,4', '+0,3']);
 
     act(() => {
       result.current.sensors[0]?.onToggle();

@@ -2,6 +2,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import { BrowserRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { LESSON_GUIDE_SLIDES } from '@/constants/guideLesson';
 import { SCREEN_TEXTS } from '@/constants/screenTexts';
 import { ScreenProvider } from '@/context/ScreenContext';
 import { getLeaderboard, getScreenSession, openScreenAccess } from '@/services/screenService';
@@ -20,6 +21,9 @@ vi.mock('@/services/realtimeClient', async (importOriginal) => {
 });
 
 /** What the backend answers; a test changes it before it emits the event that goes with the change. */
+/** The deck's length, for the position text `n / N`. */
+const DECK_LENGTH = String(LESSON_GUIDE_SLIDES.length);
+
 const server: { screen: ScreenSessionResponse; board: LeaderboardView | null } = { screen: aScreenSession('LOBBY'), board: null };
 
 /** Opens the page as the teacher's link does and brings the socket online. */
@@ -257,11 +261,11 @@ describe('ScreenPage', () => {
 
     expect(await screen.findByTestId('guide-deck', undefined, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByTestId('screen-deck')).toHaveAttribute('data-slide-index', '2');
-    expect(screen.getByTestId('guide-position')).toHaveTextContent('3 / 13');
+    expect(screen.getByTestId('guide-position')).toHaveTextContent(`3 / ${DECK_LENGTH}`);
     expect(screen.queryByRole('img', { name: SCREEN_TEXTS.QR_LABEL })).not.toBeInTheDocument();
 
     act(() => { lastFakeClient().emit(topic, anEvent('presentation.updated', 5, { slideIndex: 4, version: 2 })); });
-    expect(screen.getByTestId('guide-position')).toHaveTextContent('5 / 13');
+    expect(screen.getByTestId('guide-position')).toHaveTextContent(`5 / ${DECK_LENGTH}`);
 
     act(() => { lastFakeClient().emit(topic, anEvent('presentation.updated', 5, { slideIndex: null, version: 3 })); });
     expect(await screen.findByRole('img', { name: SCREEN_TEXTS.QR_LABEL })).toBeInTheDocument();
@@ -271,7 +275,7 @@ describe('ScreenPage', () => {
     resetFakeRealtime();
     await mount(aScreenSession('ACTIVE', { presentation: { slideIndex: 0, version: 1 } }), aLongBoard(3));
     expect(await screen.findByTestId('guide-deck', undefined, { timeout: 5000 })).toBeInTheDocument();
-    expect(screen.getByTestId('guide-position')).toHaveTextContent('1 / 13');
+    expect(screen.getByTestId('guide-position')).toHaveTextContent(`1 / ${DECK_LENGTH}`);
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
@@ -301,6 +305,6 @@ describe('ScreenPage', () => {
     act(() => { lastFakeClient().setStatus('reconnecting'); });
     act(() => { lastFakeClient().setStatus('online'); });
     expect(await screen.findByTestId('guide-deck', undefined, { timeout: 5000 })).toBeInTheDocument();
-    expect(screen.getByTestId('guide-position')).toHaveTextContent('5 / 13');
+    expect(screen.getByTestId('guide-position')).toHaveTextContent(`5 / ${DECK_LENGTH}`);
   });
 });

@@ -17,6 +17,16 @@ export function plannedUntilMs(budgetsSeconds: readonly number[], index: number)
 }
 
 /**
+ * Budget of one slide, in ms.
+ *
+ * @param budgetsSeconds - budget of every slide, in seconds
+ * @param index - the slide; outside the list 0
+ */
+export function slideBudgetMs(budgetsSeconds: readonly number[], index: number): number {
+  return (budgetsSeconds[index] ?? 0) * SECOND_MS;
+}
+
+/**
  * State of the timer: not started is `idle`; past the plan up to this slide is `behind`; past the slide's own budget is
  * `slide-over`; otherwise `on-time`.
  *
@@ -32,6 +42,6 @@ export function guideTimerState(input: {
   const { started, elapsedMs, slideElapsedMs, budgetsSeconds, index } = input;
   if (!started) return 'idle';
   if (elapsedMs > plannedUntilMs(budgetsSeconds, index)) return 'behind';
-  if (slideElapsedMs > plannedUntilMs(budgetsSeconds, index) - plannedUntilMs(budgetsSeconds, index - 1)) return 'slide-over';
+  if (slideElapsedMs > slideBudgetMs(budgetsSeconds, index)) return 'slide-over';
   return 'on-time';
 }

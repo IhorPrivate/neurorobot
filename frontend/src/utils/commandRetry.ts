@@ -1,6 +1,17 @@
 /** Waits before the first and the second automatic resend after a network error. */
 export const RETRY_DELAYS_MS: readonly number[] = [1000, 3000];
 
+/**
+ * Waits `ms` milliseconds: the one place a resend delay of the teacher's commands is spent.
+ *
+ * @param ms - the delay
+ */
+export function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
 /** The identity of one user intent, kept while the same input is retried. */
 export interface KeptIntent {
   /** `JSON.stringify` of the input the intent belongs to. */

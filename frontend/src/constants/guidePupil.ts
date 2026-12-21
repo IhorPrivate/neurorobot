@@ -4,9 +4,6 @@ import { GUIDE_PUPIL_TEXTS } from './guidePupilTexts';
 
 const S = GUIDE_PUPIL_TEXTS.SLIDES;
 
-/** Planned length of the pupil's guide, in seconds: three minutes. */
-export const PUPIL_GUIDE_SECONDS_MAX = 180;
-
 /** The six slides of the pupil's guide, in order; 180 seconds in all. */
 export const PUPIL_GUIDE_SLIDES: GuideSlides = [
   { id: 'goal', accent: 'sun', visual: { kind: 'art', art: 'map' }, seconds: 25, text: S.goal },

@@ -60,8 +60,8 @@ export function useScoreWidget(): ScoreWidgetView {
         id: 'collisions',
         label: texts.COLLISIONS,
         valueText: String(collisions),
-        lessLabel: texts.LESS(texts.COLLISIONS),
-        moreLabel: texts.MORE(texts.COLLISIONS),
+        lessLabel: texts.STEPPER.collisions.less,
+        moreLabel: texts.STEPPER.collisions.more,
         canLess: collisions > 0,
         canMore: collisions < maxCollisions,
         onLess: () => {
@@ -75,8 +75,8 @@ export function useScoreWidget(): ScoreWidgetView {
         id: 'steps',
         label: texts.STEPS,
         valueText: String(steps),
-        lessLabel: texts.LESS(texts.STEPS),
-        moreLabel: texts.MORE(texts.STEPS),
+        lessLabel: texts.STEPPER.steps.less,
+        moreLabel: texts.STEPPER.steps.more,
         canLess: steps > minSteps,
         canMore: steps < maxSteps,
         onLess: () => {

@@ -13,7 +13,7 @@ export function TrainingWidget(): ReactElement {
         <line className={styles.axis} x1="12" y1={vm.baseY} x2="236" y2={vm.baseY} />
         <line className={styles.guide} x1="12" y1={vm.midY} x2="236" y2={vm.midY} />
         <text className={styles.tick} x="236" y={vm.midY - 4} textAnchor="end">
-          50 %
+          {vm.midLabel}
         </text>
         {vm.slots.map((x) => (
           <circle key={x} className={styles.slot} cx={x} cy={vm.baseY} r="5" />

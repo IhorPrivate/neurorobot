@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { GUIDE_ACTION_KEYS, GUIDE_SENSOR_DEMO, GUIDE_SENSOR_KEYS } from '@/constants/guide';
 import { GUIDE_TEXTS } from '@/constants/guideTexts';
+import { SHELL_TEXTS } from '@/constants/playerTexts';
 import type { GuideActionKey, GuideSensorKey } from '@/types/guide';
 import type { WeightSign } from '@/types/network';
 import { chosenAction, sensorScores } from '@/utils/guideWidgets';
@@ -27,6 +28,8 @@ export interface SensorWeightView {
   sign: WeightSign;
   /** True when its sensor is on, so the weight counts. */
   active: boolean;
+  /** Hidden text for screen readers: the sensor's name and whether it is on. */
+  sensorText: string;
 }
 
 /** One action row: its score, its bar and whether the robot picks it. */
@@ -82,7 +85,13 @@ export function useSensorsWidget(): SensorsWidgetView {
         chosen: key === chosen,
         weights: GUIDE_SENSOR_KEYS.map((sensor) => {
           const weight = GUIDE_SENSOR_DEMO[key].weights[sensor];
-          return { sensor, text: formatSigned(weight, 1), sign: weightSign(weight), active: on[sensor] };
+          return {
+            sensor,
+            text: formatSigned(weight, 1),
+            sign: weightSign(weight),
+            active: on[sensor],
+            sensorText: `${texts.SENSOR[sensor]} (${on[sensor] ? SHELL_TEXTS.STATIC_CHECK.SENSOR_ON : SHELL_TEXTS.STATIC_CHECK.SENSOR_OFF}):`,
+          };
         }),
       };
     }),

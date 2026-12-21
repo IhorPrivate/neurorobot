@@ -48,12 +48,15 @@ describe('PupilGuidePage', () => {
     expect(screen.getByRole('region', { name: T.DECK_LABEL })).toBeInTheDocument();
     expect(title()).toHaveTextContent(TITLES[0] ?? '');
     expect(screen.getByTestId('guide-position')).toHaveTextContent(POSITION(1));
-    expect(screen.getByTestId('guide-position')).toHaveAccessibleName(GUIDE_TEXTS.DECK.POSITION(1, COUNT));
+    // the visible `1 / 6` is aria-hidden: the position is read from the progress bar and from the live region
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', GUIDE_TEXTS.DECK.POSITION(1, COUNT));
+    expect(screen.getByTestId('guide-announce')).toHaveTextContent(GUIDE_TEXTS.DECK.POSITION(1, COUNT));
     for (const [index, expected] of TITLES.entries()) {
       if (index > 0) await user.click(nextButton());
       expect(title()).toHaveTextContent(expected);
       expect(screen.getByTestId('guide-slide')).toHaveAttribute('data-slide-id', IDS[index]);
       expect(screen.getByTestId('guide-position')).toHaveTextContent(POSITION(index + 1));
+      expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', GUIDE_TEXTS.DECK.POSITION(index + 1, COUNT));
       expect(exitLink()).toHaveAttribute('href', ROUTES.PLAYER_JOIN);
       expect(screen.getByTestId('language-switch')).toBeInTheDocument();
     }
@@ -108,7 +111,7 @@ describe('PupilGuidePage', () => {
     const score = screen.getByTestId('guide-score');
     const total = (): number => Number(within(score).getByTestId('guide-score-total').textContent.replace(',', '.'));
     const before = total();
-    await user.click(within(score).getByRole('button', { name: GUIDE_TEXTS.SCORE.MORE(GUIDE_TEXTS.SCORE.COLLISIONS) }));
+    await user.click(within(score).getByRole('button', { name: GUIDE_TEXTS.SCORE.STEPPER.collisions.more }));
     expect(total()).toBeLessThan(before);
   });
 

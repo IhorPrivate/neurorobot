@@ -260,7 +260,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * The lesson presentation on the projector of the teacher's session.
+         * @description Read by the lecturer's remote. Only the admin cookie is read on `/admin/**`: the projector's (screen) or a player's cookie alone gives `401 UNAUTHENTICATED`; `403 FORBIDDEN` is a session of another teacher.
+         */
+        get: operations["getPresentation"];
         put?: never;
         /**
          * Shows a slide of the lesson presentation on the projector of the session, or takes the presentation off.
@@ -1201,7 +1205,7 @@ export interface components {
             expectedStateVersion: components["schemas"]["StateVersion"];
             /**
              * Format: int32
-             * @description Slide to show; null (or absent) takes the presentation off.
+             * @description Slide to show; null takes the presentation off.
              */
             slideIndex: number | null;
         };
@@ -2690,6 +2694,48 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getPresentation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The presentation of the session. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresentationDto"];
+                };
+            };
+            /** @description `UNAUTHENTICATED` - the admin cookie is missing, expired or revoked; the projector's (screen) or a player's cookie alone is no principal here. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `FORBIDDEN` (a session of another teacher). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
         };
     };

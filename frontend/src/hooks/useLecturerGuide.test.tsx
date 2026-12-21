@@ -27,6 +27,9 @@ describe('useLecturerGuide', () => {
       ['slide', GUIDE_NOTES_TEXTS.VIEW.TAB_SLIDE, false],
     ]);
     expect(typeof result.current.onIndexChange).toBe('function');
+    expect(typeof result.current.onTabsKeyDown, 'the tablist key handler is in the view model').toBe('function');
+    expect(result.current.layerRef, 'the layer ref is in the view model').toHaveProperty('current');
+    expect(result.current.panelRef, 'the panel ref is in the view model').toHaveProperty('current');
 
     act(() => { result.current.onIndexChange(3); });
 
@@ -43,5 +46,18 @@ describe('useLecturerGuide', () => {
     act(() => { result.current.tabs[0]?.onSelect(); });
     expect(result.current.tab).toBe('notes');
     expect(result.current.tabs.map((tab) => tab.selected)).toEqual([true, false]);
+  });
+
+  // Red when two entries of the notes swap (a slide shows the note of another), when the note is taken by the place and not by the slide's id, or when the budget
+  // is not the slide's own `seconds`; every one of the 13 slides is checked, so a swap anywhere in the list turns this red.
+  it('L07 on every one of the 13 slides the note is the note of its id and the budget is its own seconds', () => {
+    const { result } = renderHook(() => useLecturerGuide(), { wrapper });
+
+    for (const [index, slide] of LESSON_GUIDE_SLIDES.entries()) {
+      act(() => { result.current.onIndexChange(index); });
+      expect(result.current.deck.slide.id, `slide ${String(index + 1)}`).toBe(slide.id);
+      expect(result.current.note, `the note of ${slide.id}`).toBe((GUIDE_NOTES_TEXTS.NOTES as Record<string, unknown>)[slide.id]);
+      expect(result.current.timer.slideBudget, `the budget of ${slide.id}`).toBe(budgetOf(slide.id));
+    }
   });
 });

@@ -5,12 +5,11 @@ import { ADMIN_TEXTS } from '@/constants/adminTexts';
 import { useAdminContext } from '@/context/AdminContext';
 import { useAdminScope } from '@/context/AdminScopeContext';
 import { isApiProblem, newCommandId } from '@/services/httpClient';
-import { getScreenSession } from '@/services/screenService';
-import { setPresentation } from '@/services/sessionService';
-import type { PresentationDto } from '@/types';
+import { getPresentation, setPresentation } from '@/services/sessionService';
+import type { PresentationDto, ProblemCode } from '@/types';
 import { isUnauthorised, problemText } from '@/utils/adminProblems';
-import { intentFor, isRetryable, type KeptIntent } from '@/utils/commandRetry';
-import { INITIAL_REMOTE, type RemoteAction, remoteReducer, type RemoteState, slideToSend } from '@/utils/guideRemote';
+import { delay, intentFor, isRetryable, type KeptIntent } from '@/utils/commandRetry';
+import { INITIAL_REMOTE, isStale, remoteReducer, slideToSend } from '@/utils/guideRemote';
 
 /** What `GuideRemotePanel` draws. */
 export type GuideRemoteView =
@@ -22,7 +21,7 @@ export type GuideRemoteView =
   | { kind: 'ended' }
   /** The read failed; `onRetry` reads again. */
   | { kind: 'failed'; message: string; onRetry: () => void }
-  /** The remote works: on or off, the status text, the one button and the error of a failed command. */
+  /** The remote works: on or off, the status text, the one button (`sending` while a toggle is in flight) and the error of a failed command. */
   | {
       kind: 'ready';
       sessionCode: string;
@@ -35,38 +34,12 @@ export type GuideRemoteView =
       onRetry: (() => void) | null;
     };
 
-/** Problem codes that end the remote for this session (rule B8). */
-const ENDING_CODES: ReadonlySet<string> = new Set(['SESSION_FINISHED', 'SESSION_NOT_FOUND', 'FORBIDDEN']);
+/** Problem codes that end the remote for this session (rule B8), on the read and on a command. */
+const ENDING_CODES: ReadonlySet<ProblemCode> = new Set<ProblemCode>(['SESSION_FINISHED', 'SESSION_NOT_FOUND', 'FORBIDDEN']);
 
-/** The remote state of one session id, with the problem of its last failed read. */
-interface Scoped {
-  scope: string | null;
-  remote: RemoteState;
-  loadProblem: { problem: unknown } | null;
-}
-
-type ScopedAction =
-  | { scope: string; type: 'remote'; action: RemoteAction }
-  | { scope: string; type: 'loadFailed'; problem: unknown };
-
-/** Nothing known of a session yet. */
-function fresh(scope: string | null): Scoped {
-  return { scope, remote: INITIAL_REMOTE, loadProblem: null };
-}
-
-/** Applies an action to the state of its session; an action of another session starts from nothing (rule B2's reset). */
-function scopedReducer(state: Scoped, action: ScopedAction): Scoped {
-  const base = state.scope === action.scope ? state : fresh(action.scope);
-  if (action.type === 'loadFailed') return { ...base, loadProblem: { problem: action.problem } };
-  const loadProblem = action.action.type === 'reset' || action.action.type === 'loaded' ? null : base.loadProblem;
-  return { ...base, remote: remoteReducer(base.remote, action.action), loadProblem };
-}
-
-/** Waits; the one place the resend delay is spent. */
-function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
+/** True for a problem that ends the remote for this session. */
+function isEnding(failure: unknown): boolean {
+  return isApiProblem(failure) && ENDING_CODES.has(failure.code);
 }
 
 /**
@@ -74,6 +47,8 @@ function wait(ms: number): Promise<void> {
  * turns it on or off and makes the projector follow every slide change of the phone. One command
  * is in flight at a time and the latest slide wins; a slide the phone had before the load is never
  * sent by itself (the phone adopts the projector's slide instead). Rules B1 to B9 of feature 24.
+ * `AdminProvider` remounts its subtree when the session id changes (`key` of `ConnectionProvider`),
+ * so inside one instance the id only goes from a session to none.
  *
  * @param index - the phone's 0-based slide
  * @param onIndexChange - moves the phone to a slide (used once per load to join the projector)
@@ -86,9 +61,7 @@ export function useGuideRemote(index: number, onIndexChange: (index: number) => 
   const sessionId = live?.session.id ?? null;
   const sessionCode = live?.session.code ?? '';
 
-  const [stored, dispatchScoped] = useReducer(scopedReducer, sessionId, fresh);
-  const current = stored.scope === sessionId ? stored : fresh(sessionId);
-  const { remote } = current;
+  const [remote, dispatch] = useReducer(remoteReducer, INITIAL_REMOTE);
 
   /** Grows on every change of the session and on unmount: an answer of an older generation is dropped (B9). */
   const generation = useRef(0);
@@ -103,16 +76,16 @@ export function useGuideRemote(index: number, onIndexChange: (index: number) => 
     async (id: string, conflict: boolean): Promise<void> => {
       const gen = generation.current;
       try {
-        const screen = await getScreenSession(id);
+        const presentation = await getPresentation(id);
         if (generation.current !== gen) return;
-        const presentation = screen.presentation ?? { slideIndex: null, version: 0 };
-        dispatchScoped({ scope: id, type: 'remote', action: { type: 'loaded', presentation, conflict } });
+        dispatch({ type: 'loaded', presentation, conflict });
         const slide = presentation.slideIndex;
         if (slide !== null && slide !== latest.current.index) latest.current.onIndexChange(slide);
       } catch (failure: unknown) {
         if (generation.current !== gen) return;
         if (isUnauthorised(failure)) dispatchAdmin({ type: 'me/loaded', admin: null });
-        else dispatchScoped({ scope: id, type: 'loadFailed', problem: failure });
+        else if (isEnding(failure)) dispatch({ type: 'ended' });
+        else dispatch({ type: 'loadFailed', problem: failure });
       }
     },
     [dispatchAdmin],
@@ -122,12 +95,9 @@ export function useGuideRemote(index: number, onIndexChange: (index: number) => 
   // any later render (the follow effect, the toggle, the retry) sees it; `sending` ends only with the
   // answer (`confirmed`, `failed`, `ended`, or `loaded` after a conflict).
   const send = useCallback(
-    async (id: string, presentation: PresentationDto, slideIndex: number | null): Promise<void> => {
+    async (id: string, presentation: PresentationDto, slideIndex: number | null, toggle: boolean): Promise<void> => {
       const gen = generation.current;
       const alive = (): boolean => generation.current === gen;
-      const act = (action: RemoteAction): void => {
-        dispatchScoped({ scope: id, type: 'remote', action });
-      };
       const version = presentation.version;
       const intent = intentFor(kept.current, `${String(version)}|${String(slideIndex)}`, () => ({
         commandId: newCommandId(),
@@ -135,27 +105,27 @@ export function useGuideRemote(index: number, onIndexChange: (index: number) => 
       }));
       kept.current = intent;
       const body = { commandId: intent.commandId, expectedStateVersion: version, slideIndex };
-      act({ type: 'sending' });
+      dispatch({ type: 'sending', toggle });
       try {
         let answer: PresentationDto;
         try {
           answer = await setPresentation(id, body);
         } catch (failure: unknown) {
           if (!isRetryable(failure)) throw failure;
-          await wait(COMMAND_RETRY_DELAY_MS);
+          await delay(COMMAND_RETRY_DELAY_MS);
           if (!alive()) return;
           answer = await setPresentation(id, body);
         }
         if (!alive()) return;
         kept.current = null;
-        act({ type: 'confirmed', presentation: answer });
+        dispatch({ type: 'confirmed', presentation: answer });
       } catch (failure: unknown) {
         if (!alive()) return;
         if (isApiProblem(failure)) kept.current = null;
         if (isUnauthorised(failure)) dispatchAdmin({ type: 'me/loaded', admin: null });
         else if (isApiProblem(failure, 'STATE_VERSION_CONFLICT')) void load(id, true);
-        else if (isApiProblem(failure) && ENDING_CODES.has(failure.code)) act({ type: 'ended' });
-        else act({ type: 'failed', slideIndex, problem: failure });
+        else if (isEnding(failure)) dispatch({ type: 'ended' });
+        else dispatch({ type: 'failed', slideIndex, problem: failure });
       }
     },
     [dispatchAdmin, load],
@@ -178,7 +148,7 @@ export function useGuideRemote(index: number, onIndexChange: (index: number) => 
       return;
     }
     lastIndex.current = index;
-    dispatchScoped({ scope: sessionId, type: 'remote', action: { type: 'moved', index } });
+    dispatch({ type: 'moved', index });
   }, [index, sessionId]);
 
   // B4: follow; runs again after every answer, so the latest slide wins.
@@ -186,43 +156,48 @@ export function useGuideRemote(index: number, onIndexChange: (index: number) => 
   const { presentation } = remote;
   useEffect(() => {
     if (next === undefined || sessionId === null || presentation === null) return;
-    void send(sessionId, presentation, next);
+    void send(sessionId, presentation, next, false);
   }, [next, presentation, sessionId, send]);
 
   const reload = useCallback((): void => {
     if (sessionId === null) return;
-    dispatchScoped({ scope: sessionId, type: 'remote', action: { type: 'reset' } });
+    dispatch({ type: 'reset' });
     void load(sessionId, false);
   }, [sessionId, load]);
 
   const onToggle = useCallback((): void => {
     if (sessionId === null || presentation === null || remote.sending) return;
-    void send(sessionId, presentation, presentation.slideIndex === null ? index : null);
+    void send(sessionId, presentation, presentation.slideIndex === null ? index : null, true);
   }, [sessionId, presentation, remote.sending, send, index]);
 
   const failedSlide = remote.failed;
   const onRetry = useCallback((): void => {
     if (sessionId === null || presentation === null || failedSlide === null) return;
-    dispatchScoped({ scope: sessionId, type: 'remote', action: { type: 'retry' } });
-    void send(sessionId, presentation, failedSlide.slideIndex);
+    dispatch({ type: 'retry' });
+    // a failed toggle is retried as a toggle (the panel says so), a failed follow as a follow
+    void send(sessionId, presentation, failedSlide.slideIndex, failedSlide.slideIndex === null || presentation.slideIndex === null);
   }, [sessionId, presentation, failedSlide, send]);
 
   const texts = ADMIN_TEXTS.GUIDE_REMOTE;
   let view: GuideRemoteView;
   if (sessionId === null) view = { kind: 'none' };
-  else if (current.loadProblem !== null) view = { kind: 'failed', message: problemText(current.loadProblem.problem), onRetry: reload };
+  else if (remote.loadFailed !== null) view = { kind: 'failed', message: problemText(remote.loadFailed.problem), onRetry: reload };
   else if (remote.ended) view = { kind: 'ended' };
   else if (presentation === null) view = { kind: 'loading' };
   else {
     const on = presentation.slideIndex !== null;
+    // Each state and its line: a toggle in flight -> SENDING; the answer of a refused command -> CONFLICT;
+    // a failed follow (the projector kept its slide) -> STALE; else ON or OFF. A follow in flight keeps
+    // ON (its answer comes within the live budget; if it fails, STALE replaces it) so the panel stays calm.
     let status: string = on ? texts.ON : texts.OFF;
-    if (remote.conflict) status = texts.CONFLICT;
-    else if (remote.sending) status = texts.SENDING;
+    if (remote.toggling) status = texts.SENDING;
+    else if (remote.conflict) status = texts.CONFLICT;
+    else if (isStale(remote)) status = texts.STALE;
     view = {
       kind: 'ready',
       sessionCode,
       on,
-      sending: remote.sending,
+      sending: remote.toggling,
       status,
       toggleLabel: on ? texts.TURN_OFF : texts.TURN_ON,
       onToggle,

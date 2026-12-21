@@ -80,6 +80,8 @@
 %button {
   @include m.touch-target;
 
+  padding: var(--guide-space-1) var(--guide-space-2);
+
   font: inherit;
   font-weight: 800;
   border: var(--guide-border) solid var(--guide-ink);

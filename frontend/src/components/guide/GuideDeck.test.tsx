@@ -54,9 +54,11 @@ describe('GuideDeck', () => {
     expect(progress).toHaveAttribute('aria-valuemin', '1');
     expect(progress).toHaveAttribute('aria-valuenow', '2');
     expect(progress).toHaveAttribute('aria-valuemax', '3');
+    expect(progress).toHaveAttribute('aria-valuetext', GUIDE_TEXTS.DECK.POSITION(2, 3));
+    // The visible position is decoration (aria-hidden, no name): the progress bar and the live region say it.
     const position = screen.getByTestId('guide-position');
     expect(position).toHaveTextContent('2 / 3');
-    expect(position).toHaveAccessibleName(GUIDE_TEXTS.DECK.POSITION(2, 3));
+    expect(position).toHaveAttribute('aria-hidden', 'true');
     expect(slideOf(SECOND)).toBeInTheDocument();
     expect(screen.getByRole('main')).toContainElement(screen.getByTestId('guide-slide'));
     expect(screen.getByText('Другий вступ')).toBeInTheDocument();
@@ -65,6 +67,19 @@ describe('GuideDeck', () => {
 
     await user.click(screen.getByRole('button', { name: new RegExp(GUIDE_TEXTS.DECK.NEXT) }));
     expect(onIndexChange).toHaveBeenCalledWith(2);
+  });
+
+  // Red when the live region is removed or does not follow the slide: a screen-reader user hears nothing after pressing «Далі».
+  it('D39 the live region announces the position and the title of the slide, and follows a change of slide', () => {
+    const { rerender } = renderDeck({ index: 0 });
+
+    const announce = screen.getByTestId('guide-announce');
+    expect(announce).toHaveAttribute('role', 'status');
+    expect(announce).toHaveTextContent(`${GUIDE_TEXTS.DECK.POSITION(1, 3)}. ${FIRST.text.TITLE}`);
+
+    rerender({ index: 2 });
+
+    expect(screen.getByTestId('guide-announce')).toHaveTextContent(`${GUIDE_TEXTS.DECK.POSITION(3, 3)}. ${THIRD.text.TITLE}`);
   });
 
   it('D16 the first slide has Назад disabled and Далі enabled; the class variant is on the root', () => {

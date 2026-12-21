@@ -111,10 +111,11 @@ export function withLanguage(url: string, language: Language): string {
   return parsed.toString();
 }
 
-/** Page navigation seam; tests spy on it. */
+/** Page navigation seam; tests spy on it. `replace` keeps `history.state` (the router's state) over the reload. */
 export const pageNavigation: { replace: (url: string) => void } = {
   replace: (url: string): void => {
-    globalThis.location.replace(url);
+    globalThis.history.replaceState(globalThis.history.state, '', url);
+    globalThis.location.reload();
   },
 };
 

@@ -64,4 +64,25 @@ describe('useGuideTimer', () => {
     unmount();
     expect(vi.getTimerCount(), 'the interval is cleared on unmount').toBe(0);
   });
+
+  // Red when a new slide is marked at the last tick and not at the moment it is shown (the slide time would read 0:01 after 0.5 s on the slide), or when the slide
+  // time of a new index is not 0 before the marking timer has run.
+  it('L06 a new slide starts when it is shown, not at the last tick', () => {
+    vi.useFakeTimers();
+    const { result, rerender } = renderHook(({ index }) => useGuideTimer(BUDGETS, index), { initialProps: { index: 0 } });
+    act(() => { result.current.onToggle(); });
+    act(() => { vi.advanceTimersByTime(TIMER_TICK_MS); });
+    act(() => { vi.advanceTimersByTime(TIMER_TICK_MS / 2); });
+    expect(result.current.elapsed, 'the last tick is half a tick old').toBe(clock(1));
+
+    rerender({ index: 1 });
+    expect(result.current.slideElapsed, 'before the mark the slide time of a new slide is zero').toBe(clock(0));
+    act(() => { vi.advanceTimersByTime(0); });
+    act(() => { vi.advanceTimersByTime(TIMER_TICK_MS / 2); });
+
+    expect(result.current.elapsed).toBe(clock(2));
+    expect(result.current.slideElapsed, 'half a second on the slide is not a second').toBe(clock(0));
+    act(() => { vi.advanceTimersByTime(TIMER_TICK_MS); });
+    expect(result.current.slideElapsed).toBe(clock(1));
+  });
 });

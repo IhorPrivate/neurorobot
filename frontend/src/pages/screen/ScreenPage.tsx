@@ -15,13 +15,13 @@ import styles from './ScreenPage.module.scss';
 
 /**
  * `/screen/:sessionId` (`#token=`): projector lobby, live board, pause and final table, or the lesson
- * deck in place of the lobby or the board while the lecturer shows it. Read-only, no buttons.
+ * deck in place of the lobby or the board while the lecturer shows it (the lobby or the board stays
+ * when the deck's code cannot be loaded). Read-only, no buttons.
  */
 export function ScreenPage(): ReactElement {
   const vm = useScreenView();
-  if (vm.deckIndex !== null) return <ScreenDeck index={vm.deckIndex} connection={vm.connection} />;
   const notice = vm.notice === null ? null : <ScreenNotice text={vm.notice} />;
-  return (
+  const ordinary = (
     <div className={styles.page}>
       <AppShell
         variant="projector"
@@ -46,4 +46,7 @@ export function ScreenPage(): ReactElement {
       </AppShell>
     </div>
   );
+  // the ordinary view is also the deck's fallback when its code cannot be loaded
+  if (vm.deckIndex !== null) return <ScreenDeck index={vm.deckIndex} connection={vm.connection} fallback={ordinary} />;
+  return ordinary;
 }

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { GUIDE_TRAINING_DEMO } from '@/constants/guide';
 import { GUIDE_TEXTS } from '@/constants/guideTexts';
 import { clampedItem } from '@/utils/guideDeck';
+import { formatPercent } from '@/utils/scoreFormat';
 
 /** Geometry of the chart, in its viewBox units (0 0 240 120). */
 const CHART = { left: 24, step: 48, bottom: 104, height: 92 } as const;
@@ -41,6 +42,8 @@ export interface TrainingWidgetView {
   slots: readonly number[];
   /** y of the 50 % guide line. */
   midY: number;
+  /** Text of the 50 % guide line. */
+  midLabel: string;
   baseY: number;
 }
 
@@ -81,6 +84,7 @@ export function useTrainingWidget(): TrainingWidgetView {
     dots,
     slots: GUIDE_TRAINING_DEMO.successPercent.slice(packs + 1).map((_, i) => CHART.left + CHART.step * (packs + 1 + i)),
     midY: yOf(50),
+    midLabel: formatPercent(0.5),
     baseY: CHART.bottom,
   };
 }
