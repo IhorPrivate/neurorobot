@@ -1,0 +1,5 @@
+# feature 22 guide-pupil: 90 % lines and branches per file
+src/constants/guidePupil.ts
+src/pages/guide/PupilGuidePage.tsx
+src/pages/player/JoinPage.tsx
+src/components/player/lobby/LobbyView.tsx

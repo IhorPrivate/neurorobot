@@ -2,6 +2,7 @@ import { SCREEN_ACCESS_RETRY_MS, SCREEN_TEXTS } from '@/constants/screenTexts';
 import type {
   LeaderboardRowDto,
   LeaderboardView,
+  PresentationDto,
   ProblemCode,
   ScreenSessionResponse,
   SessionStatus,
@@ -150,4 +151,16 @@ export function winners(board: LeaderboardView, max: number): LeaderboardRowDto[
     .filter((row) => row.position <= PODIUM_PLACES && row.completedStages > 0)
     .toSorted((a, b) => a.position - b.position)
     .slice(0, max);
+}
+
+/**
+ * The slide the projector shows in place of the lobby or the board.
+ *
+ * @param phase - the phase of the page
+ * @param presentation - the presentation of the screen snapshot; absent means off
+ * @returns the 0-based slide in the lobby or while live when one is on, else null
+ */
+export function deckIndex(phase: ScreenPhase, presentation: PresentationDto | undefined): number | null {
+  if (phase !== 'lobby' && phase !== 'live') return null;
+  return presentation?.slideIndex ?? null;
 }

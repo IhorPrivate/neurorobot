@@ -105,6 +105,10 @@ export type AdminSessionSummaryDto = components['schemas']['AdminSessionSummaryD
 export type SessionLookupResponse = components['schemas']['SessionLookupResponse'];
 /** Schema `ScreenSessionResponse` of docs/contracts/openapi.yaml. */
 export type ScreenSessionResponse = components['schemas']['ScreenSessionResponse'];
+/** Schema `PresentationDto` of docs/contracts/openapi.yaml. */
+export type PresentationDto = components['schemas']['PresentationDto'];
+/** Schema `PresentationCommandRequest` of docs/contracts/openapi.yaml. */
+export type PresentationCommandRequest = components['schemas']['PresentationCommandRequest'];
 /** Schema `AvatarDto` of docs/contracts/openapi.yaml. */
 export type AvatarDto = components['schemas']['AvatarDto'];
 /** Schema `AvatarOptionsDto` of docs/contracts/openapi.yaml. */

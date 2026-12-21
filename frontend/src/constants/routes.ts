@@ -11,8 +11,11 @@ export const ROUTES = {
   ADMIN_LOGIN: '/admin/login',
   ADMIN_INSPECTOR: '/admin/participants/:participantId',
   ADMIN_LEADERBOARD: '/admin/leaderboard',
+  ADMIN_GUIDE: '/admin/guide',
   SCREEN_ROOT: '/screen',
   SCREEN: '/screen/:sessionId',
+  GUIDE: '/guide',
+  GUIDE_LESSON: '/guide/lesson',
 } as const;
 
 /** Query parameter of `/player/join` that carries the session code of the QR link. */
