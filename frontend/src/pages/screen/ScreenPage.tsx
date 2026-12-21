@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { ConnectionBanner } from '@/components/connection/ConnectionBanner';
 import { AppShell } from '@/components/layout/AppShell';
 import { ScreenBoard } from '@/components/screen/ScreenBoard';
+import { ScreenDeck } from '@/components/screen/ScreenDeck';
 import { ScreenFinal } from '@/components/screen/ScreenFinal';
 import { ScreenHeader } from '@/components/screen/ScreenHeader';
 import { ScreenLobby } from '@/components/screen/ScreenLobby';
@@ -12,9 +13,13 @@ import { useScreenView } from '@/hooks/useScreenView';
 
 import styles from './ScreenPage.module.scss';
 
-/** `/screen/:sessionId` (`#token=`): projector lobby, live board, pause and final table. Read-only, no buttons. */
+/**
+ * `/screen/:sessionId` (`#token=`): projector lobby, live board, pause and final table, or the lesson
+ * deck in place of the lobby or the board while the lecturer shows it. Read-only, no buttons.
+ */
 export function ScreenPage(): ReactElement {
   const vm = useScreenView();
+  if (vm.deckIndex !== null) return <ScreenDeck index={vm.deckIndex} connection={vm.connection} />;
   const notice = vm.notice === null ? null : <ScreenNotice text={vm.notice} />;
   return (
     <div className={styles.page}>

@@ -19,8 +19,10 @@ import ua.nure.neurorobot.infra.error.ApiException;
 import ua.nure.neurorobot.infra.error.ProblemCode;
 import ua.nure.neurorobot.participants.dto.ParticipantDto;
 import ua.nure.neurorobot.participants.service.ParticipantDirectory;
+import ua.nure.neurorobot.sessions.dto.PresentationDto;
 import ua.nure.neurorobot.sessions.dto.SessionSnapshot;
 import ua.nure.neurorobot.sessions.dto.SessionStatus;
+import ua.nure.neurorobot.sessions.service.SessionPresentationService;
 import ua.nure.neurorobot.sessions.service.SessionQuery;
 import ua.nure.neurorobot.sessions.service.SessionViewerAccess;
 import ua.nure.neurorobot.sync.dto.ScreenSessionResponse;
@@ -37,7 +39,9 @@ class DefaultScreenSessionServiceTest {
     private final SessionViewerAccess viewers = mock(SessionViewerAccess.class);
     private final WorldConfigService worlds = mock(WorldConfigService.class);
     private final ParticipantDirectory participants = mock(ParticipantDirectory.class);
-    private final DefaultScreenSessionService service = new DefaultScreenSessionService(sessions, viewers, worlds, participants);
+    private final SessionPresentationService presentations = mock(SessionPresentationService.class);
+    private final DefaultScreenSessionService service =
+            new DefaultScreenSessionService(sessions, viewers, worlds, participants, presentations);
     private final NrPrincipal screen = new ScreenPrincipal(SESSION);
 
     // red when: the viewer check runs after the reads or is skipped, a refusal still reads the session, the title is not
@@ -66,10 +70,37 @@ class DefaultScreenSessionServiceTest {
         SessionViewerAccess strict = mock(SessionViewerAccess.class);
         SessionQuery untouched = mock(SessionQuery.class);
         doThrow(new ApiException(ProblemCode.FORBIDDEN, "not yours")).when(strict).requireViewer(screen, SESSION);
-        DefaultScreenSessionService refusing = new DefaultScreenSessionService(untouched, strict, worlds, participants);
+        DefaultScreenSessionService refusing = new DefaultScreenSessionService(untouched, strict, worlds, participants, presentations);
 
         assertThatThrownBy(() -> refusing.getScreenSession(screen, SESSION)).isInstanceOf(ApiException.class)
                 .extracting(e -> ((ApiException) e).code()).isEqualTo(ProblemCode.FORBIDDEN);
+        verifyNoInteractions(untouched);
+    }
+
+    // red when: the snapshot carries a constant instead of what SessionPresentationService.presentation answers, or the
+    // viewer check runs after the presentation is read
+    @Test
+    void U10_getScreenSession_carriesThePresentationOfTheService_viewerCheckStillFirst() {
+        SessionSnapshot snapshot = new SessionSnapshot(SESSION, "ABC234", SessionStatus.LOBBY, 0, false, null, 0L, "robotics",
+                "1.0.0", null, null, NOW.plusSeconds(7_200), 0L, 0L, NOW);
+        when(sessions.snapshot(SESSION)).thenReturn(snapshot);
+        when(sessions.joinUrl("ABC234")).thenReturn("http://localhost:5173/player/join?code=ABC234");
+        WorldSummaryDto summary = mock(WorldSummaryDto.class);
+        when(summary.title()).thenReturn("Robot Navigation");
+        when(worlds.worldSummary("robotics", "1.0.0")).thenReturn(summary);
+        when(participants.listBySession(SESSION)).thenReturn(Collections.emptyList());
+        when(presentations.presentation(SESSION)).thenReturn(new PresentationDto(4, 9L));
+
+        ScreenSessionResponse response = service.getScreenSession(screen, SESSION);
+
+        assertThat(response.presentation()).isEqualTo(new PresentationDto(4, 9L));
+
+        SessionViewerAccess strict = mock(SessionViewerAccess.class);
+        SessionPresentationService untouched = mock(SessionPresentationService.class);
+        doThrow(new ApiException(ProblemCode.FORBIDDEN, "not yours")).when(strict).requireViewer(screen, SESSION);
+        DefaultScreenSessionService refusing = new DefaultScreenSessionService(sessions, strict, worlds, participants, untouched);
+
+        assertThatThrownBy(() -> refusing.getScreenSession(screen, SESSION)).isInstanceOf(ApiException.class);
         verifyNoInteractions(untouched);
     }
 }

@@ -1,0 +1,6 @@
+// The connection banner over the top edge of the projector's deck; it renders nothing while online.
+.banner {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: var(--z-overlay);
+}

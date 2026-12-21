@@ -1,0 +1,12 @@
+# feature 23 guide-lesson: 90 % lines and branches per file
+# the dictionaries and the two selectors are gated by 19-languages.gate
+src/constants/guideLesson.ts
+src/utils/guideTimer.ts
+src/hooks/useGuideTimer.ts
+src/hooks/useLecturerGuide.ts
+src/components/guide/LessonDeck.tsx
+src/components/admin/LecturerGuide.tsx
+src/pages/guide/LessonGuidePage.tsx
+src/pages/admin/AdminGuidePage.tsx
+src/pages/admin/AdminHomePage.tsx
+src/routes/AdminRoutes.tsx
