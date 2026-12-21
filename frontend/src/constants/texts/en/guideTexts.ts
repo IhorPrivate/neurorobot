@@ -15,7 +15,7 @@ export const GUIDE_TEXTS = {
     podium: 'Three ranking tables: overall, quality and speed.',
     attempts: 'Three scored runs, with the best one marked.',
   },
-  ART_WORDS: { LOOP: ['Set up', 'Train', 'Run', 'Look'], LAYERS: ['Sensors', 'Hidden layer', 'Actions'] },
+  ART_WORDS: { LOOP: ['Set up', 'Train', 'Run', 'Look'], LAYERS: ['Sensors', 'Hidden layer', 'Actions'], ATTEMPT: (n: number): string => `Scored run ${String(n)}` },
   SENSORS: {
     TITLE: 'The robot’s sensors and choices',
     SENSOR: { wall_ahead: 'Wall ahead', goal_left: 'Finish to the left', goal_right: 'Finish to the right' },
@@ -26,7 +26,7 @@ export const GUIDE_TEXTS = {
   },
   TRAINING: {
     TITLE: 'Training the neural network',
-    TRAIN: 'Train',
+    TRAIN: 'Start training',
     RESET: 'Start over',
     EPISODES: (n: number): string => `Episodes: ${String(n)}`,
     SUCCESS: (percent: number): string => `Successes: ${String(percent)} %`,

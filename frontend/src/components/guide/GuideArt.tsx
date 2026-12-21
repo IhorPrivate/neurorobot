@@ -1,7 +1,6 @@
 import type { ReactElement } from 'react';
 
 import { RobotAvatar } from '@/components/robot/RobotAvatar';
-import { ARCHITECT_TEXTS } from '@/constants/architectTexts';
 import { GUIDE_ATTEMPTS_DEMO, GUIDE_ROBOT_AVATAR } from '@/constants/guide';
 import { GUIDE_TEXTS } from '@/constants/guideTexts';
 import { STRATEGY_NAMES } from '@/constants/trainerTexts';
@@ -264,9 +263,9 @@ function PodiumArt(): ReactElement {
 /** Three scored runs; the best one wears a crown. */
 function AttemptsArt(): ReactElement {
   const runs = [
-    { id: 'r1', x: 44, r: 30, best: false, score: GUIDE_ATTEMPTS_DEMO[0] },
+    { id: 'r1', x: 38, r: 30, best: false, score: GUIDE_ATTEMPTS_DEMO[0] },
     { id: 'r2', x: 120, r: 38, best: true, score: GUIDE_ATTEMPTS_DEMO[1] },
-    { id: 'r3', x: 196, r: 30, best: false, score: GUIDE_ATTEMPTS_DEMO[2] },
+    { id: 'r3', x: 202, r: 30, best: false, score: GUIDE_ATTEMPTS_DEMO[2] },
   ] as const;
   return (
     <>
@@ -276,8 +275,8 @@ function AttemptsArt(): ReactElement {
           <text className={styles.word} x={run.x} y="115" textAnchor="middle">
             {formatScore(run.score)}
           </text>
-          <text className={styles.small} x={run.x} y="172" textAnchor="middle">
-            {`${ARCHITECT_TEXTS.RESULT.SCORE} ${String(i + 1)}`}
+          <text className={styles.tiny} x={run.x} y="172" textAnchor="middle">
+            {GUIDE_TEXTS.ART_WORDS.ATTEMPT(i + 1)}
           </text>
         </g>
       ))}
