@@ -163,3 +163,18 @@ describe('eventToAction', () => {
     expect(eventToAction(anEvent('training.progress', 2))?.type).toBe('event/applied');
   });
 });
+
+describe('presentation.updated', () => {
+  // Red when the admin reducer changes on the applied event.
+  it('F07 the admin reducer leaves the state as it was for an applied presentation.updated', () => {
+    const state = loaded();
+    const event = anEvent('presentation.updated', 8, { slideIndex: 3, version: 2 });
+
+    expect(reduceAdmin(state, { type: 'event/applied', event })).toBe(state);
+  });
+
+  // Red when `eventToAction` maps the event to `event/applied` or `session/changed`.
+  it('F28 eventToAction maps presentation.updated to no action', () => {
+    expect(eventToAction(anEvent('presentation.updated', 8, { slideIndex: 3, version: 2 }))).toBeNull();
+  });
+});

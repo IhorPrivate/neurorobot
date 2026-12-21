@@ -284,4 +284,9 @@ describe('playerReducer', () => {
     expect(run([loaded(aPlayerSnapshot())], done).liveTraining?.jobId).toBe('j2');
     expect(run([loaded(aPlayerSnapshot())], training).liveTraining).toBeNull();
   });
+
+  // Red when `presentation.updated` is mapped to `session/changed` (the pupil's session would be rewritten).
+  it('F07 eventToAction maps presentation.updated to no action', () => {
+    expect(eventToAction(anEvent('presentation.updated', 8, { slideIndex: 3, version: 2 }))).toBeNull();
+  });
 });

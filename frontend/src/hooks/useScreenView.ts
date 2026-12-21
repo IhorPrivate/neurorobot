@@ -7,6 +7,7 @@ import type { LeaderboardRowDto, LeaderboardView } from '@/types';
 import type { ConnectionStatus } from '@/types/network';
 import { pupilJoinUrl } from '@/utils/joinLink';
 import {
+  deckIndex,
   deniedMessage,
   headCount,
   pageBoard,
@@ -42,6 +43,8 @@ export interface ScreenViewModel {
   finalPending: boolean;
   /** `syncing` only while nothing was synced yet. */
   connection: { status: ConnectionStatus; syncing: boolean };
+  /** The slide of the lesson deck shown in place of the lobby or the board; null when no presentation is on. */
+  deckIndex: number | null;
 }
 
 /**
@@ -83,5 +86,6 @@ export function useScreenView(): ScreenViewModel {
       phase === 'finished' && leaderboard?.final === true ? winners(leaderboard, SCREEN_WINNERS_MAX) : [],
     finalPending: phase === 'finished' && leaderboard?.final !== true,
     connection: { status: connection.status, syncing: connection.syncing && connection.lastSyncAt === null },
+    deckIndex: deckIndex(phase, screen?.presentation),
   };
 }

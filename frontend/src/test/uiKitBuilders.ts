@@ -332,6 +332,8 @@ function defaultData(type: NeuroRobotEventType, version: number): object {
       return { participantId: 'p1', stateVersion: 1, newBest: false, coinsEarned: 0, walletBalance: 10, stages: [] };
     case 'leaderboard.updated':
       return aBoard({ version: 1 });
+    case 'presentation.updated':
+      return { slideIndex: null, version };
   }
 }
 
