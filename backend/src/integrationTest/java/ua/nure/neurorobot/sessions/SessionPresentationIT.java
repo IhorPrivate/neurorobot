@@ -336,4 +336,81 @@ class SessionPresentationIT extends SessionItSupport {
         }
         throw new AssertionError("no 429 within " + 3 * AUTHENTICATED_PER_MINUTE + " requests");
     }
+
+    // red when: the read answers a constant, drops the slide or the version, or is not mapped
+    @Test
+    void I11_getPresentation_owner_answers200WithSlideAndVersion() throws Exception {
+        Created session = newSession();
+        ok(adminPost(path(session.id()), body(UUID.randomUUID(), 0, 3)));
+
+        Json answer = ok(adminGet(path(session.id())));
+
+        assertThat(answer.get("slideIndex").number()).isEqualTo(3);
+        assertThat(answer.get("version").number()).isEqualTo(1);
+    }
+
+    // red when: the owner check is removed from ownedPresentation
+    @Test
+    void I12_getPresentation_anotherTeacher_is403Forbidden() throws Exception {
+        Created session = newSession();
+
+        problem(adminGet(newAdmin(), path(session.id())), 403, "FORBIDDEN");
+    }
+
+    // red when: the admin routes also read the screen cookie (rolesFor returns the screen role first), so that a screen
+    // cookie alone becomes a principal and the answer is 403 instead of 401, or the route is open without a cookie
+    @Test
+    void I13_getPresentation_noCookieAndScreenCookieAlone_are401Unauthenticated() throws Exception {
+        Created session = newSession();
+
+        problem(get(path(session.id())), 401, "UNAUTHENTICATED");
+        HttpResponse<String> byScreenCookie = http.send(HttpRequest.newBuilder(uri(path(session.id())))
+                .header("Cookie", "nr_screen=" + session.screenToken()).GET().build(), HttpResponse.BodyHandlers.ofString());
+        problem(byScreenCookie, 401, "UNAUTHENTICATED");
+    }
+
+    // red when: the screen cookie of another session blocks the admin cookie (the route reads the wrong role first or
+    // refuses the pair): the lecturer's remote then cannot read its own presentation
+    @Test
+    void I14_getPresentation_adminCookieWithTheScreenCookieOfAnotherSession_is200() throws Exception {
+        Created session = newSession();
+        ok(adminPost(path(session.id()), body(UUID.randomUUID(), 0, 5)));
+        Created earlier = newSession(newAdmin());
+        HttpRequest request = HttpRequest.newBuilder(uri(path(session.id())))
+                .header("Cookie", "nr_admin=" + admin.token() + "; nr_screen=" + earlier.screenToken()).GET().build();
+
+        Json answer = ok(http.send(request, HttpResponse.BodyHandlers.ofString()));
+
+        assertThat(answer.get("slideIndex").number()).isEqualTo(5);
+        assertThat(answer.get("version").number()).isEqualTo(1);
+    }
+
+    // red when: the owner check runs before the lookup, or an unknown session answers 200
+    @Test
+    void I15_getPresentation_unknownSession_is404SessionNotFound() throws Exception {
+        problem(adminGet(path(UUID.randomUUID())), 404, "SESSION_NOT_FOUND");
+    }
+
+    // red when: the read ignores the status (a finished or cancelled session still shows its slide)
+    @Test
+    void I16_getPresentation_finishedAndCancelledSessions_nullSlideStoredVersion() throws Exception {
+        Created finished = newSession();
+        run(finished.id(), "start", 0);
+        ok(adminPost(path(finished.id()), body(UUID.randomUUID(), 0, 4)));
+        run(finished.id(), "finish", 1);
+
+        Json afterFinish = ok(adminGet(path(finished.id())));
+
+        assertThat(afterFinish.get("slideIndex").isNull()).isTrue();
+        assertThat(afterFinish.get("version").number()).isEqualTo(1);
+
+        Created cancelled = newSession();
+        ok(adminPost(path(cancelled.id()), body(UUID.randomUUID(), 0, 2)));
+        ok(command(admin, cancelled.id(), "cancel", 0));
+
+        Json afterCancel = ok(adminGet(path(cancelled.id())));
+
+        assertThat(afterCancel.get("slideIndex").isNull()).isTrue();
+        assertThat(afterCancel.get("version").number()).isEqualTo(1);
+    }
 }

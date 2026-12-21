@@ -122,16 +122,18 @@ class DefaultSessionPresentationServiceTest {
         assertThat(message.getValue().data()).isEqualTo(new PresentationDto(null, 5L));
     }
 
-    // red when: the replay answers replayed = false, saves or publishes again, or the replay is refused for a FINISHED session
+    // red when: the replay answers replayed = false, saves or publishes again, is refused for a FINISHED session, or answers the
+    // stored slide of a FINISHED or CANCELLED session instead of null
     @Test
     void U04_setPresentation_storedCommandIdSameSlideAndExpectedVersionMinusOne_replaysStoredValues_alsoWhenFinished() {
-        for (SessionStatus status : new SessionStatus[] {SessionStatus.ACTIVE, SessionStatus.FINISHED}) {
+        for (SessionStatus status : new SessionStatus[] {SessionStatus.ACTIVE, SessionStatus.FINISHED, SessionStatus.CANCELLED}) {
             held(session(status, 3, 1, STORED, 0));
 
             PresentationOutcome outcome = service.setPresentation(ADMIN, SESSION, request(STORED, 0, 3));
 
+            Integer shown = status == SessionStatus.ACTIVE ? 3 : null;
             assertThat(outcome.replayed()).as(status.name()).isTrue();
-            assertThat(outcome.presentation()).isEqualTo(new PresentationDto(3, 1L));
+            assertThat(outcome.presentation()).as(status.name()).isEqualTo(new PresentationDto(shown, 1L));
         }
         assertUntouched();
     }
@@ -212,5 +214,41 @@ class DefaultSessionPresentationServiceTest {
         assertThat(finished).isEqualTo(new PresentationDto(null, 6L));
         assertThat(cancelled).isEqualTo(new PresentationDto(null, 6L));
         assertThat(none.code()).isEqualTo(ProblemCode.SESSION_NOT_FOUND);
+    }
+
+    // red when: ownedPresentation answers a constant instead of the stored slide and version
+    @Test
+    void U11_ownedPresentation_owner_getsStoredSlideAndVersion_forLobbyAndActive() {
+        when(sessions.findById(SESSION)).thenReturn(Optional.of(session(SessionStatus.LOBBY, 2, 6, STORED, 0)));
+        PresentationDto lobby = service.ownedPresentation(ADMIN, SESSION);
+        when(sessions.findById(SESSION)).thenReturn(Optional.of(session(SessionStatus.ACTIVE, 7, 8, STORED, 0)));
+        PresentationDto active = service.ownedPresentation(ADMIN, SESSION);
+
+        assertThat(lobby).isEqualTo(new PresentationDto(2, 6L));
+        assertThat(active).isEqualTo(new PresentationDto(7, 8L));
+    }
+
+    // red when: the owner check is removed from ownedPresentation, or it runs before the lookup
+    @Test
+    void U12_ownedPresentation_unknownSessionIsNotFound_anotherAdminIsForbidden() {
+        when(sessions.findById(SESSION)).thenReturn(Optional.empty());
+        ApiException unknown = thrown(() -> service.ownedPresentation(ADMIN, SESSION));
+        when(sessions.findById(SESSION)).thenReturn(Optional.of(session(SessionStatus.ACTIVE, 2, 6, STORED, 0)));
+        ApiException foreign = thrown(() -> service.ownedPresentation(OTHER_ADMIN, SESSION));
+
+        assertThat(unknown.code()).isEqualTo(ProblemCode.SESSION_NOT_FOUND);
+        assertThat(foreign.code()).isEqualTo(ProblemCode.FORBIDDEN);
+    }
+
+    // red when: the shared status rule is not applied to the owner's read (a finished or cancelled session shows its slide)
+    @Test
+    void U13_ownedPresentation_finishedAndCancelled_nullSlideStoredVersion() {
+        when(sessions.findById(SESSION)).thenReturn(Optional.of(session(SessionStatus.FINISHED, 2, 6, STORED, 0)));
+        PresentationDto finished = service.ownedPresentation(ADMIN, SESSION);
+        when(sessions.findById(SESSION)).thenReturn(Optional.of(session(SessionStatus.CANCELLED, 2, 6, STORED, 0)));
+        PresentationDto cancelled = service.ownedPresentation(ADMIN, SESSION);
+
+        assertThat(finished).isEqualTo(new PresentationDto(null, 6L));
+        assertThat(cancelled).isEqualTo(new PresentationDto(null, 6L));
     }
 }

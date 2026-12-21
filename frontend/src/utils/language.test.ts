@@ -141,3 +141,25 @@ describe('switchLanguage', () => {
     expect(replace).toHaveBeenCalledExactlyOnceWith('https://h/y?lang=en');
   });
 });
+
+describe('pageNavigation', () => {
+  // Red when `replace` goes back to `location.replace(url)`: the new document starts with an empty `history.state`, and the guide loses its way back.
+  it('P24 pageNavigation.replace keeps history.state, sets the URL and then reloads', () => {
+    const state = { usr: { from: '/player/join?code=ABCD23' }, key: 'k', idx: 0 };
+    window.history.replaceState(state, '', '/guide#2');
+    const order: string[] = [];
+    const replaceState = vi.spyOn(window.history, 'replaceState').mockImplementation(() => {
+      order.push('replaceState');
+    });
+    const reload = vi.fn(() => {
+      order.push('reload');
+    });
+    vi.stubGlobal('location', { reload });
+
+    pageNavigation.replace('http://localhost:3000/guide?lang=en#2');
+
+    expect(replaceState).toHaveBeenCalledExactlyOnceWith(state, '', 'http://localhost:3000/guide?lang=en#2');
+    expect(reload).toHaveBeenCalledOnce();
+    expect(order).toEqual(['replaceState', 'reload']);
+  });
+});

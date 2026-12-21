@@ -3,7 +3,7 @@ import { devices, type Browser, type BrowserContext, type Page, type WebSocketRo
 import { expectStatus } from '../../fixtures/api';
 import type { TeacherApi } from '../../fixtures/teacher';
 import { expect, test } from '../../fixtures/roles';
-import { GuideRemotePanel, REMOTE_TOGGLE_UK } from '../../pages/GuideRemotePanel';
+import { GuideRemotePanel, REMOTE_STATUS_UK, REMOTE_TOGGLE_UK } from '../../pages/GuideRemotePanel';
 import { LecturerGuidePage } from '../../pages/LecturerGuidePage';
 import { PlayPage } from '../../pages/PlayPage';
 import { ScreenPage } from '../../pages/ScreenPage';
@@ -26,6 +26,28 @@ async function openLecturer(browser: Browser, teacherApi: TeacherApi): Promise<{
   return { context, page };
 }
 
+/**
+ * Starts to wait for the answer of the remote's command that carries `slideIndex`; the returned function ends the wait once the
+ * panel has processed it (the response is finished and one frame has passed). The panel ignores a press of the toggle while a
+ * follow is in flight, and that flight has no sign in the page (the status line stays "on"), so a press must wait for it.
+ */
+function commandAnswered(page: Page, slideIndex: number | null): () => Promise<void> {
+  const answer = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname.endsWith('/presentation') &&
+      (response.request().postDataJSON() as { slideIndex: number | null }).slideIndex === slideIndex,
+  );
+  return async () => {
+    await (await answer).finished();
+    await page.evaluate(() => new Promise<void>((resolve) => {
+      requestAnimationFrame(() => {
+        resolve();
+      });
+    }));
+  };
+}
+
 test.describe('A24-1 the lecturer turns the deck on and flips it', () => {
   test.use({ sessionStage: 0, pupilCount: 1 });
 
@@ -39,31 +61,41 @@ test.describe('A24-1 the lecturer turns the deck on and flips it', () => {
       const [pupilPage] = pupils;
       if (pupilPage === undefined) throw new Error('no pupil');
       const lobby = new PlayPage(pupilPage);
+      // every answered `GET /player/me/snapshot` of the pupil's page, counted from before the page opens
       const snapshots: string[] = [];
+      pupilPage.on('response', (response) => {
+        if (response.request().method() === 'GET' && new URL(response.url()).pathname.endsWith('/player/me/snapshot')) snapshots.push(response.url());
+      });
       const lecturerView = await openLecturer(browser, teacherApi);
       try {
         const remote = new GuideRemotePanel(lecturerView.page);
 
-        await test.step('the projector shows the QR code, the pupil its lobby', async () => {
+        let settled = 0;
+        await test.step('the projector shows the QR code, the pupil its lobby and has settled', async () => {
           await expect(screen.qrCode()).toBeVisible();
           await lobby.open();
           await expect(lobby.lobbyHeading()).toBeVisible();
-          pupilPage.on('request', (request) => {
-            if (new URL(request.url()).pathname.endsWith('/player/me/snapshot')) snapshots.push(request.url());
-          });
+          // the page loads its snapshot, then fetches it once more when its socket turns online: both are answered before the count starts
+          await expect.poll(() => snapshots.length, { timeout: WAIT.live }).toBeGreaterThanOrEqual(2);
+          settled = snapshots.length;
         });
 
         await test.step('the lecturer turns the deck on: 1 / 13 within the budget', async () => {
           await expect(remote.panel()).toHaveAttribute('data-state', 'off');
+          await expect(remote.status()).toHaveText(REMOTE_STATUS_UK.off);
+          await expect(remote.toggle()).toHaveText(REMOTE_TOGGLE_UK.on);
           const { ms } = await measure('the deck on the projector', async () => {
             await remote.toggle().click();
             await expect(screen.deckPosition()).toHaveText('1 / 13', { timeout: WAIT.live });
           });
           expect(ms, 'budget of the live update').toBeLessThanOrEqual(WAIT.live);
+          // the lecturer's own answer: the panel has left "sending" before the keys are pressed
           await expect(remote.toggle()).toHaveText(REMOTE_TOGGLE_UK.off);
+          await expect(remote.status()).toHaveText(REMOTE_STATUS_UK.on);
         });
 
         await test.step('two ArrowRight: 3 / 13 within the budget', async () => {
+          const answered = commandAnswered(lecturerView.page, 2);
           const { ms } = await measure('two slides on the projector', async () => {
             await remote.next();
             await remote.next();
@@ -71,11 +103,12 @@ test.describe('A24-1 the lecturer turns the deck on and flips it', () => {
           });
           expect(ms, 'budget of the live update').toBeLessThanOrEqual(WAIT.live);
           await expect(remote.panel()).toHaveAttribute('data-state', 'on');
+          await answered();
         });
 
         await test.step('the pupil keeps its lobby and fetched no snapshot', async () => {
           await expect(lobby.lobbyHeading()).toBeVisible();
-          expect(snapshots).toHaveLength(0);
+          expect(snapshots).toHaveLength(settled);
         });
 
         await test.step('off: the QR code is back within the budget, no deck', async () => {
@@ -86,6 +119,7 @@ test.describe('A24-1 the lecturer turns the deck on and flips it', () => {
           expect(ms, 'budget of the live update').toBeLessThanOrEqual(WAIT.live);
           await expect(screen.deck()).toHaveCount(0);
           await expect(remote.panel()).toHaveAttribute('data-state', 'off');
+          await expect(remote.status()).toHaveText(REMOTE_STATUS_UK.off);
         });
       } finally {
         await lecturerView.context.close();
@@ -123,6 +157,7 @@ test.describe('A24-2 reload, a lost connection and the end of the session', () =
           await expect(remote.panel()).toHaveAttribute('data-state', 'off');
           await remote.toggle().click();
           await expect(screen.deckPosition()).toHaveText('1 / 13', { timeout: WAIT.live });
+          await expect(remote.toggle()).toHaveText(REMOTE_TOGGLE_UK.off);
           await remote.next();
           await expect(screen.deckPosition()).toHaveText('2 / 13', { timeout: WAIT.live });
         });

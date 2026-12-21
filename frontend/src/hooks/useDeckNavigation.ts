@@ -2,7 +2,7 @@ import { type PointerEvent, useCallback, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { ROUTES } from '@/constants/routes';
-import { guideExitPath, keyStep, slideIndexOfHash, swipeStep } from '@/utils/guideDeck';
+import { clampIndex, guideExitPath, keyStep, slideIndexOfHash, swipeStep } from '@/utils/guideDeck';
 
 /** Pointer handlers that turn a horizontal swipe into a slide step; spread on the deck root. */
 export interface DeckGestures {
@@ -48,13 +48,20 @@ export function useDeckNavigation(count: number, exitFallback: string = ROUTES.R
   const { pathname, search } = location;
   const state: unknown = location.state;
 
+  // The index of the last navigation, ahead of the render: keys and swipes that come before the re-render step from it, not from a stale `index`.
+  const latest = useRef(index);
+  useEffect(() => {
+    latest.current = index;
+  }, [index]);
+
   const onIndexChange = useCallback(
     (next: number) => {
-      const target = Math.max(0, Math.min(next, count - 1));
-      if (target === index) return;
+      const target = clampIndex(next, count);
+      if (target === latest.current) return;
+      latest.current = target;
       void navigate({ pathname, search, hash: `#${String(target + 1)}` }, { replace: true, state });
     },
-    [count, index, navigate, pathname, search, state],
+    [count, navigate, pathname, search, state],
   );
 
   useEffect(() => {
@@ -65,13 +72,13 @@ export function useDeckNavigation(count: number, exitFallback: string = ROUTES.R
       event.preventDefault();
       if (step === 'first') onIndexChange(0);
       else if (step === 'last') onIndexChange(count - 1);
-      else onIndexChange(index + step);
+      else onIndexChange(latest.current + step);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [count, index, onIndexChange]);
+  }, [count, onIndexChange]);
 
   const start = useRef<{ x: number; y: number } | null>(null);
   const onPointerDown = useCallback((e: PointerEvent<HTMLElement>) => {
@@ -84,9 +91,9 @@ export function useDeckNavigation(count: number, exitFallback: string = ROUTES.R
       start.current = null;
       if (from === null) return;
       const step = swipeStep(e.clientX - from.x, e.clientY - from.y);
-      if (step !== 0) onIndexChange(index + step);
+      if (step !== 0) onIndexChange(latest.current + step);
     },
-    [index, onIndexChange],
+    [onIndexChange],
   );
   const onPointerCancel = useCallback(() => {
     start.current = null;

@@ -103,6 +103,13 @@ describe('AdminGuidePage', () => {
     await user.keyboard('{ArrowRight}{ArrowRight}');
     expect(screen.getByRole('heading', { level: 1, name: titleOf(3) })).toBeInTheDocument();
     expectNote('sensors');
+    for (let index = 4; index < COUNT; index += 1) {
+      await user.click(screen.getByRole('button', { name: GUIDE_TEXTS.DECK.NEXT }));
+      expect(screen.getByRole('heading', { level: 1, name: titleOf(index) }), `slide ${String(index + 1)}`).toBeInTheDocument();
+      expectNote(idOf(index));
+    }
+    for (let index = COUNT - 1; index > 3; index -= 1) await user.click(screen.getByRole('button', { name: GUIDE_TEXTS.DECK.PREV }));
+    expectNote('sensors');
     expectTimes(formatClock(0), formatClock(0), budgetOf(3));
 
     expect(screen.getByRole('tab', { name: VIEW.TAB_NOTES })).toHaveAttribute('aria-selected', 'true');
@@ -225,11 +232,98 @@ describe('AdminGuidePage', () => {
       for (const child of parent.children) if (!child.contains(layer)) siblings.push(child);
     }
     expect(siblings.length, 'the layer has siblings (the frame header)').toBeGreaterThan(0);
+    const frameHeaders = [...document.querySelectorAll('header')].filter((header) => !layer.contains(header));
+    expect(frameHeaders.length, 'the frame has a header').toBeGreaterThan(0);
+    for (const header of frameHeaders) expect(header.closest('[inert]'), 'the frame header is inert').not.toBeNull();
     for (const sibling of siblings) expect(sibling, sibling.tagName).toHaveAttribute('inert');
     for (let node: Element | null = layer; node !== null; node = node.parentElement) expect(node, 'the layer and its ancestors').not.toHaveAttribute('inert');
 
     await user.keyboard('{Escape}');
     expect(await screen.findByRole('heading', { name: ADMIN_TEXTS.PANEL.NEW_SESSION })).toBeInTheDocument();
     expect(document.querySelectorAll('[inert]')).toHaveLength(0);
+  });
+
+  // Red when the panel is not put back at its top for a new slide or tab (`scrollTop` stays 120 after «Далі», after «Слайд» or after «Нотатки»).
+  it('L29 the tab panel is back at its top after Далі, after a tab switch and after the way back', async () => {
+    const user = userEvent.setup();
+    renderAdmin('/admin/guide');
+    await screen.findByRole('heading', { level: 1, name: titleOf(0) });
+    const panel = screen.getByRole('tabpanel');
+    let top = 0;
+    Object.defineProperty(panel, 'scrollTop', { configurable: true, get: () => top, set: (value: number) => { top = value; } });
+
+    top = 120;
+    await user.click(screen.getByRole('button', { name: GUIDE_TEXTS.DECK.NEXT }));
+    expect(screen.getByRole('tabpanel'), 'the panel is the same node').toBe(panel);
+    expect(top, 'after «Далі»').toBe(0);
+
+    top = 120;
+    await user.click(screen.getByRole('tab', { name: VIEW.TAB_SLIDE }));
+    expect(top, 'after the tab «Слайд»').toBe(0);
+
+    top = 120;
+    await user.click(screen.getByRole('button', { name: GUIDE_TEXTS.DECK.NEXT }));
+    expect(top, 'after «Далі» on the slide tab').toBe(0);
+
+    top = 120;
+    await user.click(screen.getByRole('tab', { name: VIEW.TAB_NOTES }));
+    expect(top, 'after the tab «Нотатки»').toBe(0);
+  });
+
+  // Red when ArrowLeft / ArrowRight in the tablist also turn the deck, when they do not switch the tab, do not wrap, do not move the focus with the tab, or when
+  // elsewhere (the exit link) the arrows stop stepping the deck.
+  it('L30 in the tablist ArrowLeft and ArrowRight switch the tabs with wrap and keep the slide; elsewhere they step the deck', async () => {
+    const user = userEvent.setup();
+    renderAdmin('/admin/guide');
+    await screen.findByRole('heading', { level: 1, name: titleOf(0) });
+    const notesTab = screen.getByRole('tab', { name: VIEW.TAB_NOTES });
+    const slideTab = screen.getByRole('tab', { name: VIEW.TAB_SLIDE });
+    const position = screen.getByTestId('guide-position');
+
+    act(() => { notesTab.focus(); });
+    await user.keyboard('{ArrowRight}');
+    expect(slideTab).toHaveAttribute('aria-selected', 'true');
+    expect(slideTab).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    expect(notesTab, 'ArrowRight wraps to the first tab').toHaveAttribute('aria-selected', 'true');
+    expect(notesTab).toHaveFocus();
+    await user.keyboard('{ArrowLeft}');
+    expect(slideTab, 'ArrowLeft wraps to the last tab').toHaveAttribute('aria-selected', 'true');
+    expect(slideTab).toHaveFocus();
+    expect(position, 'the tab keys never turn the deck').toHaveTextContent(`1 / ${String(COUNT)}`);
+
+    for (const keys of ['{Control>}{ArrowRight}{/Control}', '{Alt>}{ArrowLeft}{/Alt}', '{Meta>}{ArrowRight}{/Meta}', '{ArrowDown}', 'a']) {
+      await user.keyboard(keys);
+      expect(slideTab, `${keys} leaves the tab alone`).toHaveAttribute('aria-selected', 'true');
+      expect(slideTab).toHaveFocus();
+    }
+
+    act(() => { screen.getByRole('link', { name: GUIDE_LESSON_TEXTS.EXIT }).focus(); });
+    await user.keyboard('{ArrowRight}');
+    expect(position, 'the arrows outside the tablist step the deck').toHaveTextContent(`2 / ${String(COUNT)}`);
+    await user.keyboard('{ArrowLeft}');
+    expect(position).toHaveTextContent(`1 / ${String(COUNT)}`);
+  });
+
+  // Red when the position text is read out (`aria-label` or no `aria-hidden`), when the live region is missing, doubled or not the status of the slide, or when the
+  // tab «Слайд» leaves two level-1 headings in the accessibility tree.
+  it('L32 one announcement with the slide number and title; the position is hidden; one accessible h1 on both tabs', async () => {
+    const user = userEvent.setup();
+    renderAdmin('/admin/guide');
+    await screen.findByRole('heading', { level: 1, name: titleOf(0) });
+
+    const position = screen.getByTestId('guide-position');
+    expect(position).toHaveAttribute('aria-hidden', 'true');
+    expect(position).not.toHaveAttribute('aria-label');
+    const announce = screen.getByTestId('guide-announce');
+    expect(announce).toHaveAttribute('role', 'status');
+    expect(announce).toHaveTextContent(`${GUIDE_TEXTS.DECK.POSITION(1, COUNT)}. ${titleOf(0)}`);
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+
+    await user.click(screen.getByRole('tab', { name: VIEW.TAB_SLIDE }));
+    await user.click(screen.getByRole('button', { name: GUIDE_TEXTS.DECK.NEXT }));
+    expect(screen.getAllByRole('heading', { level: 1 }), 'one h1 on the tab «Слайд»').toHaveLength(1);
+    expect(screen.getAllByTestId('guide-announce')).toHaveLength(1);
+    expect(screen.getByTestId('guide-announce')).toHaveTextContent(`${GUIDE_TEXTS.DECK.POSITION(2, COUNT)}. ${titleOf(1)}`);
   });
 });

@@ -7,7 +7,7 @@ export const GUIDE_TEXTS = {
   ART: {
     robot: 'A robot that drives across the map, cell by cell.',
     join: 'A phone with a QR code and a lesson code.',
-    loop: 'The game cycle of four steps, in a ring.',
+    loop: 'The game cycle in a ring: set up, train, run, look.',
     layers: 'Sensors, a hidden layer and actions of the neural network.',
     architectures: 'Three networks: no hidden layer, 2 neurons and 3 neurons.',
     map: 'The map: start, finish, a wall, a danger zone and a bonus.',
@@ -37,8 +37,10 @@ export const GUIDE_TEXTS = {
     TITLE: 'How the score is counted',
     COLLISIONS: 'Collisions',
     STEPS: 'Steps',
-    LESS: (what: string): string => `Fewer: ${what}`,
-    MORE: (what: string): string => `More: ${what}`,
+    STEPPER: {
+      collisions: { less: 'Fewer collisions', more: 'More collisions' },
+      steps: { less: 'Fewer steps', more: 'More steps' },
+    },
     FORMULA: 'Score = half quality + half speed',
   },
 } as const satisfies TextShape<typeof UK>;

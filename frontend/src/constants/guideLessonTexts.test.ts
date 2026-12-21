@@ -5,8 +5,10 @@ import { CURRENCY, STAGE_TITLES } from './playerTexts';
 import { STRATEGY_NAMES } from './trainerTexts';
 import * as en from './texts/en/guideLessonTexts';
 import * as enPlayer from './texts/en/playerTexts';
+import * as enUi from './texts/en/uiTexts';
 import * as enTrainer from './texts/en/trainerTexts';
 import * as uk from './texts/uk/guideLessonTexts';
+import * as ukUi from './texts/uk/uiTexts';
 
 /** Longest texts of a slide and of the deck, in characters (plan of feature 23, section 5). */
 const LIMITS = { TITLE: 32, LEAD: 90, POINT: 34, HINT: 40, DECK_LABEL: 40, EXIT: 12 } as const;
@@ -72,5 +74,15 @@ describe('guide lesson dictionaries', () => {
 
     expect(textOf(uk.GUIDE_LESSON_TEXTS)).not.toMatch(/програ(в|ла|ли|єш)|поразк|провал/i);
     expect(textOf(en.GUIDE_LESSON_TEXTS)).not.toMatch(/\byou (lost|lose)\b|game over|\bfail(ed|ure)?\b/i);
+  });
+
+  // Red when the Ukrainian rules slide says the scored runs are for the whole game (no «на рівні»), when the English slide calls the score «points», or when the
+  // rating slide names a table that the board does not have («Overall rating» for «Overall»).
+  it('L02 the rules slide says per level, the score slide says score, the rating slide names the board table by its key', () => {
+    expect(uk.GUIDE_LESSON_TEXTS.SLIDES.loop.POINTS[1], 'uk: the scored runs are per level').toMatch(/рівні/);
+    expect(en.GUIDE_LESSON_TEXTS.SLIDES.loop.POINTS[1], 'en: the scored runs are per level').toMatch(/\beach\b/);
+    expect(en.GUIDE_LESSON_TEXTS.SLIDES.score.TITLE).not.toMatch(/points/i);
+    expect(uk.GUIDE_LESSON_TEXTS.SLIDES.rating.POINTS[0]).toBe(ukUi.UI_TEXTS.BOARD.OVERALL);
+    expect(en.GUIDE_LESSON_TEXTS.SLIDES.rating.POINTS[0]).toBe(enUi.UI_TEXTS.BOARD.OVERALL);
   });
 });

@@ -15,6 +15,7 @@ import {
 } from '@/services/sessionService';
 import type { ScreenTokenResponse, SessionSnapshot } from '@/types';
 import { isUnauthorised } from '@/utils/adminProblems';
+import { delay } from '@/utils/commandRetry';
 
 /** Result of `useSessionControl`. */
 export interface UseSessionControlResult {
@@ -35,13 +36,6 @@ type CommandKind = 'start' | 'pause' | 'resume' | 'unlock' | 'finish' | 'cancel'
 interface KeptCommand {
   id: string;
   intent: string;
-}
-
-/** Waits; the one place the retry delay is spent. */
-function pause(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
 }
 
 /**
@@ -105,7 +99,7 @@ export function useSessionControl(sessionId: string): UseSessionControlResult {
           session = await send(commandId, version, body);
         } catch (failure) {
           if (isApiProblem(failure)) throw failure;
-          await pause(COMMAND_RETRY_DELAY_MS);
+          await delay(COMMAND_RETRY_DELAY_MS);
           session = await send(commandId, version, body);
         }
         commandIds.current.delete(kind);

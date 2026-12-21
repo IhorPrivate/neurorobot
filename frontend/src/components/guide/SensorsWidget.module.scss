@@ -149,6 +149,7 @@
 }
 
 .weight {
+  position: relative;
   display: inline-flex;
   gap: 0.15em;
   align-items: center;
@@ -177,6 +178,10 @@
   &[data-active='true'][data-sign='negative'] {
     color: var(--guide-negative);
   }
+}
+
+.hidden {
+  @include m.visually-hidden;
 }
 
 .score {

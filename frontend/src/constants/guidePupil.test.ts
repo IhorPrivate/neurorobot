@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { PUPIL_GUIDE_SECONDS_MAX, PUPIL_GUIDE_SLIDES } from './guidePupil';
+import { PUPIL_GUIDE_SLIDES } from './guidePupil';
 import { GUIDE_PUPIL_TEXTS } from './guidePupilTexts';
 
 const IDS = ['goal', 'sensors', 'architect', 'trainer', 'score', 'start'] as const;
 
 describe('PUPIL_GUIDE_SLIDES', () => {
   // Red when a seventh slide is added, an id, accent or visual changes, a text is not the one of its id, or `seconds` stops adding up to 180 (a longer guide).
-  it('P01 six slides in the order of the contract, accents and visuals as agreed, 180 seconds in all, each text from the dictionary', () => {
+  it('P01 six slides in the order of the contract, accents and visuals as agreed, 180 seconds in all (a longer guide turns it red), each text from the dictionary', () => {
     expect(PUPIL_GUIDE_SLIDES.map((slide) => slide.id)).toEqual(IDS);
     expect(new Set(PUPIL_GUIDE_SLIDES.map((slide) => slide.id)).size).toBe(IDS.length);
     expect(PUPIL_GUIDE_SLIDES.map((slide) => [slide.accent, slide.visual, slide.seconds])).toEqual([
@@ -24,7 +24,6 @@ describe('PUPIL_GUIDE_SLIDES', () => {
     }
     const total = PUPIL_GUIDE_SLIDES.reduce((sum, slide) => sum + slide.seconds, 0);
     expect(total).toBe(180);
-    expect(total).toBeLessThanOrEqual(PUPIL_GUIDE_SECONDS_MAX);
     for (const slide of PUPIL_GUIDE_SLIDES) {
       expect(slide.text, slide.id).toBe(GUIDE_PUPIL_TEXTS.SLIDES[slide.id as (typeof IDS)[number]]);
     }

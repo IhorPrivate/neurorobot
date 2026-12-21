@@ -118,6 +118,11 @@ export class LecturerGuidePage {
     return this.page.getByRole('button', { name: this.t.start });
   }
 
+  /** The button that resets the timer. */
+  reset(): Locator {
+    return this.page.getByRole('button', { name: this.t.reset });
+  }
+
   /** The exit link «Закрити» / «Close» in the top row. */
   exit(): Locator {
     return this.page.getByRole('link', { name: this.t.exit });

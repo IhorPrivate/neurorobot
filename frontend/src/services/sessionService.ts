@@ -146,6 +146,20 @@ export async function getAdminDashboard(sessionId: string): Promise<AdminDashboa
 }
 
 /**
+ * `GET /admin/sessions/{sessionId}/presentation` (operation `getPresentation`).
+ * The presentation on the projector of the teacher's own session, read with the admin cookie (a
+ * projector cookie of another session on the same device does not matter here).
+ *
+ * @param sessionId - id of the session
+ * @returns the presentation; `slideIndex` null when it is off
+ * @throws ApiProblem `FORBIDDEN` (403), `SESSION_NOT_FOUND` (404), `UNAUTHENTICATED` (401)
+ */
+export async function getPresentation(sessionId: string): Promise<PresentationDto> {
+  const response = await http.get<PresentationDto>(`/admin/sessions/${encodeURIComponent(sessionId)}/presentation`);
+  return response.data;
+}
+
+/**
  * `POST /admin/sessions/{sessionId}/presentation` (operation `setPresentation`).
  * Shows a slide of the lesson deck on the projector of the session, or takes the deck off; the
  * session version does not change.

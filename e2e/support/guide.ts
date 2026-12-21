@@ -15,32 +15,70 @@ export async function settleAnimations(page: Page): Promise<void> {
   });
 }
 
+/** Options of {@link expectDeckFits}. */
+export interface DeckFitOptions {
+  /** The deck has the bottom bar with two controls (default); `false` is for a deck without controls, such as the projector's, and then the bar must be absent. */
+  controls?: boolean;
+}
+
 /**
  * The deck fits one screen: the document scrolls in neither direction; `main` and the slide neither scroll nor clip; nothing of the
- * slide leaves `main`; title, visual and the bottom buttons lie inside the viewport. Waits first for the finite animations (the
- * slide's entrance transform would show as a 2 px overflow at 390x844).
+ * slide leaves `main` or the viewport; the visual holds its own content; title, visual and the bottom buttons lie inside the viewport
+ * and their text is not clipped. Waits first for the finite animations (the slide's entrance transform would show as a 2 px overflow
+ * at 390x844).
+ *
+ * @param page - the page with the deck
+ * @param options - `{ controls: false }` for a deck without the bottom bar (default: with it)
  */
-export async function expectDeckFits(page: Page): Promise<void> {
+export async function expectDeckFits(page: Page, { controls = true }: DeckFitOptions = {}): Promise<void> {
   await expect(page.getByTestId('guide-slide')).toBeVisible();
   await settleAnimations(page);
   const facts = await page.evaluate(() => {
     const root = document.documentElement;
     const main = document.querySelector('main');
     const mainBox = main?.getBoundingClientRect();
-    const outside = [...(main?.querySelectorAll('[data-testid="guide-slide"] *') ?? [])].filter((element) => {
+    const view = { width: window.innerWidth, height: window.innerHeight };
+    const label = (element: Element): string => `${element.tagName.toLowerCase()}[${element.getAttribute('data-testid') ?? ''}]`;
+    const shown = (element: Element): boolean => {
       const box = element.getBoundingClientRect();
-      if (mainBox === undefined || (box.width === 0 && box.height === 0)) return false;
-      return box.bottom > mainBox.bottom + 0.5 || box.right > mainBox.right + 0.5 || box.left < mainBox.left - 0.5 || box.top < mainBox.top - 0.5;
-    });
+      return box.width !== 0 || box.height !== 0;
+    };
+    const leaves = (box: DOMRect, bounds: { left: number; top: number; right: number; bottom: number }): boolean =>
+      box.bottom > bounds.bottom + 0.5 || box.right > bounds.right + 0.5 || box.left < bounds.left - 0.5 || box.top < bounds.top - 0.5;
+    const viewport = { left: 0, top: 0, right: view.width, bottom: view.height };
+    const inSlide = [...document.querySelectorAll('[data-testid="guide-slide"] *')].filter(shown);
+    const visual = document.querySelector('[data-testid="guide-visual"]');
+    const visualBox = visual?.getBoundingClientRect();
+    const bar = document.querySelector('nav');
+    const barParts = bar === null ? [] : [...bar.querySelectorAll('button, a')];
     return {
       pageY: root.scrollHeight - root.clientHeight,
       pageX: root.scrollWidth - root.clientWidth,
       mainY: main === null ? -1 : main.scrollHeight - main.clientHeight,
       mainX: main === null ? -1 : main.scrollWidth - main.clientWidth,
-      outside: outside.map((element) => `${element.tagName.toLowerCase()}[${element.getAttribute('data-testid') ?? ''}]`),
+      outsideMain: inSlide.filter((element) => mainBox !== undefined && leaves(element.getBoundingClientRect(), mainBox)).map(label),
+      outsideViewport: inSlide.filter((element) => leaves(element.getBoundingClientRect(), viewport)).map(label),
+      outsideVisual: [...(visual?.querySelectorAll('*') ?? [])]
+        .filter((element) => shown(element) && visualBox !== undefined && leaves(element.getBoundingClientRect(), visualBox))
+        .map(label),
+      outsideBar: barParts
+        .flatMap((part) => [part, ...part.querySelectorAll('*')])
+        .filter((element) => shown(element) && (leaves(element.getBoundingClientRect(), viewport) || (bar !== null && leaves(element.getBoundingClientRect(), bar.getBoundingClientRect()))))
+        .map(label),
+      clippedBar: barParts.filter((part) => part.scrollWidth > part.clientWidth || part.scrollHeight > part.clientHeight).map(label),
     };
   });
-  expect(facts, 'the deck scrolls, clips or overflows').toEqual({ pageY: 0, pageX: 0, mainY: 0, mainX: 0, outside: [] });
+  expect(facts, 'the deck scrolls, clips or overflows').toEqual({
+    pageY: 0,
+    pageX: 0,
+    mainY: 0,
+    mainX: 0,
+    outsideMain: [],
+    outsideViewport: [],
+    outsideVisual: [],
+    outsideBar: [],
+    clippedBar: [],
+  });
 
   const slide = await page.getByTestId('guide-slide').evaluate((element) => ({
     y: element.scrollHeight - element.clientHeight,
@@ -50,8 +88,12 @@ export async function expectDeckFits(page: Page): Promise<void> {
 
   await expectInside(page, page.getByRole('heading', { level: 1 }));
   await expectInside(page, page.getByTestId('guide-visual'));
-  // the bottom bar is the deck's only navigation: two controls (a button and a button, or a button and the finish link); a missing one fails here
   const bottom = page.getByRole('navigation').locator('button, a');
+  if (!controls) {
+    await expect(bottom, 'a deck without controls has no bottom buttons').toHaveCount(0);
+    return;
+  }
+  // the bottom bar is the deck's only navigation: two controls (a button and a button, or a button and the finish link); a missing one fails here
   await expect(bottom, 'both bottom buttons are found').toHaveCount(2);
   await expectInside(page, bottom.first());
   await expectInside(page, bottom.last());
@@ -74,9 +116,9 @@ export async function expectTargets(page: Page): Promise<void> {
 }
 
 /**
- * A swipe with real touch: `Input.dispatchTouchEvent` through CDP (touchStart, 8 touchMove steps, touchEnd) from the centre of the
- * element, 200 px across it. Needs a Chromium context with `hasTouch`. A mouse drag cannot show a `pointercancel` caused by the
- * browser claiming the gesture; this can.
+ * A swipe with real touch: `Input.dispatchTouchEvent` through CDP (touchStart, 8 touchMove steps, touchEnd). It starts at the centre
+ * of the element and moves 200 px from there, clamped to the viewport. Needs a Chromium context with `hasTouch`. A mouse drag cannot
+ * show a `pointercancel` caused by the browser claiming the gesture; this can.
  *
  * @param page - a page of a `hasTouch` Chromium context
  * @param selector - CSS selector of the element the touch starts on
@@ -85,10 +127,11 @@ export async function expectTargets(page: Page): Promise<void> {
 export async function touchSwipe(page: Page, selector: string, direction: 'left' | 'right'): Promise<void> {
   await settleAnimations(page);
   const box = await page.locator(selector).first().boundingBox();
-  if (box === null) throw new Error(`no box for ${selector}`);
+  const viewport = page.viewportSize();
+  if (box === null || viewport === null) throw new Error(`no box for ${selector}`);
   const y = box.y + box.height / 2;
-  const from = box.x + box.width / 2 + (direction === 'left' ? 100 : -100);
-  const to = from + (direction === 'left' ? -200 : 200);
+  const from = box.x + box.width / 2;
+  const to = direction === 'left' ? Math.max(1, from - 200) : Math.min(viewport.width - 1, from + 200);
   const client = await page.context().newCDPSession(page);
   const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number): Promise<unknown> =>
     client.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });

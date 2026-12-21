@@ -6,7 +6,7 @@ import { GUIDE_TEXTS } from '@/constants/guideTexts';
 
 import { ScoreWidget } from './ScoreWidget';
 
-const { COLLISIONS, MORE, LESS } = GUIDE_TEXTS.SCORE;
+const { collisions } = GUIDE_TEXTS.SCORE.STEPPER;
 
 describe('ScoreWidget', () => {
   // Red when `onMore` is bound to `onLess`: «більше зіткнень» would raise the quality.
@@ -17,12 +17,12 @@ describe('ScoreWidget', () => {
     expect(screen.getByTestId('guide-score-speed')).toHaveTextContent('100,0');
     expect(screen.getByTestId('guide-score-total')).toHaveTextContent('94,0');
 
-    await user.click(screen.getByRole('button', { name: MORE(COLLISIONS) }));
+    await user.click(screen.getByRole('button', { name: collisions.more }));
 
     expect(screen.getByTestId('guide-score-quality')).toHaveTextContent('76,0');
     expect(screen.getByTestId('guide-score-total')).toHaveTextContent('88,0');
 
-    await user.click(screen.getByRole('button', { name: LESS(COLLISIONS) }));
+    await user.click(screen.getByRole('button', { name: collisions.less }));
     expect(screen.getByTestId('guide-score-quality')).toHaveTextContent('88,0');
   });
 });

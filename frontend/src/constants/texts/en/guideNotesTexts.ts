@@ -23,7 +23,7 @@ export const GUIDE_NOTES_TEXTS = {
       SHOW: ['The tabs “Map”, “Brain” and “History” on a pupil’s phone'],
     },
     sensors: {
-      SAY: ['Name the four sensors at the start: “Wall ahead”, “Finish in front”, “Finish to the left” and “Finish to the right”.', 'The slide shows three of them. “Danger sensor” and “Bonus sensor” are bought at level 2.'],
+      SAY: ['Name the four sensors at the start: “Wall ahead”, “Finish in front”, “Finish to the left” and “Finish to the right”.', 'The slide shows three of them. “Danger sensor” and “Bonus sensor” are bought at level 2; the bonus one reads −1 left, 1 right.'],
       ASK: ['A wall ahead and the finish to the left: what should the robot do?'],
       SHOW: ['Switch the sensors on the slide and show the class the answer'],
     },
@@ -33,9 +33,9 @@ export const GUIDE_NOTES_TEXTS = {
       SHOW: ['The “Brain” tab of a pupil, or the pupil’s page on the teacher’s panel'],
     },
     weights: {
-      SAY: ['Go through one sum from the slide: a sensor that is on adds its weight to the action.', 'Stress that the sign is written, not only coloured.'],
+      SAY: ['Go through one sum from the slide: each score is the sum of the weights of the sensors that are on.', 'Stress that the sign is written, not only coloured.'],
       ASK: ['Which weight would you give “Wall ahead” for “Forward”, and why a negative one?'],
-      SHOW: ['Level 2: “Set the weights by hand” and a weight change on the slide'],
+      SHOW: ['Level 2: “Set the weights by hand”; on the slide: how the sum changes when you switch a sensor on'],
     },
     architect: {
       SAY: ['Say that a new network gets new weights, and the previous version is kept.', 'Say that the demo training is free, 30 episodes, and can be repeated up to 3 times.', 'On level 1 only the “Explorer” strategy is available.'],
@@ -43,14 +43,14 @@ export const GUIDE_NOTES_TEXTS = {
       SHOW: ['The architecture chooser: after a change the network graph is redrawn'],
     },
     run: {
-      SAY: ['Say that without a finish the game says “The neural network tried another route”: change the network or train it, then run again.', 'Remind them that a level can be finished early with “Finish level”.'],
+      SAY: ['Say that without a finish the game says “The neural network tried another route”: change the network or train it, then run again.', 'Remind them that a level can be finished early with “Finish the level”.'],
       ASK: ['What would you change if the robot walks in a circle?'],
       SHOW: ['A replay in “History”, step by step: “Play” and “Next step”'],
     },
     score: {
-      SAY: ['Say that a run without a finish gives 0 points, but it stays in the history.', 'One best run counts as a whole, and “Development points” are not the score.'],
+      SAY: ['Say that a run without a finish scores 0, but it stays in the history.', 'One best run counts as a whole, and “Development points” are not the score.'],
       ASK: ['What is better: fast with one collision, or slow without mistakes?'],
-      SHOW: ['The slide: change the numbers with + and −; then “Scoring” in the game'],
+      SHOW: ['The slide: change the numbers with + and −; then “How scoring works” in the game'],
     },
     training: {
       SAY: ['Say that this is reinforcement learning, a real algorithm on the server, and an episode is one try from start to end.', 'Stress: “The result is not guaranteed”.'],
@@ -68,7 +68,7 @@ export const GUIDE_NOTES_TEXTS = {
       SHOW: ['The rating board on the projector'],
     },
     go: {
-      SAY: ['Say that “Pause” means eyes on the board.', 'Stress that nobody loses here: every run teaches the robot something.'],
+      SAY: ['Say that “Paused” means eyes on the board.', 'Stress that nobody loses here: every run teaches the robot something.'],
       ASK: ['Any question before we start?'],
       SHOW: ['“Start” on the teacher’s panel; the phones open level 1'],
     },

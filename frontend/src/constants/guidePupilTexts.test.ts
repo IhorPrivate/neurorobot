@@ -1,8 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { GUIDE_PUPIL_TEXTS } from './guidePupilTexts';
+import * as enArchitect from './texts/en/architectTexts';
+import * as enGuide from './texts/en/guideTexts';
 import * as en from './texts/en/guidePupilTexts';
+import * as enPlayer from './texts/en/playerTexts';
+import * as enTrainer from './texts/en/trainerTexts';
+import * as enUi from './texts/en/uiTexts';
+import * as ukArchitect from './texts/uk/architectTexts';
+import * as ukGuide from './texts/uk/guideTexts';
 import * as uk from './texts/uk/guidePupilTexts';
+import * as ukPlayer from './texts/uk/playerTexts';
+import * as ukTrainer from './texts/uk/trainerTexts';
+import * as ukUi from './texts/uk/uiTexts';
+import * as ukWorld from './texts/uk/worldTexts';
 
 /** Every string leaf of a dictionary with its path, for example `SLIDES.goal.POINTS.1`. */
 function leaves(value: unknown, path = ''): Array<[string, string]> {
@@ -16,8 +27,46 @@ const SLIDE_IDS = ['goal', 'sensors', 'architect', 'trainer', 'score', 'start'] 
 // the patterns of row D07 of dictionaries.test.ts
 const PUNISHING = { uk: /програ(в|ла|ли|єш)|поразк|провал/i, en: /\byou (lost|lose)\b|game over|\bfail(ed|ure)?\b/i } as const;
 
+type SlideId = (typeof SLIDE_IDS)[number];
+
+/** Flat text of one slide: title, lead, points and hint. */
+function slideText(dictionary: typeof uk.GUIDE_PUPIL_TEXTS | typeof en.GUIDE_PUPIL_TEXTS, id: SlideId): string {
+  return leaves(dictionary.SLIDES[id]).map(([, text]) => text).join('\n');
+}
+
+/**
+ * The game's own names that each slide quotes, taken by key from the game's dictionaries of each language: a rename in the game
+ * must turn P02 red. Only `Demo training` (en) is a literal: it is the server manifest's title, which the client does not hold.
+ */
+function quotedTerms(language: 'uk' | 'en'): Array<[SlideId, string]> {
+  const stages = language === 'uk' ? ukPlayer.STAGE_TITLES : enPlayer.STAGE_TITLES;
+  const tabs = language === 'uk' ? ukUi.PLAYER_TAB_LABELS : enUi.PLAYER_TAB_LABELS;
+  const architect = language === 'uk' ? ukArchitect.ARCHITECT_TEXTS : enArchitect.ARCHITECT_TEXTS;
+  const game = language === 'uk' ? ukGuide.GUIDE_TEXTS : enGuide.GUIDE_TEXTS;
+  const trainer = language === 'uk' ? ukTrainer.TRAINER_TEXTS : enTrainer.TRAINER_TEXTS;
+  const states = language === 'uk' ? ukUi.ROBOT_STATES : enUi.ROBOT_STATES;
+  const currency = language === 'uk' ? ukPlayer.CURRENCY : enPlayer.CURRENCY;
+  const demo = language === 'uk' ? (ukWorld.WORLD_TEXTS.robotics?.items['train.demo']?.title ?? '') : 'Demo training';
+  return [
+    ['goal', stages[1]],
+    ['goal', stages[2]],
+    ['architect', stages[1]],
+    ['architect', demo],
+    ['architect', tabs.brain],
+    ['architect', architect.ARCHITECT.CHOOSE],
+    ['architect', architect.ARCHITECT.APPLY],
+    ['architect', tabs.map],
+    ['architect', architect.ATTEMPT.START],
+    ['trainer', stages[2]],
+    ['trainer', currency],
+    ['trainer', trainer.TRAINING.NO_GUARANTEE],
+    ['trainer', game.TRAINING.TRAIN],
+    ['start', states.MISTAKE],
+  ];
+}
+
 describe('GUIDE_PUPIL_TEXTS', () => {
-  // Red when a title grows past a 360 px slide, a key is missing in one language, a product term is renamed or a punishing word enters a lead.
+  // Red when a title grows past a 360 px slide, a key is missing in one language, a name the slides quote is renamed in the game's dictionaries or a punishing word enters a lead.
   it('P02 same key paths in uk and en, no empty text, the length limits, the product terms, no punishing word; the selector is uk by default and en under the mock', async () => {
     const ukLeaves = leaves(uk.GUIDE_PUPIL_TEXTS);
     const enLeaves = leaves(en.GUIDE_PUPIL_TEXTS);
@@ -44,10 +93,13 @@ describe('GUIDE_PUPIL_TEXTS', () => {
       }
     }
 
-    const ukAll = ukLeaves.map(([, text]) => text).join('\n');
-    for (const term of ['Архітектор', 'Тренер', 'Запустити залік', 'Очки розвитку']) expect(ukAll).toContain(term);
-    const enAll = enLeaves.map(([, text]) => text).join('\n');
-    for (const term of ['Architect', 'Trainer']) expect(enAll).toContain(term);
+    // the quoted names of the six slides are the game's own, by key; English is compared in lower case ("development points" is a phrase, not a title)
+    for (const [language, dictionary] of [['uk', uk.GUIDE_PUPIL_TEXTS], ['en', en.GUIDE_PUPIL_TEXTS]] as const) {
+      for (const [id, term] of quotedTerms(language)) {
+        expect(term, `${language} ${id}: the game's term is empty`).not.toBe('');
+        expect(slideText(dictionary, id).toLowerCase(), `${language} slide ${id} quotes "${term}"`).toContain(term.toLowerCase());
+      }
+    }
 
     expect(GUIDE_PUPIL_TEXTS).toBe(uk.GUIDE_PUPIL_TEXTS);
     vi.resetModules();

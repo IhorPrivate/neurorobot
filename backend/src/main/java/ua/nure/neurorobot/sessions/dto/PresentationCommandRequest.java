@@ -11,7 +11,7 @@ import java.util.UUID;
  *
  * @param commandId            one per intent, reused on retry; the last accepted one is the replay receipt
  * @param expectedStateVersion the presentation version the client last saw ({@code PresentationDto.version})
- * @param slideIndex           0-based slide to show; null (or absent) takes the presentation off
+ * @param slideIndex           0-based slide to show; null takes the presentation off
  */
 @Schema(description = "Schema `PresentationCommandRequest` of the REST contract.")
 public record PresentationCommandRequest(
@@ -21,7 +21,7 @@ public record PresentationCommandRequest(
         @Schema(description = "Monotonic version of a mutable state (session or participant).", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @Min(0L)
         Long expectedStateVersion,
-        @Schema(description = "Slide to show; null (or absent) takes the presentation off.", requiredMode = Schema.RequiredMode.REQUIRED, nullable = true)
+        @Schema(description = "Slide to show; null takes the presentation off.", requiredMode = Schema.RequiredMode.REQUIRED, nullable = true)
         @Min(0L) @Max(99L)
         Integer slideIndex) {
 }

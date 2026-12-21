@@ -8,17 +8,17 @@ export const GUIDE_PUPIL_TEXTS = {
     goal: {
       TITLE: 'Teach the robot to drive itself',
       LEAD: 'You don’t steer the robot. You train its neural network, and it drives to the finish.',
-      POINTS: ['Levels: “Architect” and “Trainer”', 'Up to 3 scored runs on each level', 'Points for quality and speed'],
+      POINTS: ['Levels: “Architect” and “Trainer”', 'Up to 3 scored runs on each level', 'Score for quality and speed'],
     },
     sensors: {
       TITLE: 'The robot sees with sensors',
-      LEAD: 'Sensors show what the robot sees. The network scores three actions; it takes the best.',
+      LEAD: 'Sensors show what the robot sees. Its network scores three actions; the top one wins.',
       HINT: 'Switch a sensor on and see the choice',
     },
     architect: {
       TITLE: 'Level 1: Architect',
       LEAD: 'More neurons is not always better. Before a scored run, try “Demo training” for free.',
-      POINTS: ['“Choose an architecture”', '“Build network”', '“Start scored run”'],
+      POINTS: ['In “Brain”: choose an architecture', 'Then “Build network”', 'In “Map”: “Start scored run”'],
     },
     trainer: {
       TITLE: 'Level 2: Trainer',
@@ -27,8 +27,8 @@ export const GUIDE_PUPIL_TEXTS = {
     },
     score: {
       TITLE: 'What the score is made of',
-      LEAD: 'Half the points are for quality (fewer collisions) and half for speed (fewer steps).',
-      HINT: 'Press + and − and watch the points',
+      LEAD: 'Half the score is for quality (fewer collisions) and half for speed (fewer steps).',
+      HINT: 'Press + and − and watch the score',
     },
     start: {
       TITLE: 'Mistakes are normal',

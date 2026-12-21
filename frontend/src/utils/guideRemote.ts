@@ -8,12 +8,16 @@ export interface RemoteState {
   wanted: number | null;
   /** A command is in flight (or its conflict is being resolved by a load). */
   sending: boolean;
+  /** The command in flight turns the presentation on or off (a toggle); false for a follow command. */
+  toggling: boolean;
   /** The session can no longer be shown (finished, gone or not his). */
   ended: boolean;
   /** The last load followed a refused command: the projector was changed elsewhere. */
   conflict: boolean;
   /** The last command got no answer twice or an unexpected problem; following stops until a retry or a move. */
   failed: { slideIndex: number | null; problem: unknown } | null;
+  /** The last read of the presentation failed with this problem; cleared by the next read or a reset. */
+  loadFailed: { problem: unknown } | null;
 }
 
 /** Changes of `RemoteState`. */
@@ -22,10 +26,12 @@ export type RemoteAction =
   | { type: 'reset' }
   /** A read of the projector's presentation; `conflict` after a refused command. */
   | { type: 'loaded'; presentation: PresentationDto; conflict?: boolean }
+  /** The read of the presentation failed. */
+  | { type: 'loadFailed'; problem: unknown }
   /** The lecturer's phone moved to another slide. */
   | { type: 'moved'; index: number }
-  /** A command was sent. */
-  | { type: 'sending' }
+  /** A command was sent; `toggle` when it turns the presentation on or off. */
+  | { type: 'sending'; toggle?: boolean }
   /** The answer of a command. */
   | { type: 'confirmed'; presentation: PresentationDto }
   /** A command failed without a usable answer. */
@@ -40,14 +46,26 @@ export const INITIAL_REMOTE: RemoteState = {
   presentation: null,
   wanted: null,
   sending: false,
+  toggling: false,
   ended: false,
   conflict: false,
   failed: null,
+  loadFailed: null,
 };
 
 /** True when `next` is older than the held presentation. */
 function isOlder(held: PresentationDto | null, next: PresentationDto): boolean {
   return held !== null && next.version < held.version;
+}
+
+/**
+ * True when the projector is known not to show the phone's slide: the presentation is on and the last
+ * follow command (a slide, not an off) failed, so the projector still shows the slide it had.
+ *
+ * @param state - the held state
+ */
+export function isStale(state: RemoteState): boolean {
+  return state.presentation?.slideIndex != null && state.failed !== null && state.failed.slideIndex !== null;
 }
 
 /**
@@ -69,23 +87,29 @@ export function remoteReducer(state: RemoteState, action: RemoteAction): RemoteS
         presentation: action.presentation,
         wanted: null,
         sending: false,
+        toggling: false,
         conflict: action.conflict === true,
         failed: null,
+        loadFailed: null,
       };
+    case 'loadFailed':
+      return { ...state, sending: false, toggling: false, loadFailed: { problem: action.problem } };
     case 'moved':
       if (state.presentation === null) return state;
       return { ...state, wanted: action.index, failed: null };
     case 'sending':
-      return { ...state, sending: true, conflict: false, failed: null };
+      return { ...state, sending: true, toggling: action.toggle === true, conflict: false, failed: null };
     case 'confirmed':
-      if (isOlder(state.presentation, action.presentation)) return state.sending ? { ...state, sending: false } : state;
-      return { ...state, presentation: action.presentation, sending: false, failed: null };
+      if (isOlder(state.presentation, action.presentation)) {
+        return state.sending ? { ...state, sending: false, toggling: false } : state;
+      }
+      return { ...state, presentation: action.presentation, sending: false, toggling: false, failed: null };
     case 'failed':
-      return { ...state, sending: false, failed: { slideIndex: action.slideIndex, problem: action.problem } };
+      return { ...state, sending: false, toggling: false, failed: { slideIndex: action.slideIndex, problem: action.problem } };
     case 'retry':
       return { ...state, failed: null };
     case 'ended':
-      return { ...state, sending: false, ended: true };
+      return { ...state, sending: false, toggling: false, ended: true };
   }
 }
 

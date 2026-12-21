@@ -1,7 +1,12 @@
 import { GUIDE_SWIPE_MIN } from '@/constants/guide';
 
-/** Clamps `index` to 0..count-1 (0 for an empty deck). */
-function clampIndex(index: number, count: number): number {
+/**
+ * Clamps `index` to 0..count-1 (0 for an empty deck).
+ *
+ * @param index - wanted index
+ * @param count - number of slides
+ */
+export function clampIndex(index: number, count: number): number {
   return Math.max(0, Math.min(index, count - 1));
 }
 

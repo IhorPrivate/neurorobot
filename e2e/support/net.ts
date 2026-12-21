@@ -1,4 +1,4 @@
-import type { Page, Response } from '@playwright/test';
+import type { Page, Request, Response } from '@playwright/test';
 
 /**
  * The server applies the first matching request, the client sees a network error: `route.fetch()`
@@ -51,6 +51,29 @@ export function watchResponses(page: Page, predicate: (response: Response) => bo
     if (predicate(response)) seen.push(response);
   });
   return { list: () => [...seen] };
+}
+
+/**
+ * Counts the requests of the page that satisfy the predicate, by the time they left the browser.
+ *
+ * @returns `busiestMinute()` is the most requests in any 60 s window so far
+ */
+export function watchRequestRate(page: Page, predicate: (request: Request) => boolean): { busiestMinute: () => number } {
+  const times: number[] = [];
+  page.on('request', (request) => {
+    if (predicate(request)) times.push(Date.now());
+  });
+  return {
+    busiestMinute: () => {
+      let busiest = 0;
+      let first = 0;
+      for (const [last, time] of times.entries()) {
+        while (time - (times[first] ?? time) >= 60_000) first += 1;
+        busiest = Math.max(busiest, last - first + 1);
+      }
+      return busiest;
+    },
+  };
 }
 
 /** Counts the WebSocket handshakes of the page whose URL matches. */

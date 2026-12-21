@@ -13,9 +13,9 @@ export interface GuideActionDemo {
   weights: Readonly<Record<GuideSensorKey, number>>;
 }
 
-/** The tiny network of the sensors widget: score of an action = bias + weights of the sensors that are on. */
+/** The tiny network of the sensors widget: score of an action = bias (0 for all) + weights of the sensors that are on. */
 export const GUIDE_SENSOR_DEMO: Readonly<Record<GuideActionKey, GuideActionDemo>> = {
-  forward: { bias: 0.5, weights: { wall_ahead: -1.0, goal_left: -0.2, goal_right: -0.2 } },
+  forward: { bias: 0, weights: { wall_ahead: -1.0, goal_left: -0.2, goal_right: -0.2 } },
   left: { bias: 0, weights: { wall_ahead: 0.4, goal_left: 0.9, goal_right: -0.3 } },
   right: { bias: 0, weights: { wall_ahead: 0.3, goal_left: -0.4, goal_right: 0.9 } },
 };
@@ -42,6 +42,9 @@ export const GUIDE_ROBOT_AVATAR: AvatarDto = { bodyColor: 'SKY', eyeStyle: 'ROUN
 
 /** Shortest horizontal swipe, in CSS px, that turns a slide. */
 export const GUIDE_SWIPE_MIN = 48;
+
+/** Sample lesson code of the `join` illustration: six letters and digits, like the game's codes. */
+export const GUIDE_JOIN_CODE_DEMO = 'ABCD23';
 
 /** Scores of the three runs of the `attempts` illustration; the second is the best. */
 export const GUIDE_ATTEMPTS_DEMO = [72.5, 88, 64] as const;
