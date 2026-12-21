@@ -12,7 +12,7 @@ export const GUIDE_TEXTS = {
     podium: 'Три таблиці рейтингу: загальний, якість і швидкість.',
     attempts: 'Три залікові запуски, найкращий позначено.',
   },
-  ART_WORDS: { LOOP: ['Налаштуй', 'Тренуй', 'Запусти', 'Подивись'], LAYERS: ['Датчики', 'Прихований шар', 'Дії'] },
+  ART_WORDS: { LOOP: ['Налаштуй', 'Тренуй', 'Запусти', 'Подивись'], LAYERS: ['Датчики', 'Прихований шар', 'Дії'], ATTEMPT: (n: number): string => `Залік ${String(n)}` },
   SENSORS: {
     TITLE: 'Датчики й рішення робота',
     SENSOR: { wall_ahead: 'Стіна попереду', goal_left: 'Фініш ліворуч', goal_right: 'Фініш праворуч' },
@@ -23,7 +23,7 @@ export const GUIDE_TEXTS = {
   },
   TRAINING: {
     TITLE: 'Навчання нейромережі',
-    TRAIN: 'Тренувати',
+    TRAIN: 'Почати навчання',
     RESET: 'Спочатку',
     EPISODES: (n: number): string => `Епізодів: ${String(n)}`,
     SUCCESS: (percent: number): string => `Успіхів: ${String(percent)} %`,
