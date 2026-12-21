@@ -4,11 +4,9 @@ src/constants/guide.ts
 src/utils/guideDeck.ts
 src/utils/guideWidgets.ts
 src/hooks/useDeckNavigation.ts
-# `slides[index] ?? slides[0]`: the index is clamped above it, so the fallback branch cannot be reached
-src/hooks/useGuideDeck.ts branches=85
+src/hooks/useGuideDeck.ts
 src/hooks/useSensorsWidget.ts
-# `shares[...] ?? 0`: `shares` always holds the first point, so the fallback branch cannot be reached
-src/hooks/useTrainingWidget.ts branches=50
+src/hooks/useTrainingWidget.ts
 src/hooks/useScoreWidget.ts
 src/hooks/useGuideEntryLink.ts
 src/components/guide/*.tsx

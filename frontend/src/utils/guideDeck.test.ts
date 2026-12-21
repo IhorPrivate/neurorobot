@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { guideExitPath, keyStep, slideIndexOfHash, swipeStep } from './guideDeck';
+import { clampedItem, guideExitPath, keyStep, slideIndexOfHash, swipeStep } from './guideDeck';
 
 describe('guideDeck', () => {
   // Red when the index is not shifted by one (`n` instead of `n - 1`): a deep link `#3` would open the fourth slide.
@@ -38,5 +38,16 @@ describe('guideDeck', () => {
     expect(guideExitPath({ from: 5 }, fallback)).toBe(fallback);
     expect(guideExitPath(null, fallback)).toBe(fallback);
     expect(guideExitPath({}, fallback)).toBe(fallback);
+  });
+
+  // Red when the clamp is removed: an index past the end or below 0 would pick no slide.
+  it('D38 clampedItem: below range gives the first, in range the item, above range the last, a non-integer the first', () => {
+    const list = ['a', 'b', 'c'] as const;
+
+    expect(clampedItem(list, -3)).toEqual({ index: 0, item: 'a' });
+    expect(clampedItem(list, 1)).toEqual({ index: 1, item: 'b' });
+    expect(clampedItem(list, 99)).toEqual({ index: 2, item: 'c' });
+    expect(clampedItem(list, 1.5)).toEqual({ index: 0, item: 'a' });
+    expect(clampedItem(list, Number.NaN)).toEqual({ index: 0, item: 'a' });
   });
 });
