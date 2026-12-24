@@ -26,28 +26,6 @@ async function openLecturer(browser: Browser, teacherApi: TeacherApi): Promise<{
   return { context, page };
 }
 
-/**
- * Starts to wait for the answer of the remote's command that carries `slideIndex`; the returned function ends the wait once the
- * panel has processed it (the response is finished and one frame has passed). The panel ignores a press of the toggle while a
- * follow is in flight, and that flight has no sign in the page (the status line stays "on"), so a press must wait for it.
- */
-function commandAnswered(page: Page, slideIndex: number | null): () => Promise<void> {
-  const answer = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'POST' &&
-      new URL(response.url()).pathname.endsWith('/presentation') &&
-      (response.request().postDataJSON() as { slideIndex: number | null }).slideIndex === slideIndex,
-  );
-  return async () => {
-    await (await answer).finished();
-    await page.evaluate(() => new Promise<void>((resolve) => {
-      requestAnimationFrame(() => {
-        resolve();
-      });
-    }));
-  };
-}
-
 test.describe('A24-1 the lecturer turns the deck on and flips it', () => {
   test.use({ sessionStage: 0, pupilCount: 1 });
 
@@ -95,7 +73,6 @@ test.describe('A24-1 the lecturer turns the deck on and flips it', () => {
         });
 
         await test.step('two ArrowRight: 3 / 13 within the budget', async () => {
-          const answered = commandAnswered(lecturerView.page, 2);
           const { ms } = await measure('two slides on the projector', async () => {
             await remote.next();
             await remote.next();
@@ -103,7 +80,8 @@ test.describe('A24-1 the lecturer turns the deck on and flips it', () => {
           });
           expect(ms, 'budget of the live update').toBeLessThanOrEqual(WAIT.live);
           await expect(remote.panel()).toHaveAttribute('data-state', 'on');
-          await answered();
+          // the panel drops a press of the toggle while a follow is in flight; the projector shows the last slide, so its command is sent and only its answer may be missing
+          await expect(remote.panel()).toHaveAttribute('aria-busy', 'false');
         });
 
         await test.step('the pupil keeps its lobby and fetched no snapshot', async () => {
@@ -174,11 +152,19 @@ test.describe('A24-2 reload, a lost connection and the end of the session', () =
             await server.close();
             await route.close();
           }
+          // `aria-busy` is false for a moment between two follows, so the answer of the last one (slide 3) comes first
+          const lastFollow = lecturerView.page.waitForResponse(
+            (response) =>
+              response.request().method() === 'POST' &&
+              new URL(response.url()).pathname.endsWith('/presentation') &&
+              (response.request().postDataJSON() as { slideIndex: number | null }).slideIndex === 3,
+          );
           await remote.next();
           await remote.next();
           await expect(lecturer.position()).toHaveText('4 / 13');
+          expect((await lastFollow).status()).toBe(200);
+          await expect(remote.panel()).toHaveAttribute('aria-busy', 'false');
           await expect(remote.panel()).toHaveAttribute('data-state', 'on');
-          await expect(remote.toggle()).toBeEnabled();
           await expect(screen.deckPosition()).toHaveText('2 / 13');
         });
 

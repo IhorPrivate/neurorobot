@@ -344,7 +344,7 @@ describe('useGuideRemote', () => {
   });
 
   // Red when `sending` of the view follows `remote.sending`: a follow command would blink SENDING, or a toggle press would go out twice.
-  it('F34 a follow command in flight keeps ON and sending false; a toggle in flight gives SENDING and sending true and ignores a second press', async () => {
+  it('F34 a follow command in flight keeps ON and sending false; a toggle in flight gives SENDING and sending true and ignores a second press; busy covers both', async () => {
     vi.mocked(getPresentation).mockResolvedValue(at(2, 1));
     const follow = deferred<PresentationDto>();
     vi.mocked(setPresentation).mockReturnValueOnce(follow.promise);
@@ -352,8 +352,9 @@ describe('useGuideRemote', () => {
     await loaded(on.result);
     on.move(3);
     await waitFor(() => { expect(setPresentation).toHaveBeenCalledTimes(1); });
-    expect(ready(on.result.current.view)).toMatchObject({ sending: false, status: TEXTS.ON });
+    expect(ready(on.result.current.view)).toMatchObject({ sending: false, busy: true, status: TEXTS.ON });
     await run(() => { follow.resolve(at(3, 2)); });
+    expect(ready(on.result.current.view).busy).toBe(false);
     on.unmount();
 
     vi.mocked(setPresentation).mockReset();
@@ -363,11 +364,11 @@ describe('useGuideRemote', () => {
     const off = mount(2);
     await loaded(off.result);
     await run(() => { ready(off.result.current.view).onToggle(); });
-    expect(ready(off.result.current.view)).toMatchObject({ sending: true, status: TEXTS.SENDING });
+    expect(ready(off.result.current.view)).toMatchObject({ sending: true, busy: true, status: TEXTS.SENDING });
     await run(() => { ready(off.result.current.view).onToggle(); });
     expect(setPresentation).toHaveBeenCalledTimes(1);
     await run(() => { toggle.resolve(at(2, 2)); });
-    await waitFor(() => { expect(ready(off.result.current.view)).toMatchObject({ sending: false, status: TEXTS.ON }); });
+    await waitFor(() => { expect(ready(off.result.current.view)).toMatchObject({ sending: false, busy: false, status: TEXTS.ON }); });
   });
 
   // Red when the read treats 403 or 404 as a plain failure (the failed view instead of ended) or its retry does not read again.

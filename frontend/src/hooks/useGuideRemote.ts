@@ -21,12 +21,13 @@ export type GuideRemoteView =
   | { kind: 'ended' }
   /** The read failed; `onRetry` reads again. */
   | { kind: 'failed'; message: string; onRetry: () => void }
-  /** The remote works: on or off, the status text, the one button (`sending` while a toggle is in flight) and the error of a failed command. */
+  /** The remote works: on or off, the status text, the one button (`sending` while a toggle is in flight, `busy` while any command is) and the error of a failed command. */
   | {
       kind: 'ready';
       sessionCode: string;
       on: boolean;
       sending: boolean;
+      busy: boolean;
       status: string;
       toggleLabel: string;
       onToggle: () => void;
@@ -198,6 +199,7 @@ export function useGuideRemote(index: number, onIndexChange: (index: number) => 
       sessionCode,
       on,
       sending: remote.toggling,
+      busy: remote.sending,
       status,
       toggleLabel: on ? texts.TURN_OFF : texts.TURN_ON,
       onToggle,

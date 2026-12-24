@@ -24,7 +24,7 @@ function StatusLine({ text }: { text: string }): ReactElement {
  * The projector remote in the lecturer's view: a caption, the state in words and one button that
  * shows the deck on the projector of the live session or takes it off. The button is never `disabled`
  * (focus and the keys of the deck stay where they are): while a toggle is in flight it is
- * `aria-disabled` and the hook ignores a press.
+ * `aria-disabled`. The hook ignores a press while any command is in flight; the group is `aria-busy` then.
  *
  * @param props - `index` the phone's 0-based slide; `onIndexChange` moves the phone to the projector's slide
  */
@@ -33,7 +33,14 @@ export function GuideRemotePanel({ index, onIndexChange }: GuideRemotePanelProps
   const texts = ADMIN_TEXTS.GUIDE_REMOTE;
   const state = view.kind === 'ready' ? (view.on ? 'on' : 'off') : view.kind;
   return (
-    <div className={styles.panel} role="group" aria-label={texts.TITLE} data-testid="guide-remote-panel" data-state={state}>
+    <div
+      className={styles.panel}
+      role="group"
+      aria-label={texts.TITLE}
+      aria-busy={view.kind === 'ready' && view.busy}
+      data-testid="guide-remote-panel"
+      data-state={state}
+    >
       <p className={styles.caption}>
         <span className={styles.title}>{texts.TITLE}</span>
         {view.kind === 'ready' && (
