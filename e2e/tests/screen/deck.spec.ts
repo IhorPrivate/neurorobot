@@ -1,9 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { ScreenPage } from '../../pages/ScreenPage';
-import { WIDE_FONT_CSS } from '../../support/guide';
+import { expectDeckFits, WIDE_FONT_CSS } from '../../support/guide';
 import { LANGS, type Lang } from '../../support/language';
-import { expectInside, expectNoSideScroll } from '../../support/layout';
 
 /*
  * Rows P01 to P03 of the feature 24 test plan: the class deck on the projector (the presentation of the screen snapshot) fits from
@@ -112,34 +111,6 @@ async function openScene(page: Page, stub: Stub, lang: Lang, realTime = false): 
   return screen;
 }
 
-/**
- * The projector's deck fits one screen. It has no buttons (the helper `expectDeckFits` of `support/guide.ts` needs both bottom
- * buttons, which only the phone's deck has), so this is its check without them: after the finite animations the document scrolls in
- * neither direction, the slide neither scrolls nor clips, and the deck, the title and the visual lie inside the viewport.
- */
-async function expectProjectorDeckFits(page: Page, screen: ScreenPage): Promise<void> {
-  await expect(page.getByTestId('guide-slide')).toBeVisible();
-  await page.evaluate(async () => {
-    const finite = document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity);
-    await Promise.all(finite.map((animation) => animation.finished.catch(() => undefined)));
-  });
-  const facts = await page.evaluate(() => {
-    const root = document.documentElement;
-    const slide = document.querySelector('[data-testid="guide-slide"]');
-    return {
-      pageY: root.scrollHeight - root.clientHeight,
-      pageX: root.scrollWidth - root.clientWidth,
-      slideY: slide === null ? -1 : slide.scrollHeight - slide.clientHeight,
-      slideX: slide === null ? -1 : slide.scrollWidth - slide.clientWidth,
-    };
-  });
-  expect(facts, 'the projector deck scrolls or clips').toEqual({ pageY: 0, pageX: 0, slideY: 0, slideX: 0 });
-  await expectNoSideScroll(page);
-  await expectInside(page, screen.deck());
-  await expectInside(page, screen.deck().getByRole('heading', { level: 1 }));
-  await expectInside(page, screen.deck().getByTestId('guide-visual'));
-}
-
 test.describe('projector deck', { tag: '@page' }, () => {
   test.skip(({ isMobile }) => isMobile, 'projector sizes run in the desktop project');
 
@@ -159,7 +130,7 @@ test.describe('projector deck', { tag: '@page' }, () => {
             await expect(screen.deck()).toHaveAttribute('data-slide-index', String(slide.index));
             await expect(screen.deckPosition()).toHaveText(slide.position);
             await expect(screen.qrCode()).toHaveCount(0);
-            await expectProjectorDeckFits(page, screen);
+            await expectDeckFits(page, { controls: false });
           });
         }
       });
@@ -175,7 +146,7 @@ test.describe('projector deck', { tag: '@page' }, () => {
         const screen = await openScene(page, { status: 'LOBBY', presentation: { slideIndex: slide.index, version: 1 } }, 'uk');
         await expect(screen.deckPosition()).toHaveText(slide.position);
         await page.addStyleTag({ content: WIDE_FONT_CSS });
-        await expectProjectorDeckFits(page, screen);
+        await expectDeckFits(page, { controls: false });
       });
     }
   });
