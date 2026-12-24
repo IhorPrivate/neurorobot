@@ -7,17 +7,16 @@ export const GUIDE_SENSOR_KEYS: readonly GuideSensorKey[] = ['wall_ahead', 'goal
 /** Actions of the sensors widget, in the order they are shown and tie-broken. */
 export const GUIDE_ACTION_KEYS: readonly GuideActionKey[] = ['forward', 'left', 'right'];
 
-/** Bias and sensor weights of one action of the sensors demo. */
+/** Sensor weights of one action of the sensors demo. */
 export interface GuideActionDemo {
-  bias: number;
   weights: Readonly<Record<GuideSensorKey, number>>;
 }
 
-/** The tiny network of the sensors widget: score of an action = bias (0 for all) + weights of the sensors that are on. */
+/** The tiny network of the sensors widget: score of an action = sum of the weights of the sensors that are on. */
 export const GUIDE_SENSOR_DEMO: Readonly<Record<GuideActionKey, GuideActionDemo>> = {
-  forward: { bias: 0, weights: { wall_ahead: -1.0, goal_left: -0.2, goal_right: -0.2 } },
-  left: { bias: 0, weights: { wall_ahead: 0.4, goal_left: 0.9, goal_right: -0.3 } },
-  right: { bias: 0, weights: { wall_ahead: 0.3, goal_left: -0.4, goal_right: 0.9 } },
+  forward: { weights: { wall_ahead: -1.0, goal_left: -0.2, goal_right: -0.2 } },
+  left: { weights: { wall_ahead: 0.4, goal_left: 0.9, goal_right: -0.3 } },
+  right: { weights: { wall_ahead: 0.3, goal_left: -0.4, goal_right: 0.9 } },
 };
 
 /** Demo of the training widget: episodes per press and the success share after 0..4 packs (one honest dip). */

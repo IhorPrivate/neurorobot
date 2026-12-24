@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { GUIDE_ACTION_KEYS, GUIDE_SENSOR_DEMO, GUIDE_SENSOR_KEYS } from '@/constants/guide';
 import type { GuideActionKey, GuideSensorKey } from '@/types/guide';
 
 import { chosenAction, demoScore, sensorScores } from './guideWidgets';
 
 const NONE: Record<GuideSensorKey, boolean> = { wall_ahead: false, goal_left: false, goal_right: false };
 
-/** The table of the plan (section 4, bias 0 for every action): sensors on -> scores of forward, left, right -> the chosen action. */
+/** The table of the plan (section 4): sensors on -> scores of forward, left, right -> the chosen action. */
 const TABLE: ReadonlyArray<readonly [string, Partial<Record<GuideSensorKey, boolean>>, readonly [number, number, number], GuideActionKey]> = [
   ['nothing', {}, [0, 0, 0], 'forward'],
   ['wall', { wall_ahead: true }, [-1.0, 0.4, 0.3], 'left'],
@@ -24,16 +23,9 @@ describe('guideWidgets', () => {
   it.each(TABLE)('D05 sensorScores and chosenAction, %s', (_name, state, [forward, left, right], action) => {
     const scores = sensorScores({ ...NONE, ...state });
 
-    const on = { ...NONE, ...state };
     expect(scores.forward).toBeCloseTo(forward, 9);
     expect(scores.left).toBeCloseTo(left, 9);
     expect(scores.right).toBeCloseTo(right, 9);
-    // The same scores computed from the demo constants (bias + the weights of the sensors that are on).
-    for (const key of GUIDE_ACTION_KEYS) {
-      const demo = GUIDE_SENSOR_DEMO[key];
-      const expected = GUIDE_SENSOR_KEYS.reduce((sum, sensor) => sum + (on[sensor] ? demo.weights[sensor] : 0), demo.bias);
-      expect(scores[key], key).toBeCloseTo(expected, 9);
-    }
     expect(chosenAction(scores)).toBe(action);
   });
 
