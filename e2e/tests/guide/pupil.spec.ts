@@ -6,7 +6,7 @@ import { LANGS, LANGUAGE_NAMES, type Lang } from '../../support/language';
 import { expectNoSideScroll } from '../../support/layout';
 
 /*
- * Feature 22: the pupil's guide `/guide` in a browser, at phone sizes, no backend (`vite preview`). Rows P13-P20, P26, P27 and P29 of
+ * Feature 22: the pupil's guide `/guide` in a browser, at phone sizes, no backend (`vite preview`). Rows P13-P20, P26, P27, P29 and P30 of
  * plans/feature-22-guide-pupil/test-plan.md. The texts are copied from frontend/src/constants/texts/{uk,en}/{guidePupilTexts,guideTexts,playerTexts}.ts
  * (this project never imports from frontend/). The deck helpers are those of feature 21 (`pages/GuidePage.ts`, `support/guide.ts`).
  */
@@ -35,6 +35,7 @@ const TEXTS = {
     titles: ['Teach the robot to drive itself', 'The robot sees with sensors', 'Level 1: Architect', 'Level 2: Trainer', 'What the score is made of', 'Mistakes are normal'],
     exit: 'Close',
     label: 'How to play the game',
+    guideLink: 'How to play',
     joinCode: 'Lesson code',
   },
 } as const;
@@ -43,6 +44,96 @@ const TEXTS = {
 const title = (lang: Lang, index: number): string => TEXTS[lang].titles[index] ?? '';
 
 const JOIN_URL = '/player/join?code=ABCD23';
+
+const ROBOT_NAME = 'Robik';
+const PARTICIPANT_ID = '44444444-4444-4444-8444-444444444444';
+const SESSION_ID = '0b6f6b8e-9f0c-4f0e-8a51-2f3a5c1d7e92';
+const SERVER_TIME = '2030-01-01T09:00:00Z';
+const DENIED = { allowed: false, reason: 'SESSION_NOT_ACTIVE' };
+
+/** The answer of `/player/me/snapshot`: a pupil who has joined a session that is still in the lobby. */
+const LOBBY_SNAPSHOT = {
+  participantId: PARTICIPANT_ID,
+  sessionId: SESSION_ID,
+  version: 1,
+  session: {
+    id: SESSION_ID,
+    code: 'ABCD23',
+    status: 'LOBBY',
+    stage: 0,
+    paused: false,
+    pauseMessage: null,
+    version: 1,
+    worldKey: 'robotics',
+    worldVersion: '1.0.0',
+    startedAt: null,
+    endedAt: null,
+    expiresAt: '2030-01-01T12:00:00Z',
+    elapsedMs: 0,
+    effectiveElapsedMs: 0,
+    serverTime: SERVER_TIME,
+  },
+  participant: {
+    participantId: PARTICIPANT_ID,
+    alias: 'Anna',
+    robotName: ROBOT_NAME,
+    avatar: { bodyColor: 'TEAL', eyeStyle: 'ROUND', detail: 'ANTENNA' },
+    status: 'JOINED',
+    online: true,
+    joinedAt: SERVER_TIME,
+    lastSeenAt: SERVER_TIME,
+  },
+  stage: 0,
+  attemptsUsed: 0,
+  stages: [1, 2].map((stageNo) => ({ stageNo, status: 'LOCKED', attemptsUsed: 0, maxAttempts: 3, unlockedAt: null, closedAt: null })),
+  walletBalance: 100,
+  currentModel: {
+    id: '11111111-1111-4111-8111-111111111111',
+    revision: 1,
+    parentModelId: null,
+    sourceModelId: null,
+    stageNo: 1,
+    origin: 'INITIAL',
+    architecture: { schemaVersion: 1, observationKeys: [], actionKeys: [], layers: [] },
+    parameters: { schemaVersion: 1, weights: [], biases: [] },
+    sha256: '0'.repeat(64),
+    createdAt: SERVER_TIME,
+  },
+  activeAttempt: null,
+  activeTraining: null,
+  lastTraining: null,
+  ownedUpgradeKeys: [],
+  scores: { stages: [], overallScore: 0, finalStanding: null },
+  permissions: { canEditArchitecture: DENIED, canEditWeights: DENIED, canTrain: DENIED, canBuy: DENIED, canStartAttempt: DENIED },
+  world: {
+    worldKey: 'robotics',
+    worldVersion: '1.0.0',
+    title: 'Robot maze',
+    description: '',
+    type: 'GRID_NAVIGATION',
+    observations: [],
+    actions: [],
+    levels: [],
+    scoring: {},
+    strategies: [],
+    weightStep: 0.05,
+    cta: null,
+  },
+  serverTime: SERVER_TIME,
+};
+
+/** Stubs `/api/v1/**` for a pupil in the lobby ({@link LOBBY_SNAPSHOT}) and the player's STOMP socket. */
+async function stubLobby(page: Page): Promise<void> {
+  await page.route('**/api/v1/**', (route) => {
+    const body = new URL(route.request().url()).pathname.endsWith('/player/me/snapshot') ? LOBBY_SNAPSHOT : {};
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  await page.routeWebSocket(/\/ws\?/, (ws) => {
+    ws.onMessage((message) => {
+      if (String(message).startsWith('CONNECT')) ws.send('CONNECTED\nversion:1.2\nheart-beat:0,0\n\n\0');
+    });
+  });
+}
 
 /** The path with `lang` set (the default language is Ukrainian and keeps the plain path). */
 function guideUrl(lang: Lang, hash = ''): string {
@@ -219,6 +310,25 @@ test.describe("pupil's guide, gestures and widgets at 360x640", { tag: '@page' }
     await page.getByRole('link', { name: TEXTS.en.exit }).tap();
     await expect(page).toHaveURL(/\/player\/join\?code=ABCD23$/);
     await expect(page.getByLabel(TEXTS.en.joinCode)).toHaveValue('ABCD23');
+  });
+
+  // Red when the language switch inside the guide loses the way back to the lobby: `Close` would lead to the join form, away from the pupil's robot.
+  test('P30 from the lobby the guide switched to English leads back to /player/play with the same robot, in English', async ({ page }) => {
+    const guide = new GuidePage(page);
+    const robot = page.getByRole('heading', { level: 1, name: ROBOT_NAME });
+    await stubLobby(page);
+    await page.goto('/player/play');
+    await expect(robot).toBeVisible();
+    await page.getByRole('link', { name: TEXTS.uk.guideLink }).tap();
+    await expectSlide(page, 0);
+
+    await page.getByRole('button', { name: LANGUAGE_NAMES.en }).tap();
+    await expect(guide.title()).toHaveText(title('en', 0));
+
+    await page.getByRole('link', { name: TEXTS.en.exit }).tap();
+    await expect(page).toHaveURL(/\/player\/play$/);
+    await expect(robot).toBeVisible();
+    await expect(page.getByRole('link', { name: TEXTS.en.guideLink })).toBeVisible();
   });
 });
 
