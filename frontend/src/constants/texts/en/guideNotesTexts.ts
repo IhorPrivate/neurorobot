@@ -33,7 +33,7 @@ export const GUIDE_NOTES_TEXTS = {
       SHOW: ['The “Brain” tab of a pupil, or the pupil’s page on the teacher’s panel'],
     },
     weights: {
-      SAY: ['Go through one sum from the slide: each score is the sum of the weights of the sensors that are on.', 'Stress that the sign is written, not only coloured.'],
+      SAY: ['Go through one sum from the slide: each value is the sum of the weights of the sensors that are on.', 'Stress that the sign is written, not only coloured.'],
       ASK: ['Which weight would you give “Wall ahead” for “Forward”, and why a negative one?'],
       SHOW: ['Level 2: “Set the weights by hand”; on the slide: how the sum changes when you switch a sensor on'],
     },
