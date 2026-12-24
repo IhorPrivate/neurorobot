@@ -15,7 +15,7 @@ export async function settleAnimations(page: Page): Promise<void> {
   });
 }
 
-/** A font wider than the ones of this machine and of the CI runner, forced on every element: the content of a style tag. */
+/** A font wider than this machine's default font (the CI runner's default may be as wide), forced on every element: the content of a style tag. */
 export const WIDE_FONT_CSS = '* { font-family: "DejaVu Sans" !important }';
 
 /** Options of {@link expectDeckFits}. */
