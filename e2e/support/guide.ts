@@ -118,14 +118,18 @@ export async function expectTargets(page: Page): Promise<void> {
   }
 }
 
+/** The shortest move {@link touchSwipe} makes: twice the deck's threshold of 48 px. */
+const MIN_SWIPE_PX = 100;
+
 /**
  * A swipe with real touch: `Input.dispatchTouchEvent` through CDP (touchStart, 8 touchMove steps, touchEnd). It starts at the centre
- * of the element and moves 200 px from there, clamped to the viewport. Needs a Chromium context with `hasTouch`. A mouse drag cannot
+ * of the element and moves 200 px from there, clamped to the viewport; at least 100 px, so that it is a swipe wherever it starts. Needs a Chromium context with `hasTouch`. A mouse drag cannot
  * show a `pointercancel` caused by the browser claiming the gesture; this can.
  *
  * @param page - a page of a `hasTouch` Chromium context
  * @param selector - CSS selector of the element the touch starts on
  * @param direction - `left` turns to the next slide, `right` to the previous one
+ * @throws Error when the element has no box or is nearer than 100 px to the edge it moves to
  */
 export async function touchSwipe(page: Page, selector: string, direction: 'left' | 'right'): Promise<void> {
   await settleAnimations(page);
@@ -135,6 +139,7 @@ export async function touchSwipe(page: Page, selector: string, direction: 'left'
   const y = box.y + box.height / 2;
   const from = box.x + box.width / 2;
   const to = direction === 'left' ? Math.max(1, from - 200) : Math.min(viewport.width - 1, from + 200);
+  if (Math.abs(to - from) < MIN_SWIPE_PX) throw new Error(`no room for a swipe ${direction} from ${selector}: ${String(Math.abs(to - from))} px`);
   const client = await page.context().newCDPSession(page);
   const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number): Promise<unknown> =>
     client.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });

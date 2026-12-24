@@ -142,7 +142,8 @@ test.describe("pupil's guide, gestures and widgets at 360x640", { tag: '@page' }
     await touchSwipe(page, 'h1', 'left');
     await expect(page).toHaveURL(/#2$/);
     await expectSlide(page, 1);
-    await touchSwipe(page, '[data-testid="guide-sensors"] button', 'left');
+    // to the right: 200 px of room from the first toggle, and a deck that did not check the control would show #1
+    await touchSwipe(page, '[data-testid="guide-sensors"] button', 'right');
     await expect(page).toHaveURL(/#2$/);
     await expectSlide(page, 1);
     await touchSwipe(page, 'h1', 'right');
