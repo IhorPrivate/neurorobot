@@ -29,7 +29,8 @@ async function openLecturer(browser: Browser, teacherApi: TeacherApi): Promise<{
 test.describe('A24-1 the lecturer turns the deck on and flips it', () => {
   test.use({ sessionStage: 0, pupilCount: 1 });
 
-  // Red when the presentation event goes to the session's audience instead of the screen's: the projector stays on the QR code, or the pupil's page starts to fetch.
+  // Red when a presentation command also publishes a `session.*` event (with its version bump): the pupil's page then fetches its snapshot again.
+  // Not seen here: a bare bump of the session version (I01) and the audience of `presentation.updated` (I06; the projector hears the session topic too, the pupil's page takes the event without a fetch).
   test(
     'A24-1 the deck appears on the projector, follows two slides, leaves the pupil alone and goes off',
     { tag: ['@stack', '@acceptance', '@p24'] },
