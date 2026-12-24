@@ -23,7 +23,8 @@ export interface DeckFitOptions {
 
 /**
  * The deck fits one screen: the document scrolls in neither direction; `main` and the slide neither scroll nor clip; nothing of the
- * slide leaves `main` or the viewport; the visual holds its own content; title, visual and the bottom buttons lie inside the viewport
+ * slide leaves `main` or the viewport; `main` never scrolls sideways (`overflow-x: hidden`: headless Chromium draws no scrollbar, so only the
+ * style shows that the entering slide cannot bring one); the visual holds its own content; title, visual and the bottom buttons lie inside the viewport
  * and their text is not clipped. Waits first for the finite animations (the slide's entrance transform would show as a 2 px overflow
  * at 390x844).
  *
@@ -56,6 +57,7 @@ export async function expectDeckFits(page: Page, { controls = true }: DeckFitOpt
       pageX: root.scrollWidth - root.clientWidth,
       mainY: main === null ? -1 : main.scrollHeight - main.clientHeight,
       mainX: main === null ? -1 : main.scrollWidth - main.clientWidth,
+      mainOverflowX: main === null ? '' : getComputedStyle(main).overflowX,
       outsideMain: inSlide.filter((element) => mainBox !== undefined && leaves(element.getBoundingClientRect(), mainBox)).map(label),
       outsideViewport: inSlide.filter((element) => leaves(element.getBoundingClientRect(), viewport)).map(label),
       outsideVisual: [...(visual?.querySelectorAll('*') ?? [])]
@@ -73,6 +75,7 @@ export async function expectDeckFits(page: Page, { controls = true }: DeckFitOpt
     pageX: 0,
     mainY: 0,
     mainX: 0,
+    mainOverflowX: 'hidden',
     outsideMain: [],
     outsideViewport: [],
     outsideVisual: [],
