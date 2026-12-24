@@ -18,7 +18,7 @@ const SLIDES: GuideSlides = [
 
 describe('GuideDeck in English', () => {
   // Red when the selector keeps the Ukrainian dictionary (`const D = uk`): the deck would show Назад and Слайд 2 з 3.
-  it('D23 shows Back, Next, the position, the sensor and action names and −0.5 with a point', async () => {
+  it('D23 shows Back, Next, the position, the sensor and action names and −1.0 with a point', async () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter>
@@ -29,7 +29,6 @@ describe('GuideDeck in English', () => {
     expect(screen.getByRole('button', { name: new RegExp(EN.DECK.PREV) })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: new RegExp(EN.DECK.NEXT) })).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: EN.DECK.PROGRESS })).toHaveAttribute('aria-valuetext', EN.DECK.POSITION(2, 3));
-    expect(screen.getByRole('progressbar', { name: EN.DECK.PROGRESS })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: EN.SENSORS.TITLE })).toBeInTheDocument();
     for (const label of Object.values(EN.SENSORS.SENSOR)) expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
     for (const label of Object.values(EN.SENSORS.ACTION)) expect(screen.getByText(label)).toBeInTheDocument();

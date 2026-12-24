@@ -233,7 +233,7 @@ describe('useDeckNavigation', () => {
   });
 
   // Red when a key steps from the index of the last render: two quick presses before the re-render both land on the same slide (the projector stays one behind, A24-1).
-  it('D37 two ArrowRight before a re-render move two slides; End then ArrowLeft before a re-render is the one before the last', () => {
+  it('D43 two ArrowRight before a re-render move two slides; End then ArrowLeft before a re-render is the one before the last', () => {
     const { result } = renderNav(['/guide#1']);
     const press = (key: string): void => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key }));
