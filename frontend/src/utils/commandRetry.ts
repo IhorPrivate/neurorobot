@@ -2,7 +2,7 @@
 export const RETRY_DELAYS_MS: readonly number[] = [1000, 3000];
 
 /**
- * Waits `ms` milliseconds: the one place a resend delay of the teacher's commands is spent.
+ * Waits `ms` milliseconds: the one place a delay before another try is spent.
  *
  * @param ms - the delay
  */

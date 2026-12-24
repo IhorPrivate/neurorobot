@@ -4,31 +4,11 @@ import { ConnectionBanner } from '@/components/connection/ConnectionBanner';
 import type * as LessonDeckModule from '@/components/guide/LessonDeck';
 import { UI_TEXTS } from '@/constants/uiTexts';
 import type { ConnectionStatus } from '@/types/network';
-import { delay } from '@/utils/commandRetry';
+import { importDeck } from '@/utils/deckImport';
 
 import styles from './ScreenDeck.module.scss';
 
-/** Waits before the second and the third try of the deck's import (a network blip; a deploy since the page opened never heals). */
-export const DECK_IMPORT_RETRY_MS: readonly number[] = [500, 1500];
-
 type DeckModule = typeof LessonDeckModule;
-
-/**
- * Imports the class deck, trying again after each delay of `DECK_IMPORT_RETRY_MS`; rejects with the last failure.
- *
- * @param load - the import (the real one by default; a test passes its own)
- */
-export async function importDeck(load: () => Promise<DeckModule> = () => import('@/components/guide/LessonDeck')): Promise<DeckModule> {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return await load();
-    } catch (failure: unknown) {
-      const wait = DECK_IMPORT_RETRY_MS[attempt];
-      if (wait === undefined) throw failure;
-      await delay(wait);
-    }
-  }
-}
 
 /** The projector never moves the deck itself: the lecturer's phone does. */
 function ignore(): void {
@@ -68,7 +48,7 @@ class DeckBoundary extends Component<DeckBoundaryProps, { failed: boolean; key: 
 function lazyDeck(): typeof LoadedDeck {
   const next = lazy(async () => {
     try {
-      return { default: (await importDeck()).LessonDeck };
+      return { default: (await importDeck(() => import('@/components/guide/LessonDeck'))).LessonDeck };
     } catch (failure: unknown) {
       LoadedDeck = lazyDeck();
       throw failure;

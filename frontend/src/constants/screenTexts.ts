@@ -25,3 +25,5 @@ export const SCREEN_SAFETY_REFRESH_MS = 300_000;
 export const SCREEN_WINNERS_MAX = 6;
 /** Delays before the 1st, 2nd, 3rd and later retries of the token exchange. */
 export const SCREEN_ACCESS_RETRY_MS = [2_000, 5_000, 10_000, 30_000] as const;
+/** Waits before the second and the third try of the deck's import (a network blip; a deploy since the page opened never heals). */
+export const DECK_IMPORT_RETRY_MS: readonly number[] = [500, 1_500];
