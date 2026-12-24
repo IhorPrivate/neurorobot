@@ -77,8 +77,8 @@ describe('guide lesson dictionaries', () => {
   });
 
   // Red when a slide sends the class to a queue («Натисни «Готово» у черзі»): the only queue of the product is the one of a training job, and it has no such button.
-  it('L02 no Ukrainian text of the class deck names a queue, in any case of the word', () => {
-    expect(textOf(uk.GUIDE_LESSON_TEXTS)).not.toMatch(/(?<!\p{L})чер(зі|г(а|и|у|ою|о))(?!\p{L})/iu);
+  it('L02 no Ukrainian text of the class deck names a queue, in any case of the word, singular or plural', () => {
+    expect(textOf(uk.GUIDE_LESSON_TEXTS)).not.toMatch(/(?<!\p{L})чер(зі|г(а|и|у|ою|о|ам|ами|ах)?)(?!\p{L})/iu);
   });
 
   // Red when the Ukrainian rules slide says the scored runs are for the whole game (no «на рівні»), when the English slide calls the score «points», or when the
