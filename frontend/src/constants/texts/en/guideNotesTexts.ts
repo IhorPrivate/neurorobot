@@ -38,7 +38,7 @@ export const GUIDE_NOTES_TEXTS = {
       SHOW: ['Level 2: “Set the weights by hand”; on the slide: how the sum changes when you switch a sensor on'],
     },
     architect: {
-      SAY: ['Say that a new network gets new weights, and the previous version is kept.', 'Say that the demo training is free, 30 episodes, and can be repeated up to 3 times.', 'On level 1 only the “Explorer” strategy is available.'],
+      SAY: ['Say that a new network gets new weights, and the previous version is kept.', 'Say that the demo training is free, 30 episodes, and can be run up to 3 times.', 'On level 1 only the “Explorer” strategy is available.'],
       ASK: ['Is 3 neurons always better than 2?'],
       SHOW: ['The architecture chooser: after a change the network graph is redrawn'],
     },
