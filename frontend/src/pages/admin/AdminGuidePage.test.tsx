@@ -270,9 +270,9 @@ describe('AdminGuidePage', () => {
     expect(top, 'after the tab «Нотатки»').toBe(0);
   });
 
-  // Red when ArrowLeft / ArrowRight in the tablist also turn the deck, when they do not switch the tab, do not wrap, do not move the focus with the tab, or when
+  // Red when ArrowLeft / ArrowRight, Home or End in the tablist also turn the deck, when they do not switch the tab, do not wrap, do not move the focus with the tab, or when
   // elsewhere (the exit link) the arrows stop stepping the deck.
-  it('L30 in the tablist ArrowLeft and ArrowRight switch the tabs with wrap and keep the slide; elsewhere they step the deck', async () => {
+  it('L30 in the tablist ArrowLeft and ArrowRight switch the tabs with wrap, Home and End take the first and the last, and the slide stays; elsewhere they step the deck', async () => {
     const user = userEvent.setup();
     renderAdmin('/admin/guide');
     await screen.findByRole('heading', { level: 1, name: titleOf(0) });
@@ -291,6 +291,19 @@ describe('AdminGuidePage', () => {
     expect(slideTab, 'ArrowLeft wraps to the last tab').toHaveAttribute('aria-selected', 'true');
     expect(slideTab).toHaveFocus();
     expect(position, 'the tab keys never turn the deck').toHaveTextContent(`1 / ${String(COUNT)}`);
+
+    // On slide 2 both keys would turn the deck: Home to slide 1, End to the last one.
+    await user.click(screen.getByRole('button', { name: GUIDE_TEXTS.DECK.NEXT }));
+    act(() => { slideTab.focus(); });
+    await user.keyboard('{Home}');
+    expect(notesTab, 'Home selects the first tab').toHaveAttribute('aria-selected', 'true');
+    expect(notesTab).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(slideTab, 'End selects the last tab').toHaveAttribute('aria-selected', 'true');
+    expect(slideTab).toHaveFocus();
+    expect(position, 'Home and End of the tablist never turn the deck').toHaveTextContent(`2 / ${String(COUNT)}`);
+    await user.click(screen.getByRole('button', { name: GUIDE_TEXTS.DECK.PREV }));
+    act(() => { slideTab.focus(); });
 
     for (const keys of ['{Control>}{ArrowRight}{/Control}', '{Alt>}{ArrowLeft}{/Alt}', '{Meta>}{ArrowRight}{/Meta}', '{ArrowDown}', 'a']) {
       await user.keyboard(keys);

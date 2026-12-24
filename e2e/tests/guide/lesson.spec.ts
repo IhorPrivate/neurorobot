@@ -637,8 +637,8 @@ test.describe('L33 the panel starts at its top', { tag: '@page' }, () => {
 test.describe('L34 the keys of the tablist', { tag: '@page' }, () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  // Red when ArrowLeft / ArrowRight in the tablist also turn the deck (the hash changes), do not wrap, do not move the focus, or when elsewhere they stop stepping the deck.
-  test('L34 in the tablist ArrowLeft and ArrowRight switch the tabs with wrap and keep the hash; elsewhere they step the deck', async ({ page }) => {
+  // Red when ArrowLeft / ArrowRight, Home or End in the tablist also turn the deck (the hash changes), when the arrows do not wrap, do not move the focus, or when elsewhere they stop stepping the deck.
+  test('L34 in the tablist ArrowLeft and ArrowRight switch the tabs with wrap, Home and End take the first and the last, and the hash stays; elsewhere they step the deck', async ({ page }) => {
     await stubStack(page);
     const lecturer = new LecturerGuidePage(page);
 
@@ -657,6 +657,16 @@ test.describe('L34 the keys of the tablist', { tag: '@page' }, () => {
     await expect(lecturer.tab('slide')).toBeFocused();
     await expect(lecturer.position(), 'the tab keys never turn the deck').toHaveText(`3 / ${String(COUNT)}`);
     await expect(page).toHaveURL(/#3$/);
+
+    await page.keyboard.press('Home');
+    await expect(lecturer.tab('notes'), 'Home selects the first tab').toHaveAttribute('aria-selected', 'true');
+    await expect(lecturer.tab('notes')).toBeFocused();
+    await expect(page, 'Home of the tablist keeps the hash').toHaveURL(/#3$/);
+    await page.keyboard.press('End');
+    await expect(lecturer.tab('slide'), 'End selects the last tab').toHaveAttribute('aria-selected', 'true');
+    await expect(lecturer.tab('slide')).toBeFocused();
+    await expect(page, 'End of the tablist keeps the hash').toHaveURL(/#3$/);
+    await expect(lecturer.position()).toHaveText(`3 / ${String(COUNT)}`);
 
     await lecturer.exit().focus();
     await page.keyboard.press('ArrowRight');

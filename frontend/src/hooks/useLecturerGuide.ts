@@ -34,7 +34,7 @@ export interface UseLecturerGuideResult {
   timer: GuideTimerView;
   tab: 'notes' | 'slide';
   tabs: readonly LecturerTab[];
-  /** Keys of the tablist: ArrowLeft / ArrowRight move between the tabs and never turn the deck. */
+  /** Keys of the tablist: ArrowLeft / ArrowRight, Home and End move between the tabs and never turn the deck. */
   onTabsKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => void;
   /** Root of the full-screen layer: everything outside it is inert while the view is open. */
   layerRef: RefObject<HTMLDivElement | null>;
@@ -113,13 +113,15 @@ export function useLecturerGuide(): UseLecturerGuideResult {
   const onTabsKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLElement>) => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-      // The deck listens on window: the arrows of the tablist stop here.
+      // Of two tabs either arrow leads to the other one.
+      const other = tab === 'notes' ? 1 : 0;
+      const targets: Readonly<Record<string, 0 | 1>> = { ArrowLeft: other, ArrowRight: other, Home: 0, End: 1 };
+      const next = targets[event.key];
+      if (next === undefined) return;
+      // The deck listens on window: these keys of the tablist stop here.
       event.preventDefault();
       event.stopPropagation();
-      const step = event.key === 'ArrowRight' ? 1 : -1;
-      const next = (TAB_IDS.indexOf(tab) + step + TAB_IDS.length) % TAB_IDS.length;
-      setTab(TAB_IDS[next] ?? 'notes');
+      setTab(TAB_IDS[next]);
       event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
     },
     [tab],
