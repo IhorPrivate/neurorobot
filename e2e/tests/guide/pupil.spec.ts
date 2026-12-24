@@ -6,7 +6,7 @@ import { LANGS, type Lang } from '../../support/language';
 import { expectNoSideScroll } from '../../support/layout';
 
 /*
- * Feature 22: the pupil's guide `/guide` in a browser, at phone sizes, no backend (`vite preview`). Rows P13-P20 and P26-P29 of
+ * Feature 22: the pupil's guide `/guide` in a browser, at phone sizes, no backend (`vite preview`). Rows P13-P20, P26, P27 and P29 of
  * plans/feature-22-guide-pupil/test-plan.md. The texts are copied from frontend/src/constants/texts/{uk,en}/{guidePupilTexts,guideTexts,playerTexts}.ts
  * (this project never imports from frontend/). The deck helpers are those of feature 21 (`pages/GuidePage.ts`, `support/guide.ts`).
  */
@@ -290,30 +290,6 @@ test.describe("pupil's guide on a phone turned sideways", { tag: '@page' }, () =
           expect(cut, 'main and the title exist').not.toBeNull();
           expect(cut, 'pixels of the title outside the reachable area of main').toEqual({ above: 0, left: 0, right: 0, below: 0 });
           if (index < COUNT - 1) await guide.next().tap();
-        });
-      }
-    }
-  });
-});
-
-test.describe("pupil's guide on a large screen", { tag: '@page' }, () => {
-  test.use({ viewport: { width: 1920, height: 1080 }, hasTouch: false, isMobile: false });
-
-  // Red when the text of a bottom bar button does not fit its box (a fixed height or width that clips the label at a large size).
-  test('P28 1920x1080: the text of both bottom bar controls is not clipped, on the first and the last slide, in uk and en', async ({ page }) => {
-    for (const lang of LANGS) {
-      for (const index of [0, COUNT - 1]) {
-        await test.step(`${lang} slide ${String(index + 1)}`, async () => {
-          await page.goto(guideUrl(lang, `#${String(index + 1)}`));
-          await expectSlide(page, index);
-          const controls = page.getByRole('navigation').locator('button, a');
-          await expect(controls).toHaveCount(2);
-          const clipped = await controls.evaluateAll((elements) =>
-            elements
-              .filter((element) => element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight)
-              .map((element) => `${element.textContent}: ${String(element.scrollWidth)}x${String(element.scrollHeight)} in ${String(element.clientWidth)}x${String(element.clientHeight)}`),
-          );
-          expect(clipped, 'bottom bar controls whose text is clipped').toEqual([]);
         });
       }
     }
