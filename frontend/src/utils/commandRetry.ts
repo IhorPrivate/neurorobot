@@ -2,7 +2,7 @@
 export const RETRY_DELAYS_MS: readonly number[] = [1000, 3000];
 
 /**
- * Waits `ms` milliseconds: the one place a delay before another try is spent.
+ * Waits `ms` milliseconds, for example before another try.
  *
  * @param ms - the delay
  */
