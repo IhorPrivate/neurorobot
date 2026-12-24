@@ -72,7 +72,8 @@ export function isStale(state: RemoteState): boolean {
 /**
  * Reducer of the remote. A `loaded` or `confirmed` presentation with a lower version than the held
  * one is ignored (a `confirmed` one still ends the sending); `loaded` clears `wanted` and ends the
- * sending; `moved` before the first load is ignored.
+ * sending; `moved` before the first load is ignored, and one to another slide than the shown one clears the
+ * `conflict` notice (joining the projector's slide after a conflict keeps it).
  *
  * @param state - the held state
  * @param action - the change
@@ -97,7 +98,7 @@ export function remoteReducer(state: RemoteState, action: RemoteAction): RemoteS
       return { ...state, sending: false, toggling: false, loadFailed: { problem: action.problem } };
     case 'moved':
       if (state.presentation === null) return state;
-      return { ...state, wanted: action.index, failed: null };
+      return { ...state, wanted: action.index, conflict: state.conflict && action.index === state.presentation.slideIndex, failed: null };
     case 'sending':
       return { ...state, sending: true, toggling: action.toggle === true, conflict: false, failed: null };
     case 'confirmed':

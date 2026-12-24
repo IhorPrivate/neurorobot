@@ -178,7 +178,7 @@ describe('useGuideRemote', () => {
     expect(ready(result.current.view).error).toBeNull();
   });
 
-  // Red when the refused command is resent, the server's slide is not adopted or the notice is missing.
+  // Red when the refused command is resent, the server's slide is not adopted, or the notice is missing or lost when the phone joins that slide.
   it('F16 STATE_VERSION_CONFLICT reloads once, adopts the server slide, shows the conflict notice and sends nothing again', async () => {
     vi.mocked(getPresentation).mockResolvedValueOnce(at(2, 1)).mockResolvedValueOnce(at(6, 4));
     vi.mocked(setPresentation).mockRejectedValueOnce(aProblem('STATE_VERSION_CONFLICT', 409));
@@ -191,7 +191,9 @@ describe('useGuideRemote', () => {
     expect(onIndexChange).toHaveBeenCalledTimes(1);
     expect(onIndexChange).toHaveBeenCalledWith(6);
     expect(ready(result.current.view)).toMatchObject({ on: true, sending: false, error: null });
+    move(6);
     await settle();
+    expect(ready(result.current.view).status).toBe(TEXTS.CONFLICT);
     expect(setPresentation).toHaveBeenCalledTimes(1);
   });
 

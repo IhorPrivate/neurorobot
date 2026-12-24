@@ -10,8 +10,8 @@ const at = (slideIndex: number | null, version: number): PresentationDto => ({ s
 const held = (presentation: PresentationDto, rest: Partial<RemoteState> = {}): RemoteState => ({ ...INITIAL_REMOTE, presentation, ...rest });
 
 describe('remoteReducer', () => {
-  // Red when `loaded` or `confirmed` with a lower version is applied, or `loaded` keeps `wanted`.
-  it('F10 loaded clears wanted, moved sets wanted and clears failed, confirmed replaces, failed, retry, ended and reset; lower versions are ignored', () => {
+  // Red when `loaded` or `confirmed` with a lower version is applied, `loaded` keeps `wanted`, or `moved` keeps the conflict notice.
+  it('F10 loaded clears wanted, moved sets wanted and clears failed and an old conflict notice, confirmed replaces, failed, retry, ended and reset; lower versions are ignored', () => {
     const loaded = remoteReducer(INITIAL_REMOTE, { type: 'loaded', presentation: at(2, 4) });
     expect(loaded).toEqual({ ...INITIAL_REMOTE, presentation: at(2, 4) });
     expect(remoteReducer(loaded, { type: 'loaded', presentation: at(null, 4) }).presentation).toEqual(at(null, 4));
@@ -22,6 +22,7 @@ describe('remoteReducer', () => {
     expect(remoteReducer(INITIAL_REMOTE, { type: 'moved', index: 3 })).toBe(INITIAL_REMOTE);
     const failedState = held(at(2, 4), { failed: { slideIndex: 3, problem: new Error('x') } });
     expect(remoteReducer(failedState, { type: 'moved', index: 6 })).toMatchObject({ wanted: 6, failed: null });
+    expect(remoteReducer(held(at(null, 4), { conflict: true }), { type: 'moved', index: 6 }).conflict).toBe(false);
 
     const sending = remoteReducer(held(at(2, 4), { wanted: 6 }), { type: 'sending' });
     expect(sending.sending).toBe(true);
