@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 
 import { GuidePage } from '../../pages/GuidePage';
 import { expectDeckFits, expectTargets, settleAnimations, touchSwipe, WIDE_FONT_CSS } from '../../support/guide';
-import { LANGS, type Lang } from '../../support/language';
+import { LANGS, LANGUAGE_NAMES, type Lang } from '../../support/language';
 import { expectNoSideScroll } from '../../support/layout';
 
 /*
@@ -23,7 +23,6 @@ const TEXTS = {
     titles: ['Навчи робота їхати самому', 'Робот бачить датчиками', 'Рівень 1: Архітектор', 'Рівень 2: Тренер', 'З чого складаються бали', 'Помилки — це нормально'],
     exit: 'Закрити',
     finish: 'До гри!',
-    label: 'Як проходити гру',
     guideLink: 'Як грати',
     train: 'Почати навчання',
     wall: 'Стіна попереду',
@@ -31,21 +30,12 @@ const TEXTS = {
     left: 'Робот обере: Ліворуч',
     moreCollisions: 'Більше зіткнень',
     joinCode: 'Код заняття',
-    switchTo: 'English',
   },
   en: {
     titles: ['Teach the robot to drive itself', 'The robot sees with sensors', 'Level 1: Architect', 'Level 2: Trainer', 'What the score is made of', 'Mistakes are normal'],
     exit: 'Close',
-    finish: 'Play!',
     label: 'How to play the game',
-    guideLink: 'How to play',
-    train: 'Start training',
-    wall: 'Wall ahead',
-    forward: 'The robot will choose: Forward',
-    left: 'The robot will choose: Left',
-    moreCollisions: 'More collisions',
     joinCode: 'Lesson code',
-    switchTo: 'English',
   },
 } as const;
 
@@ -221,7 +211,7 @@ test.describe("pupil's guide, gestures and widgets at 360x640", { tag: '@page' }
     await page.getByRole('link', { name: TEXTS.uk.guideLink }).tap();
     await expectSlide(page, 0);
 
-    await page.getByRole('button', { name: TEXTS.uk.switchTo }).tap();
+    await page.getByRole('button', { name: LANGUAGE_NAMES.en }).tap();
     await expect(guide.title()).toHaveText(title('en', 0));
     await expect(page).toHaveURL(/\/guide\?lang=en$/);
     await expect(page.getByRole('link', { name: TEXTS.en.exit })).toHaveAttribute('href', JOIN_URL);
@@ -314,7 +304,7 @@ test.describe("pupil's guide, address and language", { tag: '@page' }, () => {
 
     await page.goto('/guide?lang=uk#5');
     await expectSlide(page, 4);
-    await page.getByRole('button', { name: TEXTS.uk.switchTo }).click();
+    await page.getByRole('button', { name: LANGUAGE_NAMES.en }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title('en', 4));
     await expect(page).toHaveURL(/#5$/);
     await expectSlide(page, 4);
