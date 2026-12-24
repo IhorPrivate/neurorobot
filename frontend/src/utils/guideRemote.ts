@@ -59,13 +59,14 @@ function isOlder(held: PresentationDto | null, next: PresentationDto): boolean {
 }
 
 /**
- * True when the projector is known not to show the phone's slide: the presentation is on and the last
- * follow command (a slide, not an off) failed, so the projector still shows the slide it had.
+ * True when the projector is known not to show the phone's slide: the presentation is on, the last
+ * command failed (a follow or a take-off) and the lecturer had moved to another slide than the shown one.
  *
  * @param state - the held state
  */
 export function isStale(state: RemoteState): boolean {
-  return state.presentation?.slideIndex != null && state.failed !== null && state.failed.slideIndex !== null;
+  const { presentation, wanted, failed } = state;
+  return presentation?.slideIndex != null && failed !== null && wanted !== null && wanted !== presentation.slideIndex;
 }
 
 /**

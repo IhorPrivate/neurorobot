@@ -276,7 +276,7 @@ describe('useGuideRemote', () => {
   });
 
   // Red when `isStale` is false or the status ignores it: the line would say the projector shows the slide it did not get.
-  it('F33 after a follow command failed twice the status is STALE, never ON, with the retry; a failed toggle never says STALE', async () => {
+  it('F33 after a follow command failed twice the status is STALE, never ON, with the retry; a failed turn-on never says STALE', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.mocked(getPresentation).mockResolvedValue(at(2, 1));
     vi.mocked(setPresentation).mockRejectedValueOnce(new Error('Network Error')).mockRejectedValueOnce(new Error('Network Error'));
@@ -302,6 +302,45 @@ describe('useGuideRemote', () => {
     await run(() => { ready(off.result.current.view).onToggle(); });
     await waitFor(() => { expect(ready(off.result.current.view).error).not.toBeNull(); });
     expect(ready(off.result.current.view).status).toBe(TEXTS.OFF);
+  });
+
+  // Red when `isStale` asks whether the failed command carried a slide: the failed take-off would bring the ON line back.
+  it('F39 a failed follow, then a failed take-off: STALE; a failed take-off without a move keeps ON', async () => {
+    vi.mocked(getPresentation).mockResolvedValue(at(2, 1));
+    vi.mocked(setPresentation).mockRejectedValue(aProblem('RATE_LIMITED', 429));
+    const { result, move } = mount(2);
+    await loaded(result);
+
+    await run(() => { ready(result.current.view).onToggle(); });
+    await waitFor(() => { expect(ready(result.current.view).error).not.toBeNull(); });
+    expect(ready(result.current.view)).toMatchObject({ on: true, status: TEXTS.ON });
+
+    move(3);
+    await waitFor(() => { expect(ready(result.current.view).status).toBe(TEXTS.STALE); });
+    expect(setPresentation).toHaveBeenLastCalledWith('s1', expect.objectContaining({ slideIndex: 3 }));
+
+    await run(() => { ready(result.current.view).onToggle(); });
+    await waitFor(() => { expect(ready(result.current.view).error).not.toBeNull(); });
+    expect(setPresentation).toHaveBeenCalledTimes(3);
+    expect(setPresentation).toHaveBeenLastCalledWith('s1', expect.objectContaining({ slideIndex: null }));
+    expect(ready(result.current.view)).toMatchObject({ on: true, sending: false, status: TEXTS.STALE });
+  });
+
+  // Red when `isStale` asks whether the failed command carried a slide: the move made during the flight is forgotten.
+  it('F40 a slide change while a take-off that then fails is in flight: STALE', async () => {
+    vi.mocked(getPresentation).mockResolvedValue(at(2, 1));
+    const takeOff = deferred<PresentationDto>();
+    vi.mocked(setPresentation).mockReturnValueOnce(takeOff.promise);
+    const { result, move } = mount(2);
+    await loaded(result);
+
+    await run(() => { ready(result.current.view).onToggle(); });
+    move(3);
+    expect(ready(result.current.view).status).toBe(TEXTS.SENDING);
+    await run(() => { takeOff.reject(aProblem('RATE_LIMITED', 429)); });
+    await waitFor(() => { expect(ready(result.current.view).error).not.toBeNull(); });
+    expect(ready(result.current.view)).toMatchObject({ on: true, sending: false, status: TEXTS.STALE });
+    expect(setPresentation).toHaveBeenCalledTimes(1);
   });
 
   // Red when `sending` of the view follows `remote.sending`: a follow command would blink SENDING, or a toggle press would go out twice.

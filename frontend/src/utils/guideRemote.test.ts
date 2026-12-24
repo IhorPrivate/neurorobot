@@ -67,8 +67,8 @@ describe('remoteReducer toggling, loadFailed and isStale', () => {
   const problem = new Error('x');
   const busy = (rest: Partial<RemoteState> = {}) => held(at(2, 4), { sending: true, toggling: true, ...rest });
 
-  // Red when `sending` always sets `toggling` (or never), or an ending action keeps it.
-  it('F31 sending sets toggling only for a toggle; every ending action clears it; loadFailed stores the problem and loaded or reset clear it; isStale needs an on presentation and a failed follow', () => {
+  // Red when `sending` always sets `toggling` (or never), an ending action keeps it, or `isStale` asks which command failed.
+  it('F31 sending sets toggling only for a toggle; every ending action clears it; loadFailed stores the problem and loaded or reset clear it; isStale needs an on presentation, a failed command and a wanted slide that is not shown', () => {
     const base = held(at(2, 4));
     expect(remoteReducer(base, { type: 'sending', toggle: true })).toMatchObject({ sending: true, toggling: true });
     expect(remoteReducer(base, { type: 'sending' })).toMatchObject({ sending: true, toggling: false });
@@ -86,10 +86,12 @@ describe('remoteReducer toggling, loadFailed and isStale', () => {
     expect(remoteReducer(failedRead, { type: 'loaded', presentation: at(null, 1) }).loadFailed).toBeNull();
     expect(remoteReducer(failedRead, { type: 'reset' })).toBe(INITIAL_REMOTE);
 
-    expect(isStale(held(at(2, 4), { failed: { slideIndex: 3, problem } }))).toBe(true);
+    expect(isStale(held(at(2, 4), { wanted: 3, failed: { slideIndex: 3, problem } }))).toBe(true);
+    expect(isStale(held(at(2, 4), { wanted: 3, failed: { slideIndex: null, problem } }))).toBe(true);
+    expect(isStale(held(at(2, 4), { wanted: 2, failed: { slideIndex: null, problem } }))).toBe(false);
     expect(isStale(held(at(2, 4), { failed: { slideIndex: null, problem } }))).toBe(false);
-    expect(isStale(held(at(null, 4), { failed: { slideIndex: 3, problem } }))).toBe(false);
-    expect(isStale(held(at(2, 4)))).toBe(false);
+    expect(isStale(held(at(null, 4), { wanted: 3, failed: { slideIndex: 3, problem } }))).toBe(false);
+    expect(isStale(held(at(2, 4), { wanted: 3 }))).toBe(false);
     expect(isStale(INITIAL_REMOTE)).toBe(false);
   });
 });

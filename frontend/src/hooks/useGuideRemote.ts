@@ -187,7 +187,7 @@ export function useGuideRemote(index: number, onIndexChange: (index: number) => 
   else {
     const on = presentation.slideIndex !== null;
     // Each state and its line: a toggle in flight -> SENDING; the answer of a refused command -> CONFLICT;
-    // a failed follow (the projector kept its slide) -> STALE; else ON or OFF. A follow in flight keeps
+    // a failed command while the phone is on another slide than the projector -> STALE; else ON or OFF. A follow in flight keeps
     // ON (its answer comes within the live budget; if it fails, STALE replaces it) so the panel stays calm.
     let status: string = on ? texts.ON : texts.OFF;
     if (remote.toggling) status = texts.SENDING;
