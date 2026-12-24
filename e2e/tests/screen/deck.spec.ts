@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { ScreenPage } from '../../pages/ScreenPage';
+import { WIDE_FONT_CSS } from '../../support/guide';
 import { LANGS, type Lang } from '../../support/language';
 import { expectInside, expectNoSideScroll } from '../../support/layout';
 
@@ -173,7 +174,7 @@ test.describe('projector deck', { tag: '@page' }, () => {
       test(`P05 the deck shows slide ${String(slide.index)} and fits with DejaVu Sans forced`, async ({ page }) => {
         const screen = await openScene(page, { status: 'LOBBY', presentation: { slideIndex: slide.index, version: 1 } }, 'uk');
         await expect(screen.deckPosition()).toHaveText(slide.position);
-        await page.addStyleTag({ content: '* { font-family: "DejaVu Sans" !important }' });
+        await page.addStyleTag({ content: WIDE_FONT_CSS });
         await expectProjectorDeckFits(page, screen);
       });
     }

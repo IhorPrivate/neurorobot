@@ -3,7 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { GuidePage } from '../../pages/GuidePage';
 import { GuideRemotePanel } from '../../pages/GuideRemotePanel';
 import { FIRST_NOTE_UK, LECTURER_TEXTS, LecturerGuidePage } from '../../pages/LecturerGuidePage';
-import { expectDeckFits, expectTargets, touchSwipe } from '../../support/guide';
+import { expectDeckFits, expectTargets, touchSwipe, WIDE_FONT_CSS } from '../../support/guide';
 import { LANGS, withLang, type Lang } from '../../support/language';
 
 /*
@@ -48,9 +48,6 @@ const POSITION: Readonly<Record<Lang, (slide: number, count: number) => string>>
   uk: (slide, count) => `Слайд ${String(slide)} з ${String(count)}`,
   en: (slide, count) => `Slide ${String(slide)} of ${String(count)}`,
 };
-
-/** A font wider than the ones of this machine and of the CI runner: every text of the page is set in it (L36). */
-const WIDE_FONT_CSS = '* { font-family: "DejaVu Sans" !important }';
 
 /**
  * The font a title is measured in for a cut: about as wide as a phone's own. Pinned, because the default font of a machine (the CI runner's) may be as wide

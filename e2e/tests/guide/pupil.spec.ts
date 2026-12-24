@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { GuidePage } from '../../pages/GuidePage';
-import { expectDeckFits, expectTargets, settleAnimations, touchSwipe } from '../../support/guide';
+import { expectDeckFits, expectTargets, settleAnimations, touchSwipe, WIDE_FONT_CSS } from '../../support/guide';
 import { LANGS, type Lang } from '../../support/language';
 import { expectNoSideScroll } from '../../support/layout';
 
@@ -54,9 +54,6 @@ const title = (lang: Lang, index: number): string => TEXTS[lang].titles[index] ?
 
 const JOIN_URL = '/player/join?code=ABCD23';
 
-/** A font wider than the machine's default, forced on every element. */
-const WIDE_FONT = '* { font-family: "DejaVu Sans" !important }';
-
 /** The path with `lang` set (the default language is Ukrainian and keeps the plain path). */
 function guideUrl(lang: Lang, hash = ''): string {
   return `/guide${lang === 'en' ? '?lang=en' : ''}${hash}`;
@@ -105,7 +102,7 @@ for (const size of SIZES) {
       const guide = new GuidePage(page);
       for (const lang of LANGS) {
         await page.goto(guideUrl(lang));
-        await page.addStyleTag({ content: WIDE_FONT });
+        await page.addStyleTag({ content: WIDE_FONT_CSS });
         for (let index = 0; index < COUNT; index += 1) {
           await test.step(`${lang} slide ${String(index + 1)} in a wide font`, async () => {
             await expectSlide(page, index);

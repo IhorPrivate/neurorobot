@@ -15,6 +15,9 @@ export async function settleAnimations(page: Page): Promise<void> {
   });
 }
 
+/** A font wider than the ones of this machine and of the CI runner, forced on every element: the content of a style tag. */
+export const WIDE_FONT_CSS = '* { font-family: "DejaVu Sans" !important }';
+
 /** Options of {@link expectDeckFits}. */
 export interface DeckFitOptions {
   /** The deck has the bottom bar with two controls (default); `false` is for a deck without controls, such as the projector's, and then the bar must be absent. */
