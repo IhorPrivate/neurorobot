@@ -22,8 +22,8 @@ import ua.nure.neurorobot.realtime.service.Audience;
 import ua.nure.neurorobot.realtime.service.RealtimeMessage;
 import ua.nure.neurorobot.realtime.service.RealtimePublisher;
 import ua.nure.neurorobot.scores.dto.LeaderboardView;
-import ua.nure.neurorobot.sessions.dto.SessionStatus;
 import ua.nure.neurorobot.sessions.service.SessionLeaderboardStore;
+import ua.nure.neurorobot.sessions.service.SessionLevels;
 import ua.nure.neurorobot.sessions.service.SessionQuery;
 import ua.nure.neurorobot.sessions.service.SessionState;
 
@@ -102,7 +102,7 @@ class LeaderboardPublisher {
         template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         Boolean published = template.execute(status -> {
             SessionState state = sessions.state(sessionId);
-            if (state.status() == SessionStatus.FINISHED || state.status() == SessionStatus.CANCELLED) {
+            if (SessionLevels.isOver(state.status())) {
                 return false;
             }
             LeaderboardView built = assembler.build(sessionId, 0L, false, state);

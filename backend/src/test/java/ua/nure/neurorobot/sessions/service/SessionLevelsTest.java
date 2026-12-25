@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import ua.nure.neurorobot.sessions.dto.SessionStatus;
 
-/** Rows U01 and U02: the levels a session ran. */
+/** Rows U01, U02 and U06: the levels a session ran, and whether it is over. */
 class SessionLevelsTest {
 
     // red when: levelsRun returns the stage for FINISHED
@@ -31,5 +33,18 @@ class SessionLevelsTest {
         assertThatThrownBy(() -> SessionLevels.levelsRun(null, 1))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("status");
+    }
+
+    // red when: isOver forgets CANCELLED
+    @ParameterizedTest
+    @EnumSource(SessionStatus.class)
+    @DisplayName("U06 isOver is true only for FINISHED and CANCELLED")
+    void U06_isOver_isTrueOnlyForFinishedAndCancelled(SessionStatus status) {
+        boolean expected = switch (status) {
+            case LOBBY, ACTIVE -> false;
+            case FINISHED, CANCELLED -> true;
+        };
+
+        assertThat(SessionLevels.isOver(status)).isEqualTo(expected);
     }
 }
