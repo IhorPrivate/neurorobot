@@ -2128,7 +2128,9 @@ derived from `status` and `current_stage` and stored nowhere else: LOBBY 0; ACTI
 FINISHED `current_stage - 1`; CANCELLED `current_stage`. One function per tier computes it:
 `sessions.service.SessionLevels.levelsRun(status, stage)` and `levelsRun(status, stage)` of
 `frontend/src/utils/sessionLevels.ts`. Whether a session is over is told by its status (FINISHED or
-CANCELLED), never by a stage number.
+CANCELLED), never by a stage number, and again by one function per tier:
+`sessions.service.SessionLevels.isOver(status)`, which `participants`, `wallet`, `scores` and the
+state machine call, and `isSessionOver(status)` of `frontend/src/utils/sessionLevels.ts`.
 
 Schema (`V3__levels.sql`): `current_stage` is 0..6 on `game_sessions` and `participant_state`
 (`ck_session_current_stage`, `ck_state_current_stage`); `stage_no` is 1..5 on `stage_progress`,
