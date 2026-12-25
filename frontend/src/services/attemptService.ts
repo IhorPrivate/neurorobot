@@ -27,9 +27,9 @@ export async function startAttempt(body: StartAttemptRequest): Promise<StartAtte
  * `GET /player/attempts` (operation `listAttempts`).
  * The participant's own scored attempts, by stage and attempt number.
  *
- * @param stage - one stage; both stages when omitted
+ * @param stage - one stage, 1 to 5; every stage when omitted
  */
-export function listAttempts(stage?: 1 | 2): Promise<AttemptListResponse> {
+export function listAttempts(stage?: number): Promise<AttemptListResponse> {
   return http.get<AttemptListResponse>('/player/attempts', { params: { stage } }).then((r) => r.data);
 }
 
