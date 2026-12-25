@@ -27,7 +27,8 @@ How firm the numbers are:
   *(first guess)* below. They were chosen with a throwaway numpy prototype (section 12), not with
   the Java engine and not with pupils.
 - **Chosen by generation and measurement (version 1.1.0):** the maps, limits and seeds of levels 3
-  to 5, with a second throwaway prototype (section 12.1); feature 26 repeats the proof in Java.
+  to 5, with a second throwaway prototype (section 12.1); feature 26 repeated it in Java (section
+  12.1, "Java engine").
 
 ## 1. Geometry
 
@@ -426,11 +427,14 @@ A second throwaway prototype: the step rules, the sensors, the shortest path, th
 rewards with the strategy multipliers and the simplified DQN of sections 6 to 11 re-implemented in
 C from this contract and from the Java sources, with its own random generator and without the time
 limit of a job, plus the sensor range and the practice maps. It reproduces the deterministic rows
-of the tables above exactly and the trained rows within the noise of 20 seeds. It is evidence that
-the three levels are learnable and get harder, not a result of the Java engine; feature 26 repeats
-the proof in Java with thresholds below these figures. The exact search named below assigns an
-action to every combination of inputs a run meets and backtracks: it gives the best score any model
-with those inputs can reach on a map, whatever its weights.
+of the tables above exactly and the trained rows within the noise of 20 seeds. The tables of this
+section are the prototype's figures, not results of the Java engine. Feature 26 repeated the
+measurement on the Java engine: the deterministic figures are equal and the totals of the trained
+cells agree, single cells differ by up to 6 pupils of 20, and the cells without training differ
+most. The Java figures are in "Java engine" at the end of this section and are the ones to quote.
+The exact search named below assigns an action to every combination of inputs a run meets and
+backtracks: it gives the best score any model with those inputs can reach on a map, whatever its
+weights.
 
 Set-up of every cell: 20 pupils (seeds 101 to 120). Each has a fresh model of the architecture,
 30 demo episodes on level 1, the sensors of the column bought on level 2, 60 `EXPLORER` episodes
@@ -439,7 +443,8 @@ on level 2; before level 4 also 60 + 60 `EXPLORER` episodes on level 3; before l
 Budgets as real packs: 60 = the free starter pack; 120 = starter + `train.medium` (50 coins);
 240 = starter + `train.large` + `train.medium` (130 coins). A cell is "goal reached of 20, mean
 score with a failure counted as 0". EXP, CAU, REW are the three strategies.
-One cell has a noise of about 10 points; read rows and columns, not single cells.
+One cell has a noise of about 10 points from one set of seeds to another and differs between the
+prototype and the Java engine by up to 6 pupils of 20; read rows and columns, not single cells.
 
 #### Level 3 "Navigator" (section 18)
 
@@ -472,6 +477,7 @@ hazards). No dead end. Exact search: 86.1 with 4 inputs (19 ticks, one collision
 | `[3]` | 6/20 26.9 | 14/20 65.4 | 17/20 80.4 | 20/20 94.4 | 20/20 91.8 | 20/20 95.0 | 20/20 94.9 | 20/20 92.8 | 20/20 95.0 | 20/20 93.7 |
 
 - Does nothing (the level 2 model, 5 inputs, `[]`): 2 of 20; median score 0; the two successes 94.4.
+  Java engine: 0 of 20; with a hidden layer 8 of 20 (`[2]`) and 11 of 20 (`[3]`).
 - Worst trained cells: 4 inputs `[2]` EXP 60: 11 of 20, successes 73.3 to 86.1; 4 inputs `[3]`
   EXP 60: 12 of 20, 78.6; 4 inputs `[2]` EXP 120: 14 of 20, 78.6.
 - Best trained cells: 5 inputs `[]` REW 120: 20 of 20, scores 94.4 to 100; 5 inputs `[3]` REW 240
@@ -486,8 +492,9 @@ hazards). No dead end. Exact search: 86.1 with 4 inputs (19 ticks, one collision
 
 11 x 8, start (0, 7) heading E, finish (10, 0), tick limit 70, goal sensors silent beyond 4 cells
 (Manhattan) of the finish. Minimum 17 ticks. No dead end. Exact search: 100 with 4, 5 and 6
-inputs. Reference direct model of section 10: `LOOP` after 6 ticks. Control: the same arriving models on the
-same map without the range limit reach the finish 20 of 20 (mean 85.0); with it 7 of 20.
+inputs. Reference direct model of section 10: `LOOP` after 6 ticks. Control: the same arriving
+models on the same map without the range limit reach the finish 20 of 20 (mean 85.0); with it 7 of
+20. Java engine: 18 of 20 (mean 76.5) without the limit, 12 of 20 (mean 51.0) with it.
 
 5 inputs (`hazard_ahead`):
 
@@ -514,7 +521,8 @@ same map without the range limit reach the finish 20 of 20 (mean 85.0); with it 
 | `[3]` | 6/20 25.5 | 16/20 68.0 | 17/20 75.6 | 15/20 74.2 | 14/20 62.5 | 18/20 87.8 | 18/20 90.0 | 13/20 55.6 | 13/20 64.2 | 15/20 75.0 |
 
 - Does nothing (the level 3 model, 5 inputs, `[]`): 7 of 20, successes 85.0, on average 6.2
-  revisited cells in a run (the robot wanders).
+  revisited cells in a run (the robot wanders). Java engine: 12 of 20 (13 of 20 with 4 inputs, 8 of
+  20 with 6), every success 85.0, on average 3.3 revisited cells in a run.
 - Worst trained cells: 6 inputs `[2]` CAU 120: 12 of 20; 6 inputs `[3]` REW 60: 13 of 20;
   5 inputs `[2]` EXP 240: 13 of 20. Successes there 77 to 100.
 - Best trained cells: 4 or 5 inputs `[]` CAU 120: 20 of 20, every run 100.0; 6 inputs `[]`
@@ -559,14 +567,16 @@ with 4 inputs, 94.4 with 5 and 6; on practice map 1: 88.4 / 83.1 / 69.9; on prac
 | `[2]` | 0/20 0.0 | 3/20 14.0 | 12/20 56.5 | 16/20 75.6 | 14/20 63.5 | 13/20 57.4 | 11/20 46.3 | 19/20 87.8 | 15/20 69.1 | 17/20 73.2 |
 | `[3]` | 1/20 5.0 | 2/20 9.4 | 13/20 61.4 | 13/20 61.4 | 18/20 73.6 | 18/20 79.3 | 18/20 75.9 | 19/20 84.9 | 15/20 69.1 | 16/20 71.0 |
 
-- Does nothing (the level 4 model): 0 of 20 with `[]` and `[2]`, 1 of 20 with `[3]`.
+- Does nothing (the level 4 model): 0 of 20 with `[]` and `[2]`, 1 of 20 with `[3]`. Java engine: 1
+  of 180 over the nine cells (4 inputs, `[]`).
 - Worst trained cells: 5 inputs `[2]` EXP 60: 0 of 20; 4 inputs `[2]` EXP 60: 1 of 20; 6 inputs
   `[3]` EXP 60: 2 of 20 (a model with a hidden layer and the most random strategy does not learn
   two maps in 60 episodes).
 - Best trained cells: 5 inputs `[3]` REW 60 and 4 inputs `[2]` REW 60: 20 of 20, scores 81.6 to
   94.4; 6 inputs `[2]` REW 60: 19 of 20.
 - Score of a successful run over all trained cells: 18.6 to 100.0; one of 1200 successful runs
-  scores 100 (the rule of the reference model, set by hand, gives 94.4).
+  scores 100 (the rule of the reference model, set by hand, gives 91.4 with 4 inputs and 94.4 with 5
+  or 6).
 - All trained cells: 1200 of 1620 = 74 %, mean score 66.8. Free pack only: 71 %, 64.4.
 - By strategy: EXP 58 % (54.1), CAU 74 % (65.4), REW 89 % (80.8). By architecture: `[]` 85 %
   (76.2), `[2]` 62 % (56.4), `[3]` 75 % (67.7).
@@ -580,9 +590,50 @@ with 4 inputs, 94.4 with 5 and 6; on practice map 1: 88.4 / 83.1 / 69.9; on prac
 | | Level 2 (section 12 above) | Level 3 | Level 4 | Level 5 |
 |---|---|---|---|---|
 | Arriving model, no training (5 inputs `[]`) | 20/20, 91.6 | 2/20 | 7/20 | 0/20 |
+| The same on the Java engine | | 0/20 | 12/20 | 0/20 |
 | All trained cells: goal share, mean score | 199 of 200, rows 93.5 to 100 | 93 %, 81.3 | 81 %, 76.1 | 74 %, 66.8 |
 | Free pack only | | 90 %, 77.3 | 78 %, 69.9 | 71 %, 64.4 |
 | Lowest and highest mean of a trained cell | 93.5 to 100 | 43.1 to 96.1 | 55.5 to 100 | 0 to 91.0 |
+
+#### Java engine (feature 26)
+
+The same set-up with the real trainer on the real world (`DqnTrainer`, `RoboticsWorld` 1.1.0, the
+time limit of a job switched off), measured on JDK 21. Minima, exact search and the reference model
+are equal to the prototype's.
+
+No training on the level, goal reached of 20:
+
+| Inputs | Hidden | Level 3 | Level 4 | Level 5 |
+|---|---|---|---|---|
+| 5 | `[]` | 0 | 12 | 0 |
+| 5 | `[2]` | 8 | 8 | 0 |
+| 5 | `[3]` | 11 | 7 | 0 |
+| 4 | `[]` | 1 | 13 | 1 |
+| 4 | `[2]` | 8 | 6 | 0 |
+| 4 | `[3]` | 9 | 10 | 0 |
+| 6 | `[]` | 0 | 8 | 0 |
+| 6 | `[2]` | 9 | 8 | 0 |
+| 6 | `[3]` | 9 | 6 | 0 |
+| all nine cells | | 55 of 180 | 78 of 180 | 1 of 180 |
+
+| | Level 3 | Level 4 | Level 5 |
+|---|---|---|---|
+| All trained cells: goal share, mean score | 1491 of 1620 = 92 %, 79.6 | 1294 of 1620 = 80 %, 74.9 | 1205 of 1620 = 74 %, 66.8 |
+| Free pack only | 90 %, 76.4 | 79 %, 70.4 | 73 %, 65.3 |
+| By strategy, EXP / CAU / REW | 79 / 98 / 99 % | 73 / 84 / 83 % | 57 / 77 / 89 % |
+| By architecture, `[]` / `[2]` / `[3]` | 97 / 87 / 92 % | 84 / 77 / 79 % | 83 / 65 / 75 % |
+| Lowest and highest mean of a trained cell | 38.7 to 96.1 | 42.5 to 100 | 0 to 91.8 |
+| Successful runs that score 100 | 63 of 1491 | 756 of 1294 | 1 of 1205 |
+
+Level 4 does not defeat every model that arrives: 33 of 60 direct models reach its finish without
+training, each with 85.0 points, by the habit "forward, left at a wall" of levels 1 to 3 (56 of 60
+without the range limit). It is harder than level 3 after training, not before it. `LevelProofTest`
+pins three cells (direct model, both sensors, the free pack; arriving / trained of 20):
+level 3 0 / 20, level 4 8 / 18, level 5 0 / 19.
+
+Training on level 4 can break a model that passes it untrained: of the 33 direct models, the free
+pack loses 10 with `EXPLORER`, 1 with `CAUTIOUS` and 4 with `REWARD_SEEKER`. The earlier version can
+be restored for free (section 14).
 
 Observations for tuning, not acted on in version 1.1.0:
 
@@ -687,9 +738,10 @@ Shop catalogue (`UpgradeDefinition`):
 | `sensor.hazard_ahead` | `SENSOR` | 40 | 2, 3, 4, 5 | adds the input `hazard_ahead` | once per participant |
 | `sensor.bonus_side` | `SENSOR` | 30 | 2, 3, 4, 5 | adds the input `bonus_side` | once per participant |
 
-`train.starter` (version 1.1.0) is free because the model that arrives at each of the levels 3 to 5
-fails there without training (section 12.1): a participant without coins must still be able to
-retrain. A sensor bought at an earlier level stays an input of the model on every later level.
+`train.starter` (version 1.1.0) is free because most models that arrive at level 3 or level 5, and
+about half of those that arrive at level 4, fail there without training (section 12.1, "Java
+engine"): a participant without coins must still be able to retrain. A sensor bought at an earlier
+level stays an input of the model on every later level.
 
 Every pack continues from the current model and produces a new model version; the outcome is not
 guaranteed to be better. Restoring an earlier model version is free and is not a shop item.
