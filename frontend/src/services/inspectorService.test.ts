@@ -10,7 +10,7 @@ afterEach(() => {
 
 describe('inspectorService', () => {
   // Red when a route drops its params (e.g. `stage`), or an id is not encoded.
-  it('T06 the six inspector routes use their paths and params', async () => {
+  it('T06 F04 the six inspector routes use their paths and params', async () => {
     vi.resetModules();
     const client = await import('./httpClient');
     const service = await import('./inspectorService');
@@ -27,6 +27,8 @@ describe('inspectorService', () => {
     await service.inspectAttempts('s 1', 'p/1');
     await service.inspectAttempts('s 1', 'p/1', 2);
     await service.inspectAttemptReplay('s 1', 'p/1', 'a/1');
+    // F04, red when: inspectAttempts no longer takes a stage above 2 (typecheck) or drops it
+    await service.inspectAttempts('s 1', 'p/1', 5);
 
     const sent = fake.requests.map((r) => ({ url: String(r.url), params: r.params as unknown }));
     expect(sent).toEqual([
@@ -40,6 +42,7 @@ describe('inspectorService', () => {
       { url: `${base}/attempts`, params: undefined },
       { url: `${base}/attempts`, params: { stage: 2 } },
       { url: `${base}/attempts/a%2F1/replay`, params: undefined },
+      { url: `${base}/attempts`, params: { stage: 5 } },
     ]);
     expect(fake.requests.every((r) => r.method === 'get')).toBe(true);
   });
