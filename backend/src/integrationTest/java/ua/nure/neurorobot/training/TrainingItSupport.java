@@ -32,7 +32,7 @@ import ua.nure.neurorobot.support.AbstractIT;
 /**
  * REST and database helpers of the training integration tests. Everything goes through the public routes: an admin
  * (inserted with a cookie, as the session tests do) creates, starts, pauses, resumes, unlocks and ends a session of
- * {@code robotics 1.0.0}; players join over {@code /api/v1/join} and train over {@code /api/v1/player/train}. Every
+ * {@code robotics 1.1.0}; players join over {@code /api/v1/join} and train over {@code /api/v1/player/train}. Every
  * player has its own client address, so the rate limits of one test never touch another.
  */
 public abstract class TrainingItSupport extends AbstractIT {
@@ -197,7 +197,7 @@ public abstract class TrainingItSupport extends AbstractIT {
     }
 
     protected Sess newSession(Admin who) throws IOException, InterruptedException {
-        String body = "{\"commandId\":\"" + UUID.randomUUID() + "\",\"worldKey\":\"robotics\",\"worldVersion\":\"1.0.0\"}";
+        String body = "{\"commandId\":\"" + UUID.randomUUID() + "\",\"worldKey\":\"robotics\",\"worldVersion\":\"1.1.0\"}";
         HttpResponse<String> response = adminPost(who, SESSIONS, body);
         assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
         Json session = json(response.body()).get("session");

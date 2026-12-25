@@ -13,7 +13,7 @@ class SessionLifecycleIT extends SessionItSupport {
 
     /** Create, start, pause with a message, resume, unlock 2, finish: the answer of every step. */
     private List<Json> lifecycle() throws Exception {
-        HttpResponse<String> created = adminPost(SESSIONS, createBody(UUID.randomUUID(), "robotics", "1.0.0"));
+        HttpResponse<String> created = adminPost(SESSIONS, createBody(UUID.randomUUID(), "robotics", "1.1.0"));
         assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
         Json session = json(created.body()).get("session");
         UUID id = UUID.fromString(session.get("id").text());
@@ -30,7 +30,7 @@ class SessionLifecycleIT extends SessionItSupport {
     // or one of the six control rows is missing
     @Test
     void I01_lifecycle_createStartPauseResumeUnlockFinish_statusesStagesVersionsAndSixControlRows() throws Exception {
-        HttpResponse<String> created = adminPost(SESSIONS, createBody(UUID.randomUUID(), "robotics", "1.0.0"));
+        HttpResponse<String> created = adminPost(SESSIONS, createBody(UUID.randomUUID(), "robotics", "1.1.0"));
         assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
         Json body = json(created.body());
         Json lobby = body.get("session");

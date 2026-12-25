@@ -107,7 +107,7 @@ class SessionQueryIT extends SessionItSupport {
         assertThat(timing.pauseStartedAt()).isNull();
         assertThat(timing.pauseTotalMs()).isZero();
         long seed = jdbc.queryForObject("SELECT session_seed FROM game_sessions WHERE id = ?", Long.class, session.id());
-        assertThat(query.world(session.id())).isEqualTo(new SessionWorld("robotics", "1.0.0", seed));
+        assertThat(query.world(session.id())).isEqualTo(new SessionWorld("robotics", "1.1.0", seed));
         assertThat(query.joinUrl("ABC234")).endsWith("/player/join?code=ABC234");
 
         assertThat(resolver.sessionIdForScreenToken(tokens.hash(session.screenToken()))).contains(session.id());
