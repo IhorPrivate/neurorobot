@@ -26,7 +26,7 @@ export function AttemptPanel(): ReactElement {
         <>
           {view.map.maps === null ? null : <MapSwitcher {...view.map.maps} />}
           {view.map.note === null ? null : (
-            <p className={styles.note} data-testid="map-note">
+            <p className={styles.note} role="status" data-testid="map-note">
               {view.map.note}
             </p>
           )}
