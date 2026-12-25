@@ -1,6 +1,6 @@
 {
   "key": "robotics",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "title": "Robotics",
   "description": "A robot finds its way across a map to the finish, avoiding walls and danger zones.",
   "type": "GRID_NAVIGATION",
@@ -45,6 +45,48 @@
       "availableUpgradeKeys": ["train.small", "train.medium", "train.large", "sensor.hazard_ahead", "sensor.bonus_side"],
       "allowedStrategies": ["EXPLORER", "CAUTIOUS", "REWARD_SEEKER"],
       "challengeSeed": 2002
+    },
+    {
+      "stageNo": 3,
+      "name": "Navigator",
+      "maxAttempts": 3,
+      "tickLimit": 60,
+      "tickIntervalMs": 300,
+      "baseObservationKeys": ["wall_ahead", "goal_ahead", "goal_left", "goal_right"],
+      "allowedArchitectures": [[], [2], [3]],
+      "defaultArchitecture": [],
+      "editableWeightSelectors": ["w:*:*:*", "b:*:*"],
+      "availableUpgradeKeys": ["train.starter", "train.small", "train.medium", "train.large", "sensor.hazard_ahead", "sensor.bonus_side"],
+      "allowedStrategies": ["EXPLORER", "CAUTIOUS", "REWARD_SEEKER"],
+      "challengeSeed": 3003
+    },
+    {
+      "stageNo": 4,
+      "name": "Pathfinder",
+      "maxAttempts": 3,
+      "tickLimit": 70,
+      "tickIntervalMs": 300,
+      "baseObservationKeys": ["wall_ahead", "goal_ahead", "goal_left", "goal_right"],
+      "allowedArchitectures": [[], [2], [3]],
+      "defaultArchitecture": [],
+      "editableWeightSelectors": ["w:*:*:*", "b:*:*"],
+      "availableUpgradeKeys": ["train.starter", "train.small", "train.medium", "train.large", "sensor.hazard_ahead", "sensor.bonus_side"],
+      "allowedStrategies": ["EXPLORER", "CAUTIOUS", "REWARD_SEEKER"],
+      "challengeSeed": 4004
+    },
+    {
+      "stageNo": 5,
+      "name": "Traveller",
+      "maxAttempts": 3,
+      "tickLimit": 60,
+      "tickIntervalMs": 300,
+      "baseObservationKeys": ["wall_ahead", "goal_ahead", "goal_left", "goal_right"],
+      "allowedArchitectures": [[], [2], [3]],
+      "defaultArchitecture": [],
+      "editableWeightSelectors": ["w:*:*:*", "b:*:*"],
+      "availableUpgradeKeys": ["train.starter", "train.small", "train.medium", "train.large", "sensor.hazard_ahead", "sensor.bonus_side"],
+      "allowedStrategies": ["EXPLORER", "CAUTIOUS", "REWARD_SEEKER"],
+      "challengeSeed": 5005
     }
   ],
   "rewardPolicy": {
@@ -86,11 +128,12 @@
   "economy": {"startBudget": 100, "attemptParticipationGrant": 20, "firstSuccessGrant": 40, "personalBestGrant": 15, "bonusGrant": 10},
   "upgrades": [
     {"key": "train.demo", "kind": "TRAINING_PACK", "title": "Demo training", "description": "30 free training episodes. The result is not guaranteed to be better.", "price": 0, "stages": [1], "episodes": 30, "observationKey": null, "maxPurchasesPerStage": 3},
-    {"key": "train.small", "kind": "TRAINING_PACK", "title": "Short training", "description": "30 training episodes. The result is not guaranteed to be better.", "price": 30, "stages": [2], "episodes": 30, "observationKey": null, "maxPurchasesPerStage": null},
-    {"key": "train.medium", "kind": "TRAINING_PACK", "title": "Training", "description": "60 training episodes. The result is not guaranteed to be better.", "price": 50, "stages": [2], "episodes": 60, "observationKey": null, "maxPurchasesPerStage": null},
-    {"key": "train.large", "kind": "TRAINING_PACK", "title": "Long training", "description": "120 training episodes. The result is not guaranteed to be better.", "price": 80, "stages": [2], "episodes": 120, "observationKey": null, "maxPurchasesPerStage": null},
-    {"key": "sensor.hazard_ahead", "kind": "SENSOR", "title": "Danger sensor", "description": "A new input: is there a danger zone ahead. Its weights start at 0, so train or tune the model after buying.", "price": 40, "stages": [2], "episodes": null, "observationKey": "hazard_ahead", "maxPurchasesPerStage": 1},
-    {"key": "sensor.bonus_side", "kind": "SENSOR", "title": "Bonus sensor", "description": "A new input: is there a bonus in the cell to the left or right. Its weights start at 0, so train or tune the model after buying.", "price": 30, "stages": [2], "episodes": null, "observationKey": "bonus_side", "maxPurchasesPerStage": 1}
+    {"key": "train.starter", "kind": "TRAINING_PACK", "title": "Starter training", "description": "60 free training episodes, once per level. The result is not guaranteed to be better.", "price": 0, "stages": [3, 4, 5], "episodes": 60, "observationKey": null, "maxPurchasesPerStage": 1},
+    {"key": "train.small", "kind": "TRAINING_PACK", "title": "Short training", "description": "30 training episodes. The result is not guaranteed to be better.", "price": 30, "stages": [2, 3, 4, 5], "episodes": 30, "observationKey": null, "maxPurchasesPerStage": null},
+    {"key": "train.medium", "kind": "TRAINING_PACK", "title": "Training", "description": "60 training episodes. The result is not guaranteed to be better.", "price": 50, "stages": [2, 3, 4, 5], "episodes": 60, "observationKey": null, "maxPurchasesPerStage": null},
+    {"key": "train.large", "kind": "TRAINING_PACK", "title": "Long training", "description": "120 training episodes. The result is not guaranteed to be better.", "price": 80, "stages": [2, 3, 4, 5], "episodes": 120, "observationKey": null, "maxPurchasesPerStage": null},
+    {"key": "sensor.hazard_ahead", "kind": "SENSOR", "title": "Danger sensor", "description": "A new input: is there a danger zone ahead. Its weights start at 0, so train or tune the model after buying.", "price": 40, "stages": [2, 3, 4, 5], "episodes": null, "observationKey": "hazard_ahead", "maxPurchasesPerStage": 1},
+    {"key": "sensor.bonus_side", "kind": "SENSOR", "title": "Bonus sensor", "description": "A new input: is there a bonus in the cell to the left or right. Its weights start at 0, so train or tune the model after buying.", "price": 30, "stages": [2, 3, 4, 5], "episodes": null, "observationKey": "bonus_side", "maxPurchasesPerStage": 1}
   ],
   "trainingDefaults": {
     "algorithmKey": "dqn-simple",
@@ -111,6 +154,9 @@
     "Level 1: ask who chose which architecture and compare results. More neurons did not win by themselves.",
     "Pause before level 2: show one pupil's weights and a decision with 'show the math'.",
     "Level 2: a robot without the danger sensor cannot learn to avoid danger zones. Why?",
+    "Level 3: a brain trained for one map fails on another. Retrain it and give it the sensor it needs.",
+    "Level 4: far from the finish the goal sensors are silent. What does the robot do when it senses nothing? Its biases decide.",
+    "Level 5: the robot trains on two practice maps and is scored on a third. Training data against a test: memorising a route does not help.",
     "Three kinds of numbers: training reward teaches the robot, coins buy training, rating points decide the table."
   ],
   "cta": null,

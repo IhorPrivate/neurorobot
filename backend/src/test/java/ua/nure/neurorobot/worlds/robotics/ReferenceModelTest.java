@@ -137,4 +137,31 @@ class ReferenceModelTest {
         Play.assertScore(world.score(Play.scoredRun(2, both)), "100.000", "100.000", "100.000");
         // red when bonus_side has its sign inverted (b2 is not collected, or the route gets longer)
     }
+
+    @Test
+    @DisplayName("W08 the direct model loops on level 3 (13 ticks) and level 4 (6 ticks) and reaches the finish on level 5 in 18 ticks")
+    void directModel_matchesReferenceTableOfTheNewLevels() {
+        List<LinearModel> models = List.of(direct(0.3, false, false), direct(0.3, true, false), direct(0.3, true, true));
+        for (int i = 0; i < models.size(); i++) {
+            int inputs = 4 + i;
+
+            Play.Run three = run(models.get(i), 3);
+            assertThat(three.last().endReason()).as("level 3, %d inputs", inputs).isEqualTo("LOOP");
+            assertThat(three.ticks()).as("level 3, %d inputs", inputs).isEqualTo(13);
+
+            Play.Run four = run(models.get(i), 4);
+            assertThat(four.last().endReason()).as("level 4, %d inputs", inputs).isEqualTo("LOOP");
+            assertThat(four.ticks()).as("level 4, %d inputs", inputs).isEqualTo(6);
+
+            Play.Run five = run(models.get(i), 5);
+            assertThat(five.last().success()).as("level 5, %d inputs", inputs).isTrue();
+            assertThat(five.ticks()).as("level 5, %d inputs", inputs).isEqualTo(18);
+            assertThat(five.counter("collisions") + five.counter("otherMistakes")).isEqualTo(0);
+            assertThat(five.counter("dangerousDecisions")).isEqualTo(inputs == 4 ? 1 : 0);
+            assertThat(world.collectedRewardIds(five.last().nextState())).containsExactly("b2");
+            Play.assertScore(world.score(Play.scoredRun(5, five)), inputs == 4 ? "94.000" : "100.000", "88.889",
+                    inputs == 4 ? "91.444" : "94.444");
+        }
+        // red when score asks theoreticalMinTicks for stage - 1
+    }
 }
