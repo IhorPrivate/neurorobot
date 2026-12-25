@@ -238,7 +238,7 @@ describe('SessionPanel live', () => {
     await openSession(LOBBY);
     await user.click(button(ADMIN_TEXTS.CONTROLS.START));
 
-    expect(await screen.findByText(ADMIN_TEXTS.PANEL.STATUS_ACTIVE('Level 1'))).toBeInTheDocument();
+    expect(await screen.findByText(ADMIN_TEXTS.PANEL.STATUS_ACTIVE(1, 'Level 1'))).toBeInTheDocument();
     expect(startSession).toHaveBeenCalledWith('s1', expect.objectContaining({ expectedStateVersion: 5 }));
   });
 
@@ -535,6 +535,25 @@ describe('SessionPanel five stages', () => {
     resetFakeRealtime();
     await openSession(aSessionOf(5, { stage: 2 }));
     expect(controlButtons().map((item) => item.textContent)).toEqual([ADMIN_TEXTS.CONTROLS.PAUSE, ADMIN_TEXTS.CONTROLS.FINISH, ADMIN_TEXTS.CONTROLS.CANCEL]);
+  });
+
+  // Red when the suffix of the last stage is missing, or follows the pause text.
+  it('C10 the status line of the last stage says it is the last one, before the pause text', async () => {
+    const { STATUS_ACTIVE, STATUS_LAST, STATUS_PAUSED } = ADMIN_TEXTS.PANEL;
+    const line = `${STATUS_ACTIVE(5, 'Traveller')}${STATUS_LAST}`;
+
+    await openLevels(aSessionOf(5, { stage: 5 }));
+    expect(screen.getByRole('heading', { name: line })).toBeInTheDocument();
+
+    await openLevels(aSessionOf(5, { stage: 5, paused: true }));
+    expect(screen.getByRole('heading', { name: `${line} · ${STATUS_PAUSED}` })).toBeInTheDocument();
+  });
+
+  // Red when the suffix is added at every stage.
+  it('C11 the status line of a middle stage has its number and name and no suffix', async () => {
+    await openLevels(aSessionOf(5, { stage: 3 }));
+
+    expect(screen.getByRole('heading', { name: ADMIN_TEXTS.PANEL.STATUS_ACTIVE(3, 'Navigator') })).toBeInTheDocument();
   });
 
   /** Delivers `session` as the lesson's next state, as when the teacher acts on another device. */
