@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
+import { LEVELS } from '@/test/worldContract';
+
 import * as enBoard from './en/adminBoardTexts';
 import * as enAdmin from './en/adminTexts';
 import * as enScreen from './en/screenTexts';
 import * as ukBoard from './uk/adminBoardTexts';
 import * as ukAdmin from './uk/adminTexts';
 import * as ukScreen from './uk/screenTexts';
+import { WORLD_TEXTS } from './uk/worldTexts';
 
 const LANGUAGES = [
   {
@@ -53,6 +56,15 @@ describe('texts of the five stages', () => {
       expect.soft(admin.CONTROLS).not.toHaveProperty('ONLY_STAGE_1');
       expect.soft(board.ANALYTICS).not.toHaveProperty('STAGE1_SUCCESS');
       expect.soft(board.ANALYTICS).not.toHaveProperty('STAGE2_SUCCESS');
+      expect.soft(Object.keys(screen.STAGES)).toHaveLength(LEVELS.length);
+    }
+    // The projector repeats the level names: they are those of the manifest (en) and of the world dictionary (uk).
+    for (const { number, name } of LEVELS) {
+      const n = number as keyof typeof ukScreen.SCREEN_TEXTS.STAGES;
+      const ukName = WORLD_TEXTS.robotics?.levels[number];
+      expect.soft(ukName, `uk name of level ${String(number)}`).toBeDefined();
+      expect.soft(ukScreen.SCREEN_TEXTS.STAGES[n].endsWith(String(ukName)), ukScreen.SCREEN_TEXTS.STAGES[n]).toBe(true);
+      expect.soft(enScreen.SCREEN_TEXTS.STAGES[n].endsWith(name), enScreen.SCREEN_TEXTS.STAGES[n]).toBe(true);
     }
   });
 });
