@@ -193,7 +193,7 @@ export function useSessionPanel(): UseSessionPanelResult {
   const timer = useLessonTimer();
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [pauseText, setPauseText] = useState('');
-  const [confirming, setConfirming] = useState<ControlKind | null>(null);
+  const [confirming, setConfirming] = useState<{ kind: ControlKind; askedAt: string } | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
 
@@ -247,6 +247,9 @@ export function useSessionPanel(): UseSessionPanelResult {
   const next = dashboard.world.levels.find((item) => item.stageNo === nextStage);
   const unlockLabel = next === undefined ? '' : C.UNLOCK(next.stageNo, next.name);
   const buttons: Record<ControlKind, ButtonView> = { ...BUTTONS, unlock: { label: unlockLabel, variant: 'secondary' } };
+  // A question asked in another lesson or at another stage no longer stands: its dialog is closed.
+  const moment = `${session.id}/${String(session.stage)}`;
+  const asked = confirming?.askedAt === moment ? confirming.kind : null;
   const states = controlStates(session, status, control.pending);
   const run = (kind: ControlKind): void => {
     setConfirming(null);
@@ -264,7 +267,7 @@ export function useSessionPanel(): UseSessionPanelResult {
   };
   const request = (kind: ControlKind): void => {
     if (confirmTexts(kind, nextStage) === null) run(kind);
-    else setConfirming(kind);
+    else setConfirming({ kind, askedAt: moment });
   };
   const item = (kind: ControlKind): ControlItemView => ({
     id: kind,
@@ -278,7 +281,7 @@ export function useSessionPanel(): UseSessionPanelResult {
   const kinds = shownKinds(session, next !== undefined);
   const clock = lessonClock({ elapsedMs: timer.elapsedMs, plannedMs: dashboard.timer.plannedDurationMs });
   const planned = session.stage <= LESSON_PLAN_LEVELS;
-  const dialog = confirmTexts(confirming, nextStage) ?? NO_CONFIRM;
+  const dialog = confirmTexts(asked, nextStage) ?? NO_CONFIRM;
   const pauseShown = kinds.includes('pause');
 
   return {
@@ -312,12 +315,12 @@ export function useSessionPanel(): UseSessionPanelResult {
         rotate: item('rotate'),
       },
       confirm: {
-        open: confirming !== null,
+        open: asked !== null,
         title: dialog.title,
         text: dialog.text,
         pending: control.pending,
         onConfirm: () => {
-          if (confirming !== null) run(confirming);
+          if (asked !== null) run(asked);
         },
         onCancel: () => {
           setConfirming(null);
