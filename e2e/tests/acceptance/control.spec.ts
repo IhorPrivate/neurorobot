@@ -300,7 +300,7 @@ test.describe('A40-1 unlock and finish from the teacher panel', () => {
         await home.unlock().click();
         const dialog = home.confirmDialog('Відкрити етап 2?');
         await expect(dialog).toBeVisible();
-        await expect(dialog).toContainText('Перший етап закриється');
+        await expect(dialog).toContainText('Поточний етап закриється');
         return expectStatus(await runningPupil.startAttempt(), 201, 'pupil 2 starts');
       });
 

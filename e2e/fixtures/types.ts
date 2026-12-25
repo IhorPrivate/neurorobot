@@ -83,7 +83,7 @@ export interface Participant {
 
 /** `StageProgressDto`. */
 export interface StageProgress {
-  stageNo: 1 | 2;
+  stageNo: number;
   status: 'LOCKED' | 'OPEN' | 'WAITING' | 'CLOSED';
   attemptsUsed: number;
   maxAttempts: number;
@@ -93,7 +93,7 @@ export interface StageProgress {
 
 /** `StageScoreDto`: the one best successful attempt of a stage. */
 export interface StageScore {
-  stageNo: 1 | 2;
+  stageNo: number;
   attemptId: string;
   attemptNo: number;
   quality: number;
@@ -123,7 +123,7 @@ export interface ModelDto {
   revision: number;
   parentModelId: string | null;
   sourceModelId: string | null;
-  stageNo: 1 | 2;
+  stageNo: number;
   origin: ModelOrigin;
   architecture: ModelArchitecture;
   parameters: ModelParameters;
@@ -137,7 +137,7 @@ export interface ModelVersionSummary {
   revision: number;
   parentModelId: string | null;
   sourceModelId: string | null;
-  stageNo: 1 | 2;
+  stageNo: number;
   origin: ModelOrigin;
   hiddenLayerSizes: number[];
   observationKeys: string[];
@@ -189,7 +189,7 @@ export interface EnvironmentState {
 /** `AttemptDto`. */
 export interface AttemptDto {
   id: string;
-  stageNo: 1 | 2;
+  stageNo: number;
   attemptNo: number;
   modelId: string;
   modelRevision: number;
@@ -253,7 +253,7 @@ export interface AttemptReplay {
 /** `TrainingJobDto`; `episodes` only from `GET /player/train/{jobId}`. A finished job has a null checkpoint: the curve comes from `episodes`. */
 export interface TrainingJobDto {
   id: string;
-  stageNo: 1 | 2;
+  stageNo: number;
   packKey: string;
   strategy: TrainingStrategy;
   status: TrainingJobStatus;
@@ -324,7 +324,7 @@ export interface WorldView {
   actions: { key: string; title: string; description: string }[];
   strategies: { strategy: TrainingStrategy; title: string; description: string }[];
   levels: {
-    stageNo: 1 | 2;
+    stageNo: number;
     name: string;
     maxAttempts: number;
     tickIntervalMs: number;
@@ -438,6 +438,7 @@ export interface AdminDashboard {
     waitingCount: number;
     stage1SuccessCount: number;
     stage2SuccessCount: number;
+    stageSuccessCounts: number[];
     attemptsTotal: number;
     attemptsSuccessful: number;
     trainingJobsCompleted?: number;
