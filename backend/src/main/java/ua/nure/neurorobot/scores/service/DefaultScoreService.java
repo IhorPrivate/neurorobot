@@ -60,13 +60,13 @@ public class DefaultScoreService implements ScoreService {
      *
      * @param attempt the settled attempt
      * @return what changed
-     * @throws IllegalArgumentException for a stage outside 1..2 or an invalid success
+     * @throws IllegalArgumentException for a stage below 1 or an invalid success
      */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public BestScoreUpdate updateBest(SettledAttempt attempt) {
-        if (attempt.stageNo() < 1 || attempt.stageNo() > 2) {
-            throw new IllegalArgumentException("Stage must be 1 or 2: " + attempt.stageNo());
+        if (attempt.stageNo() < 1) {
+            throw new IllegalArgumentException("Stage must be at least 1: " + attempt.stageNo());
         }
         if (!attempt.success()) {
             return NOTHING;
@@ -121,7 +121,7 @@ public class DefaultScoreService implements ScoreService {
         }
         SessionState state = sessions.state(sessionId);
         long version = store.leaderboardVersion(sessionId);
-        return assembler.build(sessionId, version, state.status() == SessionStatus.FINISHED, state.stage());
+        return assembler.build(sessionId, version, state.status() == SessionStatus.FINISHED, state);
     }
 
     /**
@@ -135,7 +135,7 @@ public class DefaultScoreService implements ScoreService {
     public LeaderboardView freezeFinal(UUID sessionId) {
         SessionState state = sessions.state(sessionId);
         long version = store.nextLeaderboardVersion(sessionId);
-        LeaderboardView view = assembler.build(sessionId, version, true, state.stage());
+        LeaderboardView view = assembler.build(sessionId, version, true, state);
         store.storeFinalLeaderboard(sessionId, json.writeValueAsString(view));
         publisher.announce(view);
         return view;

@@ -1,0 +1,36 @@
+@use '@/styles/mixins' as m;
+
+.switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.option {
+  @include m.touch-target;
+
+  padding: 0 var(--space-2);
+  color: var(--color-text);
+  font-size: var(--font-size-s);
+  background: var(--color-surface);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+
+  &:focus-visible {
+    @include m.focus-ring;
+  }
+
+  // The current map is marked by the bold text and the underline, not by colour alone.
+  &[aria-pressed='true'] {
+    font-weight: var(--font-weight-bold);
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+    border-color: var(--color-accent);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}

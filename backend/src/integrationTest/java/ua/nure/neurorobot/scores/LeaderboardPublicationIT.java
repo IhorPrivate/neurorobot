@@ -83,7 +83,7 @@ class LeaderboardPublicationIT extends ScoresItSupport {
         JsonNode next = screen.next(1500);
         assertThat(next).as("one more frame for a later settle").isNotNull();
         assertThat(next.path("data").path("version").asLong()).isEqualTo(before + 2);
-        assertThat(row(next.path("data"), pupils.get(0).id()).path("overallScore").asDouble()).isEqualTo(49.5);
+        assertThat(row(next.path("data"), pupils.get(0).id()).path("overallScore").asDouble()).isEqualTo(99.0);
     }
 
     @Test
@@ -114,7 +114,7 @@ class LeaderboardPublicationIT extends ScoresItSupport {
     }
 
     @Test
-    @DisplayName("I12 a join gives a frame with the new row (0.000, shared last place), the start gives stage 1, the unlock gives stage 2 with the stage-1 bests kept")
+    @DisplayName("I12 B21 a join gives a frame with the new row (0.000, shared last place), the start gives stage 1, the unlock gives stage 2 with the stage-1 bests kept")
     void joinStartUnlock_eachPublishesATable() throws Exception {
         // red when ParticipantJoined has no listener (no frame after the join)
         Created session = newSession();
@@ -149,6 +149,7 @@ class LeaderboardPublicationIT extends ScoresItSupport {
         JsonNode scored = screen.next(1500);
         assertThat(scored).as("a frame after the settle").isNotNull();
         assertThat(row(scored.path("data"), ann.id()).path("position").asInt()).isEqualTo(1);
+        assertThat(row(scored.path("data"), ann.id()).path("overallScore").asDouble()).isEqualTo(85.0);
         assertThat(row(scored.path("data"), bo.id()).path("position").asInt()).isEqualTo(2);
 
         unlock(session.id(), versionInDb(session.id()));

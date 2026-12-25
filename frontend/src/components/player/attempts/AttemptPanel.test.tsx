@@ -1,17 +1,19 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ARCHITECT_TEXTS as T } from '@/constants/architectTexts';
-import { LOCK, PROBLEM_TEXTS } from '@/constants/playerTexts';
+import { LOCK, PROBLEM_TEXTS, SHELL_TEXTS } from '@/constants/playerTexts';
+import { ROBOT_STATES, UI_TEXTS } from '@/constants/uiTexts';
 import { PlayerProvider } from '@/context/PlayerContext';
 import { MAP_CELL } from '@/hooks/useGameMap';
 import { getAttemptReplay, listAttempts, startAttempt } from '@/services/attemptService';
 import { getPlayerSnapshot } from '@/services/participantService';
 import { PLAYER_QUEUE } from '@/services/realtimeClient';
 import { fakeClients, lastFakeClient, resetFakeRealtime } from '@/test/fakes/fakeRealtime';
+import { aLevelsSnapshot, levelScene } from '@/test/levelsFixtures';
 import { aPermissions, aPlayerSnapshot, aPlayerWorld, aStageProgress, anAttempt, renderWithPlayer } from '@/test/playerBuilders';
 import { aModel } from '@/test/playerBuilders';
 import { aScene, aState, aStep, anEvent } from '@/test/uiKitBuilders';
@@ -268,5 +270,168 @@ describe('AttemptPanel', () => {
     renderWithPlayer(<Both />, { snapshot: spent });
     expect(screen.getByRole('button', { name: START })).toBeDisabled();
     expect(screen.getByRole('button', { name: START })).toHaveAccessibleDescription(T.ATTEMPT.NO_ATTEMPTS_LEFT);
+  });
+});
+
+const { MAP } = UI_TEXTS;
+const hazards = (): number => screen.queryAllByLabelText(MAP.HAZARD).length;
+const mapButton = (label: string): HTMLElement => screen.getByRole('button', { name: label });
+const caption = (container: HTMLElement): HTMLElement | null => container.querySelector('figcaption');
+
+/** Step k of a run of level 5: the robot drives east along the bottom row from the start. */
+function levelStep(k: number, events: string[] = []): ReturnType<typeof aStep> {
+  const step = aStep({ stepNo: k, action: 'act1', state: aState({ x: k, y: 7, heading: 'E', visited: Array.from({ length: k + 1 }, (_v, i) => 70 + i) }, k) });
+  return { ...step, events };
+}
+
+/** The level 5 panel with a run that the pupil has just started: the server answers with the active attempt. */
+async function startLevel5Run(): Promise<{ container: HTMLElement; participantId: string; server: { snapshot: PlayerSnapshot }; user: ReturnType<typeof userEvent.setup> }> {
+  const user = userEvent.setup();
+  const server = { snapshot: aLevelsSnapshot(5) };
+  const initial = aState({ x: 0, y: 7, heading: 'E' }, 0);
+  vi.mocked(startAttempt).mockImplementation(() => {
+    server.snapshot = aLevelsSnapshot(5, { version: 8, activeAttempt: { id: 'a1', stageNo: 5, attemptNo: 1, modelId: RUNNING_ATTEMPT.modelId, stepNo: 0, state: initial } });
+    return Promise.resolve({ stateVersion: 8, attempt: { ...RUNNING_ATTEMPT, stageNo: 5 }, initialState: initial, tickIntervalMs: 300 });
+  });
+  const { container } = await renderLive(server);
+  return { container, participantId: server.snapshot.participantId, server, user };
+}
+
+function emitStep(participantId: string, k: number, events: string[] = []): void {
+  act(() => {
+    lastFakeClient().emit(PLAYER_QUEUE, anEvent('attempt.step', 5, { participantId, attemptId: 'a1', stageNo: 5, attemptNo: 1, step: levelStep(k, events) }));
+  });
+}
+
+function emitFinished(participantId: string, server: { snapshot: PlayerSnapshot }): void {
+  const finished = anAttempt({ id: 'a1', stageNo: 5, status: 'SUCCESS', qualityScore: 80, speedScore: 60, combinedScore: 70, coinsEarned: 40, best: true });
+  vi.mocked(listAttempts).mockResolvedValue({ items: [finished] });
+  server.snapshot = aLevelsSnapshot(5, { version: 9, attemptsUsed: 1, activeAttempt: null });
+  act(() => {
+    lastFakeClient().emit(
+      PLAYER_QUEUE,
+      anEvent('attempt.finished', 5, {
+        participantId,
+        stateVersion: 9,
+        attempt: finished,
+        newBest: true,
+        coinsEarned: 40,
+        walletBalance: 140,
+        stages: server.snapshot.stages,
+        scores: { stages: [], overallScore: 35, finalStanding: null },
+      }),
+    );
+  });
+}
+
+describe('AttemptPanel of levels 3 to 5', () => {
+  // Red when the history is asked for stage 1 or 2 only: the settled run of level 4 would not be shown.
+  it('C06 at stage 4 asks for the attempts of stage 4 and shows the card of the settled one', async () => {
+    vi.mocked(listAttempts).mockImplementation((stage) =>
+      Promise.resolve({ items: stage === 4 ? [anAttempt({ id: 'l4', stageNo: 4, attemptNo: 1, combinedScore: 66 })] : [] }),
+    );
+    renderWithPlayer(<Both />, { snapshot: aLevelsSnapshot(4) });
+
+    const card = await screen.findByRole('region', { name: T.ATTEMPT.NUMBER(1) });
+    expect(card).toHaveTextContent(`66,0${T.RESULT.SCORE}`);
+    expect(listAttempts).toHaveBeenCalledWith(4);
+  });
+
+  // Red when the panel gives no switcher, or a practice map keeps the scored one's hazards or has no note.
+  it('C11 level 5 offers the scored and two practice maps; practice 1 draws 4 hazards, the robot at the start and the note; the scored map brings 3 back; level 4 has no switcher', async () => {
+    const user = userEvent.setup();
+    const first = renderWithPlayer(<Both />, { snapshot: aLevelsSnapshot(5) });
+    const switcher = screen.getByTestId('map-switcher');
+    expect([...switcher.querySelectorAll('button')].map((b) => b.textContent)).toEqual([MAP.SCORED_MAP, MAP.PRACTICE_MAP(1), MAP.PRACTICE_MAP(2)]);
+    expect(hazards()).toBe(3);
+    expect(screen.queryByTestId('map-note')).not.toBeInTheDocument();
+
+    await user.click(mapButton(MAP.PRACTICE_MAP(1)));
+    expect(hazards()).toBe(4);
+    expect(robotAt(first.container, 0, 7)).toBe(true);
+    expect(first.container.querySelector('[data-path="visited"]')).toBeNull();
+    expect(screen.getByTestId('map-note')).toHaveTextContent(MAP.PRACTICE_NOTE);
+
+    await user.click(mapButton(MAP.SCORED_MAP));
+    expect(hazards()).toBe(3);
+    expect(screen.queryByTestId('map-note')).not.toBeInTheDocument();
+    first.unmount();
+
+    renderWithPlayer(<Both />, { snapshot: aLevelsSnapshot(4) });
+    expect(screen.queryByTestId('map-switcher')).not.toBeInTheDocument();
+  });
+
+  // Red when the pick does not carry the attempt id: the practice map would come back after the run.
+  it('C12 a run started from practice map 2 is shown on the scored map with the buttons off; after it the scored map, its path and the card stay and the buttons work', async () => {
+    const { container, participantId, server, user } = await startLevel5Run();
+    await user.click(mapButton(MAP.PRACTICE_MAP(2)));
+    expect(hazards()).toBe(5);
+
+    await user.click(screen.getByRole('button', { name: START }));
+    await screen.findByText(T.ATTEMPT.RUNNING);
+    emitStep(participantId, 1);
+    emitStep(participantId, 2);
+
+    await waitFor(() => {
+      expect(robotAt(container, 2, 7)).toBe(true);
+    });
+    expect(hazards()).toBe(3);
+    for (const label of [MAP.SCORED_MAP, MAP.PRACTICE_MAP(1), MAP.PRACTICE_MAP(2)]) expect(mapButton(label)).toBeDisabled();
+
+    emitFinished(participantId, server);
+
+    expect(await screen.findByRole('region', { name: T.ATTEMPT.NUMBER(1) })).toBeVisible();
+    expect(hazards()).toBe(3);
+    expect(container.querySelector('[data-path="visited"]')).not.toBeNull();
+    expect(mapButton(MAP.SCORED_MAP)).toHaveAttribute('aria-pressed', 'true');
+    for (const label of [MAP.SCORED_MAP, MAP.PRACTICE_MAP(1), MAP.PRACTICE_MAP(2)]) expect(mapButton(label)).toBeEnabled();
+  });
+
+  // Red when the hint of level 3 is used on every level above 2, or levels 1 and 2 get one.
+  it('C13 levels 3, 4 and 5 show their own hint; levels 1 and 2 have none', () => {
+    for (const stageNo of [3, 4, 5] as const) {
+      const view = renderWithPlayer(<Both />, { snapshot: aLevelsSnapshot(stageNo) });
+      expect(screen.getByTestId('level-hint').textContent).toBe(SHELL_TEXTS.LEVEL_HINTS[stageNo]);
+      view.unmount();
+    }
+    for (const stageNo of [1, 2]) {
+      const view = renderWithPlayer(<Both />, { snapshot: aLevelsSnapshot(stageNo) });
+      expect(screen.queryByTestId('level-hint')).not.toBeInTheDocument();
+      view.unmount();
+    }
+  });
+
+  // Red when the robot of a practice map takes the last step of the scored run.
+  it('C14 after a successful run a practice map shows the robot idle, and paused during a pause', async () => {
+    const { container, participantId, server, user } = await startLevel5Run();
+    await user.click(screen.getByRole('button', { name: START }));
+    await screen.findByText(T.ATTEMPT.RUNNING);
+    emitStep(participantId, 1, ['GOAL']);
+    emitFinished(participantId, server);
+    await screen.findByRole('region', { name: T.ATTEMPT.NUMBER(1) });
+    expect(caption(container)).toHaveTextContent(ROBOT_STATES.SUCCESS);
+
+    await user.click(mapButton(MAP.PRACTICE_MAP(1)));
+    expect(caption(container)).toHaveTextContent(ROBOT_STATES.IDLE);
+
+    const base = aLevelsSnapshot(5);
+    const paused = renderWithPlayer(<AttemptPanel />, { snapshot: { ...base, session: { ...base.session, paused: true } } });
+    await user.click(within(paused.container).getByRole('button', { name: MAP.PRACTICE_MAP(1) }));
+    expect(caption(paused.container)).toHaveTextContent(ROBOT_STATES.PAUSED);
+  });
+
+  // Red when an invalid practice scene is skipped and the rest drawn.
+  it('X04 a practice map with a cell outside the grid shows MAP_INVALID and no switcher', () => {
+    const snapshot = aLevelsSnapshot(5);
+    const scene = levelScene(5);
+    const [first, second] = scene.practiceScenes ?? [];
+    if (first === undefined || second === undefined) throw new Error('no practice maps');
+    const broken = { ...scene, practiceScenes: [first, { ...second, walls: [{ x: 10, y: 0 }] }] };
+    renderWithPlayer(<Both />, {
+      snapshot: { ...snapshot, world: { ...snapshot.world, levels: snapshot.world.levels.map((l) => (l.stageNo === 5 ? { ...l, scene: broken } : l)) } },
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(MAP.MAP_INVALID);
+    expect(screen.queryByTestId('map-switcher')).not.toBeInTheDocument();
   });
 });

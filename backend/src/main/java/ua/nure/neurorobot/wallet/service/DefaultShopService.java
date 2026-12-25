@@ -16,6 +16,7 @@ import ua.nure.neurorobot.participants.service.ParticipantDirectory;
 import ua.nure.neurorobot.participants.service.PlayerCommand;
 import ua.nure.neurorobot.participants.service.PlayerCommandExecutor;
 import ua.nure.neurorobot.participants.service.PlayerContext;
+import ua.nure.neurorobot.sessions.dto.SessionStatus;
 import ua.nure.neurorobot.sessions.service.GuardResult;
 import ua.nure.neurorobot.sessions.service.SessionStateMachine;
 import ua.nure.neurorobot.wallet.dto.PurchaseDto;
@@ -74,7 +75,9 @@ public class DefaultShopService implements ShopService {
     public ShopCatalogueResponse getShopCatalogue(UUID participantId) {
         PlayerContext context = directory.context(participantId);
         int stage = context.activity().stage();
-        Set<String> soldNow = catalogue.soldKeysAt(context.worldKey(), context.worldVersion(), stage);
+        SessionStatus status = context.session().status();
+        Set<String> soldNow = status == SessionStatus.FINISHED || status == SessionStatus.CANCELLED ? Set.of()
+                : catalogue.soldKeysAt(context.worldKey(), context.worldVersion(), stage);
         Set<String> ownedSensors = new HashSet<>();
         for (Purchase purchase : book.all(participantId)) {
             if (purchase.getKind() == UpgradeKind.SENSOR) {
@@ -139,7 +142,7 @@ public class DefaultShopService implements ShopService {
     }
 
     private ShopItemDto toItem(UUID participantId, int stage, UpgradeDefinition item, Set<String> soldNow, Set<String> ownedSensors) {
-        boolean inShopStage = stage >= 1 && stage <= 2;
+        boolean inShopStage = !soldNow.isEmpty();
         int purchasedAtStage = inShopStage ? book.countAtStage(participantId, stage, item.key()) : 0;
         boolean sensor = item.kind() == UpgradeKind.SENSOR;
         ProblemCode reason = null;

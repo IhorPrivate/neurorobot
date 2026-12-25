@@ -65,7 +65,7 @@ export function aPlayerWorld(overrides: Partial<WorldViewDto> = {}): WorldViewDt
  * @param stageNo - the stage
  * @param overrides - fields to change
  */
-export function aStageProgress(stageNo: 1 | 2, overrides: Partial<StageProgressDto> = {}): StageProgressDto {
+export function aStageProgress(stageNo: number, overrides: Partial<StageProgressDto> = {}): StageProgressDto {
   return {
     stageNo,
     status: stageNo === 1 ? 'OPEN' : 'LOCKED',

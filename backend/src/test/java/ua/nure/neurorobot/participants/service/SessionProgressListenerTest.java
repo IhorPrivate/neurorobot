@@ -3,6 +3,7 @@ package ua.nure.neurorobot.participants.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -66,6 +67,39 @@ class SessionProgressListenerTest {
         when(stageRows.findById(new StageProgressId(id, 1))).thenReturn(Optional.of(one));
         when(stageRows.findById(new StageProgressId(id, 2))).thenReturn(Optional.of(two));
         return new Member(id, state, one, two);
+    }
+
+    /** One participant with its state and five stage rows (stage n at index n - 1). */
+    private record FiveStage(UUID id, ParticipantState state, List<StageProgress> rows) {
+    }
+
+    private FiveStage fiveStages(int currentStage, StageStatus... statuses) {
+        UUID id = UUID.randomUUID();
+        ParticipantState state = new ParticipantState();
+        state.setParticipantId(id);
+        state.setCurrentStage(currentStage);
+        when(states.findById(id)).thenReturn(Optional.of(state));
+        List<StageProgress> rows = new java.util.ArrayList<>();
+        for (int stageNo = 1; stageNo <= statuses.length; stageNo++) {
+            StageProgress row = row(id, stageNo, statuses[stageNo - 1]);
+            when(stageRows.findById(new StageProgressId(id, stageNo))).thenReturn(Optional.of(row));
+            rows.add(row);
+        }
+        return new FiveStage(id, state, rows);
+    }
+
+    private void sessionHasFive(FiveStage... members) {
+        List<Participant> all = new java.util.ArrayList<>();
+        for (FiveStage member : members) {
+            Participant participant = new Participant();
+            ReflectionTestUtils.setField(participant, "id", member.id());
+            all.add(participant);
+        }
+        when(participants.findBySessionIdOrderByJoinedAtAscIdAsc(sessionId)).thenReturn(all);
+        org.mockito.Mockito.doAnswer(invocation -> {
+            Function<PlayerContext, Object> change = invocation.getArgument(1);
+            return change.apply(null);
+        }).when(stateService).mutate(any(), any());
     }
 
     private static StageProgress row(UUID participantId, int stageNo, StageStatus status) {
@@ -139,13 +173,13 @@ class SessionProgressListenerTest {
     }
 
     @Test
-    @DisplayName("U30 stage numbers outside 1..2 and missing stage rows are ignored without failing; a stage that is not LOCKED is not reopened")
+    @DisplayName("U30 stage 0 is ignored, a stage without a row moves the participant without failing; a stage that is not LOCKED is not reopened")
     void u30_onStageUnlocked_ignoresOutOfRangeStagesAndMissingRows() {
-        // red when a stage number outside 1..2 is looked up or a missing row raises an error
+        // red when stage 0 is looked up or a missing row raises an error
         Member member = member(StageStatus.OPEN, StageStatus.OPEN, 2);
         sessionHas(member);
 
-        listener.onStageUnlocked(new StageUnlocked(sessionId, adminId, 5L, 0, 3, NOW));
+        listener.onStageUnlocked(new StageUnlocked(sessionId, adminId, 5L, 0, 0, NOW));
 
         assertThat(member.stage1().getStatus()).isEqualTo(StageStatus.OPEN);
         assertThat(member.stage2().getStatus()).isEqualTo(StageStatus.OPEN);
@@ -163,6 +197,7 @@ class SessionProgressListenerTest {
         listener.onStageUnlocked(new StageUnlocked(sessionId, adminId, 5L, 3, 0, NOW));
         when(stageRows.findById(new StageProgressId(member.id(), 1))).thenReturn(Optional.empty());
         listener.onStageUnlocked(new StageUnlocked(sessionId, adminId, 5L, 1, 3, NOW));
+        assertThat(member.state().getCurrentStage()).as("a stage without a row").isEqualTo(3);
 
         Member reopened = member(StageStatus.CLOSED, StageStatus.OPEN, 2);
         sessionHas(reopened);
@@ -171,7 +206,7 @@ class SessionProgressListenerTest {
     }
 
     @Test
-    @DisplayName("U31 SessionFinished and SessionCancelled close OPEN and WAITING stages, keep LOCKED ones, finish the participant at stage 3")
+    @DisplayName("U31 SessionFinished and SessionCancelled close OPEN and WAITING stages, keep LOCKED ones, finish the participant at the closed stage + 1")
     void u31_onFinishedAndCancelled_finishEveryone() throws NoSuchMethodException {
         // red when LOCKED stages are closed too
         Member playing = member(StageStatus.CLOSED, StageStatus.OPEN, 2);
@@ -197,10 +232,96 @@ class SessionProgressListenerTest {
 
         assertThat(second.stage1().getStatus()).isEqualTo(StageStatus.CLOSED);
         assertThat(second.stage2().getStatus()).isEqualTo(StageStatus.LOCKED);
-        assertThat(second.state().getCurrentStage()).isEqualTo(3);
+        assertThat(second.state().getCurrentStage()).isEqualTo(2);
         verify(head).changeStatus(second.id(), ParticipantStatus.FINISHED);
         verify(head, never()).changeStatus(any(), eq(ParticipantStatus.PLAYING));
         assertThat(orderOf("onFinished", SessionFinished.class)).isEqualTo(30);
         assertThat(orderOf("onCancelled", SessionCancelled.class)).isEqualTo(30);
+    }
+
+    // red when: open() ignores stages above 2
+    @Test
+    @DisplayName("U30b A08 StageUnlocked(3, 4) closes row 3 (OPEN or WAITING) and opens row 4: stage 4, PLAYING")
+    void u30b_a08_onStageUnlocked_opensByNumber() {
+        FiveStage open = fiveStages(3, StageStatus.CLOSED, StageStatus.CLOSED, StageStatus.OPEN, StageStatus.LOCKED,
+                StageStatus.LOCKED);
+        FiveStage waiting = fiveStages(3, StageStatus.CLOSED, StageStatus.CLOSED, StageStatus.WAITING, StageStatus.LOCKED,
+                StageStatus.LOCKED);
+        sessionHasFive(open, waiting);
+
+        listener.onStageUnlocked(new StageUnlocked(sessionId, adminId, 5L, 3, 4, NOW));
+
+        for (FiveStage member : List.of(open, waiting)) {
+            assertThat(member.rows().get(2).getStatus()).isEqualTo(StageStatus.CLOSED);
+            assertThat(member.rows().get(2).getClosedAt()).isEqualTo(NOW);
+            assertThat(member.rows().get(3).getStatus()).isEqualTo(StageStatus.OPEN);
+            assertThat(member.rows().get(3).getUnlockedAt()).isEqualTo(NOW);
+            assertThat(member.state().getCurrentStage()).isEqualTo(4);
+            verify(head).changeStatus(member.id(), ParticipantStatus.PLAYING);
+        }
+    }
+
+    // red when: close() ignores stages above 2
+    @Test
+    @DisplayName("U30c A09 StageUnlocked(4, 5) closes a WAITING row 4 and opens row 5: stage 5")
+    void u30c_a09_onStageUnlocked_closesByNumber() {
+        FiveStage member = fiveStages(4, StageStatus.CLOSED, StageStatus.CLOSED, StageStatus.CLOSED, StageStatus.WAITING,
+                StageStatus.LOCKED);
+        sessionHasFive(member);
+
+        listener.onStageUnlocked(new StageUnlocked(sessionId, adminId, 5L, 4, 5, NOW));
+
+        assertThat(member.rows().get(3).getStatus()).isEqualTo(StageStatus.CLOSED);
+        assertThat(member.rows().get(3).getClosedAt()).isEqualTo(NOW);
+        assertThat(member.rows().get(4).getStatus()).isEqualTo(StageStatus.OPEN);
+        assertThat(member.state().getCurrentStage()).isEqualTo(5);
+    }
+
+    // red when: finish() closes stages 1 and 2 only
+    @Test
+    @DisplayName("U31b A11 SessionFinished with closed stage 4: row 4 is CLOSED, row 5 stays LOCKED, stage 5, FINISHED")
+    void u31b_a11_onFinished_atStageFour() {
+        FiveStage member = fiveStages(4, StageStatus.CLOSED, StageStatus.CLOSED, StageStatus.CLOSED, StageStatus.OPEN,
+                StageStatus.LOCKED);
+        sessionHasFive(member);
+
+        listener.onFinished(new SessionFinished(sessionId, adminId, 6L, 4, NOW));
+
+        assertThat(member.rows()).extracting(StageProgress::getStatus).containsExactly(StageStatus.CLOSED, StageStatus.CLOSED,
+                StageStatus.CLOSED, StageStatus.CLOSED, StageStatus.LOCKED);
+        assertThat(member.rows().get(3).getClosedAt()).isEqualTo(NOW);
+        assertThat(member.rows().get(4).getClosedAt()).isNull();
+        assertThat(member.state().getCurrentStage()).isEqualTo(5);
+        verify(head).changeStatus(member.id(), ParticipantStatus.FINISHED);
+    }
+
+    // red when: finish() sets the constant stage 3
+    @Test
+    @DisplayName("U31c A12 the participant's stage after the end is the closed stage + 1")
+    void u31c_a12_onFinishedAndCancelled_stageIsClosedStagePlusOne() {
+        FiveStage inLobby = fiveStages(0, StageStatus.LOCKED, StageStatus.LOCKED, StageStatus.LOCKED, StageStatus.LOCKED,
+                StageStatus.LOCKED);
+        sessionHasFive(inLobby);
+        clearInvocations(stageRows);
+
+        listener.onCancelled(new SessionCancelled(sessionId, adminId, 7L, 0, NOW));
+
+        assertThat(inLobby.state().getCurrentStage()).isEqualTo(1);
+        verify(stageRows, never()).findById(any());
+
+        for (int closed : new int[] {1, 2, 5}) {
+            FiveStage member = fiveStages(closed, StageStatus.OPEN, StageStatus.LOCKED, StageStatus.LOCKED,
+                    StageStatus.LOCKED, StageStatus.LOCKED);
+            sessionHasFive(member);
+            listener.onFinished(new SessionFinished(sessionId, adminId, 6L, closed, NOW));
+            assertThat(member.state().getCurrentStage()).as("finish at " + closed).isEqualTo(closed + 1);
+        }
+        for (int closed : new int[] {1, 3}) {
+            FiveStage member = fiveStages(closed, StageStatus.OPEN, StageStatus.LOCKED, StageStatus.LOCKED,
+                    StageStatus.LOCKED, StageStatus.LOCKED);
+            sessionHasFive(member);
+            listener.onCancelled(new SessionCancelled(sessionId, adminId, 7L, closed, NOW));
+            assertThat(member.state().getCurrentStage()).as("cancel at " + closed).isEqualTo(closed + 1);
+        }
     }
 }

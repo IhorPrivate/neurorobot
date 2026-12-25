@@ -16,6 +16,8 @@ import ua.nure.neurorobot.scores.dto.NominationRowDto;
 import ua.nure.neurorobot.scores.dto.StageScoreDto;
 import ua.nure.neurorobot.scores.model.BestStageScore;
 import ua.nure.neurorobot.scores.repository.BestStageScoreRepository;
+import ua.nure.neurorobot.sessions.service.SessionLevels;
+import ua.nure.neurorobot.sessions.service.SessionState;
 
 /** Builds the three tables of a session from the participants and their best rows. Read-only. */
 @Component
@@ -42,10 +44,11 @@ class LeaderboardAssembler {
      * @param sessionId  session
      * @param version    value of {@code version}
      * @param finalTable true for the frozen table
-     * @param stage      stage of the session
+     * @param state      state of the session: its stage is shown, its levels run divide the means
      * @return the view; {@code preliminary} is the opposite of {@code finalTable}
      */
-    LeaderboardView build(UUID sessionId, long version, boolean finalTable, int stage) {
+    LeaderboardView build(UUID sessionId, long version, boolean finalTable, SessionState state) {
+        int levelsRun = SessionLevels.levelsRun(state.status(), state.stage());
         List<ParticipantDto> participants = directory.listBySession(sessionId);
         List<UUID> ids = new ArrayList<>(participants.size());
         for (ParticipantDto p : participants) {
@@ -64,7 +67,7 @@ class LeaderboardAssembler {
         for (ParticipantDto p : participants) {
             List<StageBest> own = new ArrayList<>(byParticipant.getOrDefault(p.participantId(), List.of()));
             own.sort(Comparator.comparingInt(StageBest::stageNo));
-            contenders.add(new Contender(p.participantId(), joinOrder++, List.copyOf(own)));
+            contenders.add(new Contender(p.participantId(), joinOrder++, List.copyOf(own), levelsRun));
             people.put(p.participantId(), p);
         }
         Map<UUID, Contender> contenderById = new HashMap<>();
@@ -84,7 +87,7 @@ class LeaderboardAssembler {
             overall.add(new LeaderboardRowDto(r.position(), p.participantId(), p.alias(), p.robotName(), p.avatar(),
                     currentStage, c.bests().size(), r.value(), stageScores));
         }
-        return new LeaderboardView(sessionId, version, finalTable, !finalTable, stage, clock.instant(), overall,
+        return new LeaderboardView(sessionId, version, finalTable, !finalTable, state.stage(), clock.instant(), overall,
                 nomination(LeaderboardRanking.qualityTable(contenders), people),
                 nomination(LeaderboardRanking.speedTable(contenders), people));
     }

@@ -1,10 +1,12 @@
-import { SHELL_TEXTS, STAGE_TITLES } from '@/constants/playerTexts';
+import { SHELL_TEXTS } from '@/constants/playerTexts';
 import { usePlayerContext } from '@/context/PlayerContext';
 import type { CtaDto, PlayerSnapshot, TrainingSummaryDto } from '@/types';
+import { stageTitle } from '@/utils/playerScreen';
+import { levelsRun } from '@/utils/sessionLevels';
 
 /** Result of one level in the final view. */
 export interface FinalStageRow {
-  stageNo: 1 | 2;
+  stageNo: number;
   title: string;
   quality: number | null;
   speed: number | null;
@@ -62,11 +64,13 @@ export function useFinalResult(): UseFinalResultResult {
   const cta = snapshot?.world.cta ?? null;
   const standing = snapshot?.scores.finalStanding ?? null;
   const count = standing?.participantCount ?? 0;
-  const stages = ([1, 2] as const).map((stageNo): FinalStageRow => {
+  const levels = snapshot === null ? 0 : levelsRun(snapshot.session.status, snapshot.session.stage);
+  const stages = Array.from({ length: levels }, (_, index): FinalStageRow => {
+    const stageNo = index + 1;
     const score = snapshot?.scores.stages.find((item) => item.stageNo === stageNo);
     return {
       stageNo,
-      title: STAGE_TITLES[stageNo],
+      title: stageTitle(stageNo),
       quality: score?.quality ?? null,
       speed: score?.speed ?? null,
       combined: score?.combined ?? null,

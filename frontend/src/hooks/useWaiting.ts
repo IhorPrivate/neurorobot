@@ -1,6 +1,6 @@
-import { STAGE_TITLES } from '@/constants/playerTexts';
 import { usePlayerContext } from '@/context/PlayerContext';
 import type { ModelDto, StageScoreDto } from '@/types';
+import { stageTitle } from '@/utils/playerScreen';
 
 /** View model of the waiting view. */
 export interface UseWaitingResult {
@@ -17,9 +17,9 @@ export interface UseWaitingResult {
  */
 export function useWaiting(): UseWaitingResult {
   const { snapshot } = usePlayerContext();
-  const stage = snapshot?.stage === 1 || snapshot?.stage === 2 ? snapshot.stage : null;
+  const stage = snapshot !== null && snapshot.stage >= 1 ? snapshot.stage : null;
   return {
-    stageTitle: stage === null ? '' : STAGE_TITLES[stage],
+    stageTitle: stage === null ? '' : stageTitle(stage),
     best: stage === null ? null : (snapshot?.scores.stages.find((score) => score.stageNo === stage) ?? null),
     model: snapshot?.currentModel ?? null,
   };

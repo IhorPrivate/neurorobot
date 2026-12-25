@@ -17,6 +17,9 @@ import ua.nure.neurorobot.scores.dto.StageScoreDto;
 import ua.nure.neurorobot.scores.model.BestStageScore;
 import ua.nure.neurorobot.scores.repository.BestStageScoreRepository;
 import ua.nure.neurorobot.sessions.service.SessionLeaderboardStore;
+import ua.nure.neurorobot.sessions.service.SessionLevels;
+import ua.nure.neurorobot.sessions.service.SessionQuery;
+import ua.nure.neurorobot.sessions.service.SessionState;
 
 /** Scores of one participant for other modules. */
 @Service
@@ -27,19 +30,22 @@ public class DefaultScoreQuery implements ScoreQuery {
     private final ParticipantDirectory directory;
     private final SessionLeaderboardStore store;
     private final JsonMapper json;
+    private final SessionQuery sessions;
 
     /**
      * @param bests     best rows
      * @param directory participants
      * @param store     frozen table
      * @param json      application JSON mapper
+     * @param sessions  session state: its levels run divide the mean
      */
     public DefaultScoreQuery(BestStageScoreRepository bests, ParticipantDirectory directory, SessionLeaderboardStore store,
-            JsonMapper json) {
+            JsonMapper json, SessionQuery sessions) {
         this.bests = bests;
         this.directory = directory;
         this.store = store;
         this.json = json;
+        this.sessions = sessions;
     }
 
     @Override
@@ -51,7 +57,9 @@ public class DefaultScoreQuery implements ScoreQuery {
             stages.add(ScoreMapper.toDto(row));
             own.add(ScoreMapper.toStageBest(row));
         }
-        var overall = LeaderboardRanking.overall(new Contender(participantId, 0, own));
+        SessionState state = sessions.state(directory.sessionIdOf(participantId));
+        var overall = LeaderboardRanking.overall(
+                new Contender(participantId, 0, own, SessionLevels.levelsRun(state.status(), state.stage())));
         return new PlayerScoresDto(stages, overall, finalStanding(participantId));
     }
 

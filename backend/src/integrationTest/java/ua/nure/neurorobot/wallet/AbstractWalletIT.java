@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,7 +45,10 @@ import ua.nure.neurorobot.support.AbstractIT;
 import ua.nure.neurorobot.wallet.dto.WalletReason;
 import ua.nure.neurorobot.wallet.dto.WalletSourceType;
 import ua.nure.neurorobot.wallet.service.WalletService;
+import ua.nure.neurorobot.worlds.dto.WorldLevelSummaryDto;
+import ua.nure.neurorobot.worlds.dto.WorldSummaryDto;
 import ua.nure.neurorobot.worlds.sdk.WorldAdapter;
+import ua.nure.neurorobot.worlds.sdk.WorldType;
 import ua.nure.neurorobot.worlds.service.WorldConfigService;
 import ua.nure.neurorobot.worlds.service.WorldRegistry;
 
@@ -115,6 +119,7 @@ public abstract class AbstractWalletIT extends AbstractIT {
         when(sessionQuery.world(any())).thenReturn(new SessionWorld(fixture.session().worldKey(), RoboticsShop.WORLD_VERSION, 42L));
         when(stateMachine.canBuy(any(), any())).thenReturn(GuardResult.allow());
         when(worldRegistry.get(anyString(), anyString())).thenReturn(adapter);
+        when(worldConfig.worldSummary(anyString(), anyString())).thenReturn(worldOf(2));
         when(worldConfig.getStageDefinition(anyString(), anyString(), anyInt()))
                 .thenAnswer(invocation -> RoboticsShop.level(invocation.getArgument(2)));
         when(worldConfig.getAllowedUpgrades(anyString(), anyString(), anyInt())).thenAnswer(invocation -> {
@@ -133,6 +138,12 @@ public abstract class AbstractWalletIT extends AbstractIT {
             return new TransactionTemplate(transactionManager).execute(
                     status -> new CommandOutcome<>(200, handler.apply(readContext(command.participantId())), false));
         });
+    }
+
+    /** A world summary with the levels 1 to {@code levels}. */
+    protected static WorldSummaryDto worldOf(int levels) {
+        return new WorldSummaryDto(RoboticsShop.WORLD_KEY, RoboticsShop.WORLD_VERSION, "Robotics", "d", WorldType.GRID_NAVIGATION,
+                IntStream.rangeClosed(1, levels).mapToObj(i -> new WorldLevelSummaryDto(i, "Level " + i)).toList());
     }
 
     @AfterEach

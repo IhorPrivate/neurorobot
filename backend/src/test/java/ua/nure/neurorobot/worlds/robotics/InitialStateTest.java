@@ -69,12 +69,12 @@ class InitialStateTest {
     }
 
     @Test
-    @DisplayName("T27 initialState rejects stage 0 and 3 and the seeds -1 and 2^53")
+    @DisplayName("W24 T27 initialState rejects stage 0 and 6 and the seeds -1 and 2^53")
     void initialState_rejectsOutOfRangeInput() {
         assertThatThrownBy(() -> world.initialState(1001L, 0, RunMode.SCORED)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> world.initialState(1001L, 3, RunMode.SCORED)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> world.initialState(1001L, 6, RunMode.SCORED)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> world.initialState(-1L, 1, RunMode.TRAINING)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> world.initialState(1L << 53, 1, RunMode.SCORED)).isInstanceOf(IllegalArgumentException.class);
-        // red when the stage check is removed (stage 3 would fail later or not at all)
+        // red when the stage check is removed (stage 6 would fail later or not at all)
     }
 }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -28,6 +29,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -45,7 +47,10 @@ import ua.nure.neurorobot.participants.service.ParticipantDirectory;
 import ua.nure.neurorobot.participants.service.ParticipantStateService;
 import ua.nure.neurorobot.realtime.service.RealtimeMessage;
 import ua.nure.neurorobot.realtime.service.RealtimePublisher;
+import ua.nure.neurorobot.worlds.sdk.ArchitectureSpec;
+import ua.nure.neurorobot.worlds.sdk.LevelDefinition;
 import ua.nure.neurorobot.worlds.sdk.WorldAdapter;
+import ua.nure.neurorobot.worlds.sdk.WorldManifest;
 import ua.nure.neurorobot.worlds.service.WorldConfigService;
 import ua.nure.neurorobot.worlds.service.WorldRegistry;
 
@@ -109,6 +114,27 @@ class DefaultModelCommandsTest {
         assertThat(message.getValue().data()).isInstanceOfSatisfying(ModelUpdatedData.class,
                 data -> assertThat(data.stateVersion()).isEqualTo(8L));
         // red when the state version of the event is the one of the context (7) instead of context + 1
+    }
+
+    // red when: stage() clamps the context stage to 2
+    @Test
+    @DisplayName("T38b A16 at stage 4 of a five-level manifest appendTrained and extendObservations store stage 4")
+    void appendTrainedAndExtend_atStageFour_storeStageFour() {
+        WorldManifest base = ModelTestData.manifest();
+        List<LevelDefinition> levels = IntStream.rangeClosed(1, 5).mapToObj(ModelTestData::level).toList();
+        when(adapter.manifest()).thenReturn(new WorldManifest(base.key(), base.version(), base.title(), base.description(),
+                base.type(), base.observations(), base.actions(), levels, base.rewardPolicy(), base.scoringPolicy(),
+                base.strategies(), base.economy(), base.upgrades(), base.trainingDefaults(), base.trainingLimits(),
+                base.weightStep(), base.presenterNotes(), base.cta(), base.assets()));
+        when(directory.context(P)).thenReturn(unlockedContext(CUR, 4));
+
+        commands.appendTrained(P, JOB, directWith(5, 0.9));
+        commands.extendObservations(P, List.of("hazard_ahead"));
+
+        ArgumentCaptor<NewModelVersion> saved = ArgumentCaptor.forClass(NewModelVersion.class);
+        verify(store, times(2)).save(saved.capture(), anyString(), any());
+        assertThat(saved.getAllValues()).extracting(NewModelVersion::stageNo).containsExactly(4, 4);
+        verify(adapter).validateArchitecture(any(ArchitectureSpec.class), eq(4));
     }
 
     @Test

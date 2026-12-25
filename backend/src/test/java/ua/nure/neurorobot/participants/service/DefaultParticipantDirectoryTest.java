@@ -3,6 +3,7 @@ package ua.nure.neurorobot.participants.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.clearInvocations;
@@ -58,7 +59,7 @@ class DefaultParticipantDirectoryTest {
     }
 
     @Test
-    @DisplayName("U11 context: activity from the current stage row and the level; stage 0 LOCKED, stage 3 CLOSED without a world call; next equals version")
+    @DisplayName("U11 context: activity from the current stage row and the level; stage 0 LOCKED, over by status CLOSED without a world call; next equals version")
     void u11_context_buildsTheActivity() {
         // red when hasModel is always true (the participant without a model reads as having one)
         fx.state.setCurrentStage(1);
@@ -100,6 +101,7 @@ class DefaultParticipantDirectoryTest {
         fx.state.setCurrentStage(0);
         assertThat(directory.context(fx.participantId).activity().stageStatus()).isEqualTo(StageStatus.LOCKED);
         fx.state.setCurrentStage(3);
+        fx.session = new SessionState(SessionStatus.FINISHED, 3, false, 9L);
         assertThat(directory.context(fx.participantId).activity().stageStatus()).isEqualTo(StageStatus.CLOSED);
         verify(fx.worlds, never()).getStageDefinition(anyString(), anyString(), anyInt());
 
@@ -111,6 +113,58 @@ class DefaultParticipantDirectoryTest {
         PlayerContext after = directory.context(fx.participantId);
         assertThat(after.stateVersion()).isEqualTo(5L);
         assertThat(after.nextStateVersion()).isEqualTo(5L);
+    }
+
+    // red when: activity() treats every stage above 2 as closed (no status test)
+    @Test
+    @DisplayName("U11b A13 ACTIVE at stage 4: the activity comes from row 4 and level 4")
+    void u11b_a13_context_atStageFour() {
+        fx.session = new SessionState(SessionStatus.ACTIVE, 4, false, 9L);
+        fx.state.setCurrentStage(4);
+        fx.stageRow(4, StageStatus.OPEN, 2);
+        fx.level = HeadFixture.level(3, List.of("w1"));
+
+        ParticipantActivity activity = directory.context(fx.participantId).activity();
+
+        assertThat(activity.stage()).isEqualTo(4);
+        assertThat(activity.stageStatus()).isEqualTo(StageStatus.OPEN);
+        assertThat(activity.attemptsUsed()).isEqualTo(2);
+        assertThat(activity.maxAttempts()).isEqualTo(3);
+        assertThat(activity.weightsEditableAtStage()).isTrue();
+        verify(fx.worlds).getStageDefinition(HeadFixture.WORLD_KEY, HeadFixture.WORLD_VERSION, 4);
+    }
+
+    // red when: activity() decides "over" by the stage number above 2 instead of the session status
+    @Test
+    @DisplayName("U11c A14 a FINISHED or CANCELLED session gives a CLOSED activity whatever the stage; LOBBY stage 0 is LOCKED")
+    void u11c_a14_context_overByStatus() {
+        fx.stageRow(1, StageStatus.OPEN, 2);
+        fx.stageRow(2, StageStatus.OPEN, 2);
+        SessionState[] over = {new SessionState(SessionStatus.FINISHED, 2, false, 9L),
+            new SessionState(SessionStatus.FINISHED, 3, false, 9L),
+            new SessionState(SessionStatus.FINISHED, 6, false, 9L),
+            new SessionState(SessionStatus.CANCELLED, 0, false, 9L)};
+        int[] participantStages = {2, 3, 6, 1};
+        clearInvocations(fx.worlds, fx.stageRows);
+
+        for (int i = 0; i < over.length; i++) {
+            fx.session = over[i];
+            fx.state.setCurrentStage(participantStages[i]);
+            ParticipantActivity activity = directory.context(fx.participantId).activity();
+
+            String label = over[i].status() + " at stage " + participantStages[i];
+            assertThat(activity.stage()).as(label).isEqualTo(participantStages[i]);
+            assertThat(activity.stageStatus()).as(label).isEqualTo(StageStatus.CLOSED);
+            assertThat(activity.attemptsUsed()).as(label).isZero();
+            assertThat(activity.maxAttempts()).as(label).isZero();
+            assertThat(activity.weightsEditableAtStage()).as(label).isFalse();
+        }
+        fx.session = new SessionState(SessionStatus.LOBBY, 0, false, 9L);
+        fx.state.setCurrentStage(0);
+        assertThat(directory.context(fx.participantId).activity().stageStatus()).isEqualTo(StageStatus.LOCKED);
+
+        verify(fx.worlds, never()).getStageDefinition(anyString(), anyString(), anyInt());
+        verify(fx.stageRows, never()).findById(any());
     }
 
     @Test

@@ -18,13 +18,12 @@ import java.util.function.Function;
 final class LeaderboardRanking {
 
     private static final BigDecimal ZERO = new BigDecimal("0.000");
-    private static final BigDecimal TWO = BigDecimal.valueOf(2);
 
     private LeaderboardRanking() {
     }
 
     /**
-     * Mean combined score over two stages; a stage without a best counts 0.000.
+     * Mean combined score over the levels run; a stage without a best counts 0.000.
      *
      * @param c the pupil
      * @return the mean, scale 3
@@ -34,7 +33,7 @@ final class LeaderboardRanking {
     }
 
     /**
-     * Mean quality over two stages; a stage without a best counts 0.000.
+     * Mean quality over the levels run; a stage without a best counts 0.000.
      *
      * @param c the pupil
      * @return the mean, scale 3
@@ -44,7 +43,7 @@ final class LeaderboardRanking {
     }
 
     /**
-     * Mean speed over two stages; a stage without a best counts 0.000.
+     * Mean speed over the levels run; a stage without a best counts 0.000.
      *
      * @param c the pupil
      * @return the mean, scale 3
@@ -129,11 +128,16 @@ final class LeaderboardRanking {
     private static BigDecimal mean(Contender c, Function<StageBest, BigDecimal> part) {
         Objects.requireNonNull(c, "contender");
         checkBests(c);
+        if (c.levelsRun() < 1) {
+            return ZERO;
+        }
         BigDecimal sum = ZERO;
         for (StageBest b : c.bests()) {
-            sum = sum.add(Objects.requireNonNull(part.apply(b), "stage value"));
+            if (b.stageNo() <= c.levelsRun()) {
+                sum = sum.add(Objects.requireNonNull(part.apply(b), "stage value"));
+            }
         }
-        return sum.divide(TWO, 3, RoundingMode.HALF_UP);
+        return sum.divide(BigDecimal.valueOf(c.levelsRun()), 3, RoundingMode.HALF_UP);
     }
 
     private static long sumTicks(Contender c) {
@@ -167,8 +171,8 @@ final class LeaderboardRanking {
         HashSet<Integer> seen = new HashSet<>();
         for (StageBest b : bests) {
             Objects.requireNonNull(b, "best");
-            if (b.stageNo() != 1 && b.stageNo() != 2) {
-                throw new IllegalArgumentException("stageNo must be 1 or 2: " + b.stageNo());
+            if (b.stageNo() < 1) {
+                throw new IllegalArgumentException("stageNo must be at least 1: " + b.stageNo());
             }
             if (!seen.add(b.stageNo())) {
                 throw new IllegalArgumentException("two bests of stage " + b.stageNo());
