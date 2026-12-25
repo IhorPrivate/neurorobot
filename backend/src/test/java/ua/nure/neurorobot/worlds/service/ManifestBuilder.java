@@ -1,5 +1,6 @@
 package ua.nure.neurorobot.worlds.service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import ua.nure.neurorobot.worlds.sdk.ActionKey;
@@ -78,9 +79,11 @@ final class ManifestBuilder {
                 l.availableUpgradeKeys(), l.allowedStrategies(), challengeSeed);
     }
 
-    /** The base manifest with the first level replaced. */
+    /** The base manifest with the first level replaced; the other levels are kept. */
     ManifestBuilder firstLevel(LevelDefinition replacement) {
-        levels = List.of(replacement, levels.get(1));
+        List<LevelDefinition> changed = new ArrayList<>(levels);
+        changed.set(0, replacement);
+        levels = changed;
         return this;
     }
 }

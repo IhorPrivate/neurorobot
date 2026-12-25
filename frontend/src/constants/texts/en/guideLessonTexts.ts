@@ -7,7 +7,7 @@ export const GUIDE_LESSON_TEXTS = {
   SLIDES: {
     hello: { TITLE: 'Teach a robot to drive', LEAD: 'Today everyone builds a neural network that drives a robot across a map.', POINTS: ['Build a neural network', 'Train it to drive', 'Compare results on the projector'] },
     join: { TITLE: 'Join with the QR code', LEAD: 'Scan the code, pick a nickname, name your robot and keep your recovery code.', POINTS: ['Scan the QR code', 'Pick a game nickname', 'Name and colour your robot'] },
-    loop: { TITLE: 'How a game goes', LEAD: 'The game is a cycle: set up, train, make a scored run, look, improve.', POINTS: ['Two levels: Architect and Trainer', 'Up to 3 scored runs on each', 'In a run the robot drives itself'] },
+    loop: { TITLE: 'How a game goes', LEAD: 'The game is a cycle: set up, train, make a scored run, look, improve.', POINTS: ['Up to 5 levels, as time allows', 'Up to 3 scored runs on each', 'In a run the robot drives itself'] },
     sensors: { TITLE: 'What the robot sees: sensors', LEAD: 'A sensor answers yes or no, as 1 or 0. Sensors are all the robot knows about the map.', HINT: 'Switch on sensors and watch the action' },
     network: { TITLE: 'Network: from sensors to actions', LEAD: 'Sensors go in, three actions come out. The robot takes the action with the highest value.', POINTS: ['Inputs are sensors', 'A hidden layer may be between', 'Outputs are actions'] },
     weights: { TITLE: 'Weights: strength of a link', LEAD: 'Every link has a weight from −1 to +1: plus pushes towards the action, minus away.', HINT: 'Compare plus and minus' },

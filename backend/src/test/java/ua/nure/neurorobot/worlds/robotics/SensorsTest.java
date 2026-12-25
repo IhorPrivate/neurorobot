@@ -15,7 +15,7 @@ class SensorsTest {
     private final RoboticsWorld world = new RoboticsWorld();
 
     private Observation observeAt(int stage, int x, int y, Heading heading, List<String> collected) {
-        GridState state = new GridState(stage, RunMode.SCORED, x, y, heading, collected, List.of(), 0, 0, 0, List.of());
+        GridState state = new GridState(stage, RunMode.SCORED, x, y, heading, collected, List.of(), 0, 0, 0, List.of(), 0);
         return world.observe(new EnvironmentState(0, false, state.toData()));
     }
 

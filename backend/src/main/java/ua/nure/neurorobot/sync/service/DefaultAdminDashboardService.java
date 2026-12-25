@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -38,6 +39,7 @@ import ua.nure.neurorobot.sync.dto.DashboardParticipantDto;
 import ua.nure.neurorobot.sync.dto.SessionTimerDto;
 import ua.nure.neurorobot.sync.dto.StrategyCountsDto;
 import ua.nure.neurorobot.training.service.TrainingQuery;
+import ua.nure.neurorobot.worlds.dto.WorldViewDto;
 import ua.nure.neurorobot.worlds.sdk.TrainingStrategy;
 import ua.nure.neurorobot.worlds.service.WorldConfigService;
 
@@ -105,6 +107,8 @@ public class DefaultAdminDashboardService implements AdminDashboardService {
         int waiting = 0;
         int stage1 = 0;
         int stage2 = 0;
+        WorldViewDto world = worlds.worldView(session.worldKey(), session.worldVersion());
+        int[] successes = new int[world.levels().size()];
         for (ParticipantDto p : participants.listBySession(sessionId)) {
             UUID pid = p.participantId();
             PlayerContext context = participants.context(pid);
@@ -132,16 +136,20 @@ public class DefaultAdminDashboardService implements AdminDashboardService {
             if (hasScore(stageScores, 2)) {
                 stage2++;
             }
+            for (int level = 1; level <= successes.length; level++) {
+                if (hasScore(stageScores, level)) {
+                    successes[level - 1]++;
+                }
+            }
         }
 
         DashboardAnalyticsDto analytics = new DashboardAnalyticsDto(rows.size(), online, ready, waiting, stage1, stage2,
-                List.of(stage1, stage2), totals.attempts(), totals.successful(), totals.collisions(), totals.dangerousDecisions(),
-                totals.otherMistakes(), completedJobs,
+                Arrays.stream(successes).boxed().toList(), totals.attempts(), totals.successful(), totals.collisions(),
+                totals.dangerousDecisions(), totals.otherMistakes(), completedJobs,
                 new StrategyCountsDto(count(strategies, TrainingStrategy.EXPLORER),
                         count(strategies, TrainingStrategy.CAUTIOUS), count(strategies, TrainingStrategy.REWARD_SEEKER)));
         return new AdminDashboard(session, sessions.joinUrl(session.code()),
-                worlds.worldView(session.worldKey(), session.worldVersion()), timer(timing), rows, leaderboard,
-                analytics, now);
+                world, timer(timing), rows, leaderboard, analytics, now);
     }
 
     private SessionTimerDto timer(SessionTiming timing) {

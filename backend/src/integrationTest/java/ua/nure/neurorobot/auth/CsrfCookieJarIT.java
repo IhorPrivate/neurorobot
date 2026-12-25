@@ -137,7 +137,7 @@ class CsrfCookieJarIT extends SessionItSupport {
     }
 
     private UUID createSession(Jar jar) throws IOException, InterruptedException {
-        HttpResponse<String> response = jar.send("POST", SESSIONS, createBody(UUID.randomUUID(), "robotics", "1.0.0"));
+        HttpResponse<String> response = jar.send("POST", SESSIONS, createBody(UUID.randomUUID(), "robotics", "1.1.0"));
         assertThat(response.statusCode()).as("create: " + response.body()).isEqualTo(201);
         return UUID.fromString(json(response.body()).get("session").get("id").text());
     }
@@ -238,7 +238,7 @@ class CsrfCookieJarIT extends SessionItSupport {
         HttpResponse<String> lookup = anonymous.send("GET", "/api/v1/sessions/by-code/" + session.code(), null);
         assertThat(lookup.statusCode()).as(lookup.body()).isEqualTo(200);
         anonymous.bootstrap();
-        HttpResponse<String> create = anonymous.send("POST", SESSIONS, createBody(UUID.randomUUID(), "robotics", "1.0.0"));
+        HttpResponse<String> create = anonymous.send("POST", SESSIONS, createBody(UUID.randomUUID(), "robotics", "1.1.0"));
         assertThat(create.statusCode()).as("create without a cookie: " + create.body()).isEqualTo(401);
     }
 

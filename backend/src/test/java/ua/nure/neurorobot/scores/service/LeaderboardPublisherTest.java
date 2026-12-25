@@ -133,7 +133,7 @@ class LeaderboardPublisherTest {
         verifyNoInteractions(realtime, events);
 
         when(sessions.state(sessionId)).thenReturn(new SessionState(SessionStatus.ACTIVE, 2, false, 5));
-        when(assembler.build(sessionId, 0L, false, 2)).thenReturn(table(sessionId, 0, 2));
+        when(assembler.build(sessionId, 0L, false, new SessionState(SessionStatus.ACTIVE, 2, false, 5))).thenReturn(table(sessionId, 0, 2));
         when(store.nextLeaderboardVersion(sessionId)).thenReturn(4L);
         when(store.finalLeaderboard(sessionId)).thenReturn(Optional.of("{}"));
 

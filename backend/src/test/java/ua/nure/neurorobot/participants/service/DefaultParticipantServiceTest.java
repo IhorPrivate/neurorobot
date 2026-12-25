@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -66,6 +67,7 @@ import ua.nure.neurorobot.sessions.service.ParticipantActivity;
 import ua.nure.neurorobot.sessions.service.SessionQuery;
 import ua.nure.neurorobot.sessions.service.SessionState;
 import ua.nure.neurorobot.sessions.service.SessionStateMachine;
+import ua.nure.neurorobot.worlds.dto.WorldLevelSummaryDto;
 import ua.nure.neurorobot.worlds.dto.WorldSummaryDto;
 import ua.nure.neurorobot.worlds.sdk.WorldType;
 import ua.nure.neurorobot.worlds.service.WorldConfigService;
@@ -119,6 +121,7 @@ class DefaultParticipantServiceTest {
         service = new DefaultParticipantService(sessions, stateMachine, worlds, authService, tokens, executor, stateService,
                 participants, states, stageRows, head, new AliasPolicy(), statusPublisher, events, entityManager, CLOCK,
                 HeadFixture.properties());
+        when(worlds.worldSummary("robotics", "1.0.0")).thenReturn(summary(2));
         when(tokens.cookieHeader(Role.PARTICIPANT, "raw-token", EXPIRES)).thenReturn(COOKIE);
         when(authService.issueParticipantToken(participantId, sessionId, EXPIRES)).thenReturn(
                 new IssuedParticipantCredential(participantId, sessionId, "raw-token", "ABCD-EFGH", EXPIRES));
@@ -128,6 +131,11 @@ class DefaultParticipantServiceTest {
             ReflectionTestUtils.setField(saved, "id", participantId);
             return saved;
         });
+    }
+
+    private static WorldSummaryDto summary(int count) {
+        return new WorldSummaryDto("robotics", "1.0.0", "Robotics", "d", WorldType.GRID_NAVIGATION,
+                IntStream.rangeClosed(1, count).mapToObj(i -> new WorldLevelSummaryDto(i, "Level " + i)).toList());
     }
 
     private SessionSnapshot snapshot(SessionStatus status, int stage, Instant expiresAt) {
@@ -247,6 +255,51 @@ class DefaultParticipantServiceTest {
             assertThat(second.getStatus()).isEqualTo(StageStatus.OPEN);
             assertThat(second.getUnlockedAt()).isEqualTo(NOW);
             assertThat(second.getClosedAt()).isNull();
+        }
+    }
+
+    // red when: the join loop stops at stage 2
+    @Test
+    @DisplayName("U15b A06 join into the LOBBY of a five-level world: rows 1 to 5 all LOCKED, flushed before ParticipantJoined, stage 0")
+    void u15b_a06_join_intoTheLobbyOfFiveLevels() {
+        when(worlds.worldSummary("robotics", "1.0.0")).thenReturn(summary(5));
+        joinable(SessionStatus.LOBBY, 0, false);
+
+        service.joinSession(join("Robo", "Bolt", AVATAR));
+
+        ArgumentCaptor<ParticipantState> state = ArgumentCaptor.forClass(ParticipantState.class);
+        ArgumentCaptor<StageProgress> rows = ArgumentCaptor.forClass(StageProgress.class);
+        verify(states).saveAndFlush(state.capture());
+        InOrder order = inOrder(stageRows, events);
+        order.verify(stageRows, times(5)).saveAndFlush(rows.capture());
+        order.verify(events).publishEvent((Object) new ParticipantJoined(sessionId, participantId, 0, NOW));
+        assertThat(rows.getAllValues()).extracting(row -> row.getId().getStageNo()).containsExactly(1, 2, 3, 4, 5);
+        assertThat(rows.getAllValues()).extracting(StageProgress::getStatus).containsOnly(StageStatus.LOCKED);
+        assertThat(state.getValue().getCurrentStage()).isEqualTo(0);
+    }
+
+    // red when: the join loop stops at stage 2 (no row for the open level 3)
+    @Test
+    @DisplayName("U16b A07 late join at stage 3 of five levels, paused or not: CLOSED, CLOSED, OPEN, LOCKED, LOCKED, stage 3")
+    void u16b_a07_join_atStageThreeOfFiveLevels() {
+        for (boolean paused : new boolean[] {false, true}) {
+            setUp();
+            when(worlds.worldSummary("robotics", "1.0.0")).thenReturn(summary(5));
+            joinable(SessionStatus.ACTIVE, 3, paused);
+
+            service.joinSession(join("Robo", "Bolt", AVATAR));
+
+            ArgumentCaptor<ParticipantState> state = ArgumentCaptor.forClass(ParticipantState.class);
+            ArgumentCaptor<StageProgress> rows = ArgumentCaptor.forClass(StageProgress.class);
+            verify(states).saveAndFlush(state.capture());
+            verify(stageRows, times(5)).saveAndFlush(rows.capture());
+            verify(events).publishEvent((Object) new ParticipantJoined(sessionId, participantId, 3, NOW));
+            assertThat(state.getValue().getCurrentStage()).as("paused=%s", paused).isEqualTo(3);
+            assertThat(rows.getAllValues()).extracting(StageProgress::getStatus).containsExactly(StageStatus.CLOSED,
+                    StageStatus.CLOSED, StageStatus.OPEN, StageStatus.LOCKED, StageStatus.LOCKED);
+            assertThat(rows.getAllValues().get(0).getClosedAt()).isEqualTo(NOW);
+            assertThat(rows.getAllValues().get(1).getClosedAt()).isEqualTo(NOW);
+            assertThat(rows.getAllValues().get(2).getUnlockedAt()).isEqualTo(NOW);
         }
     }
 

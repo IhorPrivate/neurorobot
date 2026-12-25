@@ -61,21 +61,23 @@ class WorldRegistryIT extends AbstractIT {
     }
 
     @Test
-    @DisplayName("T58 after start-up world_modules holds robotics 1.0.0 with the fingerprint, the manifest JSON and active; a second register keeps one row")
+    @DisplayName("I01 T58 after start-up world_modules holds robotics 1.1.0 only, with the fingerprint, five levels and active; a second register keeps one row")
     void startUp_installedRobotics() {
         Map<String, Object> row = jdbc.queryForMap("SELECT content_sha256, manifest->>'key' AS key, "
-                + "manifest->'levels'->1->>'challengeSeed' AS seed, active FROM world_modules "
-                + "WHERE world_key = 'robotics' AND world_version = '1.0.0'");
+                + "jsonb_array_length(manifest->'levels') AS levels, manifest->'levels'->4->>'challengeSeed' AS seed, "
+                + "active FROM world_modules WHERE world_key = 'robotics' AND world_version = '1.1.0'");
 
         assertThat(row.get("content_sha256")).isEqualTo(ManifestFingerprint.sha256(new RoboticsWorld()));
         assertThat(row.get("key")).isEqualTo("robotics");
-        assertThat(row.get("seed")).isEqualTo("2002");
+        assertThat(row.get("levels")).isEqualTo(5);
+        assertThat(row.get("seed")).isEqualTo("5005");
         assertThat(row.get("active")).isEqualTo(true);
 
         registerInFreshRegistry(new RoboticsWorld());
 
-        assertThat(rowsOf("robotics", "1.0.0")).isEqualTo(1L);
-        // red when the initializer is not called (no row) or a second register writes a second row
+        assertThat(rowsOf("robotics", "1.1.0")).isEqualTo(1L);
+        assertThat(rowsOf("robotics", "1.0.0")).isEqualTo(0L);
+        // red when the version is left at 1.0.0, the initializer is not called or a second register writes a second row
     }
 
     @Test
@@ -102,13 +104,13 @@ class WorldRegistryIT extends AbstractIT {
     }
 
     @Test
-    @DisplayName("T60 a foreign world_modules row with manifest {} is never read: listActive holds only robotics 1.0.0 and register still works")
+    @DisplayName("I02 T60 a foreign world_modules row with manifest {} is never read: listActive holds only robotics 1.1.0 and register still works")
     void foreignRows_areNeverRead() {
         SessionFixture fixture = SessionFixture.create(jdbc, Instant.now().plus(4, ChronoUnit.HOURS));
         try {
             List<WorldManifest> active = registry.listActive();
 
-            assertThat(active.stream().map(m -> m.key() + "@" + m.version()).toList()).containsExactly("robotics@1.0.0");
+            assertThat(active.stream().map(m -> m.key() + "@" + m.version()).toList()).containsExactly("robotics@1.1.0");
             registerInFreshRegistry(new RoboticsWorld());
             assertThat(rowsOf(fixture.worldKey(), "1.0.0")).isEqualTo(1L);
         } finally {

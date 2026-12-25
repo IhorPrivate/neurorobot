@@ -47,14 +47,14 @@ class GridMapTest {
     }
 
     @Test
-    @DisplayName("T62 GridMap.parse rejects ragged rows, unknown symbols and a missing start or goal; RoboticsMaps rejects stage 3")
+    @DisplayName("T62 GridMap.parse rejects ragged rows, unknown symbols and a missing start or goal; RoboticsMaps rejects stage 6")
     void parse_rejectsMalformedMaps() {
         assertThatThrownBy(() -> GridMap.parse(List.of("S.G", ".."), Heading.E)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> GridMap.parse(List.of("S?G"), Heading.E)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> GridMap.parse(List.of("..G"), Heading.E)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> GridMap.parse(List.of("S.."), Heading.E)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> GridMap.parse(List.of(), Heading.E)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> RoboticsMaps.forStage(3)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> RoboticsMaps.forStage(6)).isInstanceOf(IllegalArgumentException.class);
         // red when the ragged-row check is removed (the short row would be read past its end or accepted)
     }
 }

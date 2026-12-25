@@ -19,8 +19,10 @@ import static org.mockito.Mockito.when;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -38,7 +40,11 @@ import ua.nure.neurorobot.wallet.dto.WalletSourceType;
 import ua.nure.neurorobot.wallet.dto.WalletTransactionDto;
 import ua.nure.neurorobot.wallet.model.Purchase;
 import ua.nure.neurorobot.wallet.repository.PurchaseRepository;
+import ua.nure.neurorobot.worlds.dto.WorldLevelSummaryDto;
+import ua.nure.neurorobot.worlds.dto.WorldSummaryDto;
+import ua.nure.neurorobot.worlds.sdk.UpgradeDefinition;
 import ua.nure.neurorobot.worlds.sdk.UpgradeKind;
+import ua.nure.neurorobot.worlds.sdk.WorldType;
 import ua.nure.neurorobot.worlds.service.WorldConfigService;
 import ua.nure.neurorobot.worlds.service.WorldRegistry;
 
@@ -57,6 +63,14 @@ class PackSalesTest {
     private WorldConfigService worldConfig;
     private PackSales packSales;
 
+    private static WorldSummaryDto world(int levels) {
+        return new WorldSummaryDto(RoboticsShop.WORLD_KEY, RoboticsShop.WORLD_VERSION, "Robotics", "d", WorldType.GRID_NAVIGATION,
+                IntStream.rangeClosed(1, levels).mapToObj(i -> new WorldLevelSummaryDto(i, "Level " + i)).toList());
+    }
+
+    private static final UpgradeDefinition STARTER = new UpgradeDefinition("train.starter", UpgradeKind.TRAINING_PACK,
+            "Starter training", "60 free training episodes.", 0, List.of(3, 4, 5), 60, null, 1);
+
     @BeforeEach
     void setUp() {
         ledger = mock(LedgerWalletService.class);
@@ -65,6 +79,7 @@ class PackSalesTest {
         worldConfig = mock(WorldConfigService.class);
         PurchaseBook book = new PurchaseBook(purchases, events, Clock.fixed(NOW, ZoneOffset.UTC), JsonMapper.builder().build());
         WalletCatalogue catalogue = new WalletCatalogue(mock(WorldRegistry.class), worldConfig, mock(SessionQuery.class));
+        when(worldConfig.worldSummary(anyString(), anyString())).thenReturn(world(2));
         when(worldConfig.getAllowedUpgrades(anyString(), anyString(), anyInt())).thenAnswer(invocation -> {
             Integer stage = invocation.getArgument(2);
             return RoboticsShop.soldAt(stage);
@@ -157,13 +172,16 @@ class PackSalesTest {
     }
 
     @Test
-    @DisplayName("U24 stages 0 and 3 are PACK_NOT_AVAILABLE without asking the worlds")
+    @DisplayName("U24 B14 stage 0 and a stage above the levels of the world are PACK_NOT_AVAILABLE and no upgrades are asked")
     void U24_buy_outsideTheShopStages_doesNotAskTheWorld() {
-        // red when the worlds are asked for stage 0 or 3 (the real service throws there)
+        // red when the upper bound of the shop is removed (the upgrades of stage 3 or 6 are asked, and the real service throws there)
         assertPackNotAvailable(context(0, 100), "train.small");
         assertPackNotAvailable(context(3, 100), "train.small");
+        when(worldConfig.worldSummary(anyString(), anyString())).thenReturn(world(5));
+        assertPackNotAvailable(context(6, 100), "train.small");
 
-        verifyNoInteractions(worldConfig, ledger);
+        verify(worldConfig, never()).getAllowedUpgrades(anyString(), anyString(), anyInt());
+        verifyNoInteractions(ledger);
     }
 
     @Test
@@ -240,5 +258,35 @@ class PackSalesTest {
 
         verify(ledger).grant(participantId, 30, WalletReason.REFUND, WalletSourceType.TRAINING_JOB, jobId, "refund:" + jobId);
         verify(ledger, times(1)).grant(any(), anyInt(), any(), any(), any(), any());
+    }
+
+    // red when: the upper bound of the shop is the constant 2
+    @Test
+    @DisplayName("B15 U29 the starter pack of a five-level world is sold free once per level from level 3")
+    void B15_buy_starterPack_oncePerLevel() {
+        when(worldConfig.worldSummary(anyString(), anyString())).thenReturn(world(5));
+        doAnswer(invocation -> {
+            Integer stage = invocation.getArgument(2);
+            return stage >= 3 ? List.of(STARTER) : RoboticsShop.soldAt(stage);
+        }).when(worldConfig).getAllowedUpgrades(anyString(), anyString(), anyInt());
+        when(purchases.countByParticipantIdAndStageNoAndUpgradeKey(participantId, 3, "train.starter")).thenReturn(0L, 1L);
+        UUID commandId = UUID.randomUUID();
+
+        PackPurchase first = packSales.buy(context(3, 100), "train.starter", commandId);
+
+        assertThat(first).isEqualTo(new PackPurchase(first.purchaseId(), "train.starter", 60, 0, null, 100));
+        ArgumentCaptor<Purchase> row = ArgumentCaptor.forClass(Purchase.class);
+        verify(purchases).saveAndFlush(row.capture());
+        assertThat(row.getValue().getStageNo()).isEqualTo(3);
+        assertThat(row.getValue().getPrice()).isZero();
+        assertThatThrownBy(() -> packSales.buy(context(3, 100), "train.starter", UUID.randomUUID()))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo(ProblemCode.PACK_LIMIT_REACHED));
+        assertThat(packSales.buy(context(4, 100), "train.starter", UUID.randomUUID()).packKey()).isEqualTo("train.starter");
+        assertPackNotAvailable(context(2, 100), "train.starter");
+
+        when(purchases.findByParticipantIdAndIdempotencyKey(participantId, "purchase:" + commandId))
+                .thenReturn(Optional.of(row.getValue()));
+        assertThat(packSales.buy(context(3, 100), "train.starter", commandId)).isEqualTo(first);
+        verify(ledger, never()).write(any(), any(), anyInt(), any(), any(), any(), any());
     }
 }

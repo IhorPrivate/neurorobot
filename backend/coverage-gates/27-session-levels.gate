@@ -1,0 +1,17 @@
+# feature 27 session-levels: every class this feature changes
+ua.nure.neurorobot.sessions.service.DefaultSessionStateMachine
+ua.nure.neurorobot.sessions.service.SessionCommandPipeline*
+ua.nure.neurorobot.participants.service.DefaultParticipantService
+ua.nure.neurorobot.participants.service.SessionProgressListener
+ua.nure.neurorobot.participants.service.StateHead*
+ua.nure.neurorobot.scores.service.LeaderboardRanking
+ua.nure.neurorobot.scores.service.LeaderboardAssembler
+ua.nure.neurorobot.scores.service.DefaultScoreService
+ua.nure.neurorobot.scores.service.DefaultScoreQuery
+ua.nure.neurorobot.scores.service.LeaderboardPublisher*
+ua.nure.neurorobot.wallet.service.WalletCatalogue
+ua.nure.neurorobot.wallet.service.DefaultShopService
+ua.nure.neurorobot.sync.service.DefaultAdminDashboardService
+# Q1 (only when the two model lines are part of the feature)
+ua.nure.neurorobot.models.service.ModelJoinListener
+ua.nure.neurorobot.models.service.DefaultModelCommands

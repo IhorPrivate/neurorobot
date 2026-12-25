@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
@@ -150,15 +149,14 @@ class DefaultScoreServiceTest {
     }
 
     @Test
-    @DisplayName("T15 a SUCCESS without quality, speed or combined, on stage 3, above 100, below 0 or with 0 ticks: IllegalArgumentException and no write")
+    @DisplayName("T15 B11 a SUCCESS without quality, speed or combined, on stage 0, above 100, below 0 or with 0 ticks: IllegalArgumentException and no write; stage 5 is stored")
     void updateBest_invalidSuccess_isRejected() {
-        // red when the range check of the scores is removed (100.001 would be stored, and the database would answer 500)
+        // red when the range check of the scores is removed (100.001 would be stored), or a stage above 2 is refused
         UUID id = UUID.randomUUID();
         List<SettledAttempt> bad = List.of(
                 new SettledAttempt(sessionId, participantId, id, 1, 1, true, null, d("50"), d("50"), 9, FINISHED),
                 new SettledAttempt(sessionId, participantId, id, 1, 1, true, d("50"), null, d("50"), 9, FINISHED),
                 new SettledAttempt(sessionId, participantId, id, 1, 1, true, d("50"), d("50"), null, 9, FINISHED),
-                success(id, 3, 1, "50.000", "50.000", "50.000", 9),
                 success(id, 0, 1, "50.000", "50.000", "50.000", 9),
                 success(id, 1, 1, "50.000", "50.000", "100.001", 9),
                 success(id, 1, 1, "100.001", "50.000", "50.000", 9),
@@ -168,11 +166,15 @@ class DefaultScoreServiceTest {
         for (SettledAttempt attempt : bad) {
             assertThatThrownBy(() -> service.updateBest(attempt)).as(attempt.toString()).isInstanceOf(IllegalArgumentException.class);
         }
-        SettledAttempt failureOnStageThree = new SettledAttempt(sessionId, participantId, id, 3, 1, false, null, null, null, 9, FINISHED);
-        assertThatThrownBy(() -> service.updateBest(failureOnStageThree)).isInstanceOf(IllegalArgumentException.class);
+        SettledAttempt failureOnStageZero = new SettledAttempt(sessionId, participantId, id, 0, 1, false, null, null, null, 9, FINISHED);
+        assertThatThrownBy(() -> service.updateBest(failureOnStageZero)).isInstanceOf(IllegalArgumentException.class);
 
         verify(bests, never()).save(any());
         verifyNoInteractions(publisher);
+
+        assertThat(service.updateBest(success(id, 5, 1, "50.000", "50.000", "50.000", 9)))
+                .isEqualTo(new BestScoreUpdate(true, true, false));
+        assertThat(saved().getId()).isEqualTo(new BestStageScoreId(participantId, 5));
     }
 
     @Test
@@ -183,11 +185,11 @@ class DefaultScoreServiceTest {
         LeaderboardView frozen = ScoresTestData.view(id, 9, true, 3, List.of(ScoresTestData.overallRow(1, participantId, "Ann", 3, "88.000")),
                 List.of(), List.of());
         when(store.finalLeaderboard(id)).thenReturn(Optional.of(json.writeValueAsString(frozen)));
-        when(assembler.build(any(), anyLong(), anyBoolean(), anyInt())).thenAnswer(invocation -> {
+        when(assembler.build(any(), anyLong(), anyBoolean(), any(SessionState.class))).thenAnswer(invocation -> {
             UUID built = invocation.getArgument(0);
             long version = invocation.getArgument(1);
             boolean finalTable = invocation.getArgument(2);
-            int stage = invocation.getArgument(3);
+            int stage = ((SessionState) invocation.getArgument(3)).stage();
             return ScoresTestData.view(built, version, finalTable, stage, List.of(), List.of(), List.of());
         });
 
@@ -229,11 +231,11 @@ class DefaultScoreServiceTest {
     void freezeFinal_buildsStoresThenAnnounces() {
         // red when the table is announced before it is stored (the order check fails) or a failed store still announces
         UUID id = UUID.randomUUID();
-        when(sessions.state(id)).thenReturn(new SessionState(SessionStatus.ACTIVE, 3, false, 8));
+        when(sessions.state(id)).thenReturn(new SessionState(SessionStatus.FINISHED, 3, false, 8));
         when(store.nextLeaderboardVersion(id)).thenReturn(8L);
         LeaderboardView table = ScoresTestData.view(id, 8, true, 3, List.of(ScoresTestData.overallRow(1, participantId, "Ann", 3, "88.000")),
                 List.of(ScoresTestData.nominationRow(1, participantId, "Ann", "90.000")), List.of());
-        when(assembler.build(id, 8L, true, 3)).thenReturn(table);
+        when(assembler.build(id, 8L, true, new SessionState(SessionStatus.FINISHED, 3, false, 8))).thenReturn(table);
 
         LeaderboardView returned = service.freezeFinal(id);
 
@@ -250,9 +252,9 @@ class DefaultScoreServiceTest {
         assertThat(json.readValue(stored.getValue(), LeaderboardView.class)).isEqualTo(table);
 
         UUID failing = UUID.randomUUID();
-        when(sessions.state(failing)).thenReturn(new SessionState(SessionStatus.ACTIVE, 3, false, 8));
+        when(sessions.state(failing)).thenReturn(new SessionState(SessionStatus.FINISHED, 3, false, 8));
         when(store.nextLeaderboardVersion(failing)).thenReturn(1L);
-        when(assembler.build(failing, 1L, true, 3)).thenReturn(ScoresTestData.view(failing, 1, true, 3, List.of(), List.of(), List.of()));
+        when(assembler.build(failing, 1L, true, new SessionState(SessionStatus.FINISHED, 3, false, 8))).thenReturn(ScoresTestData.view(failing, 1, true, 3, List.of(), List.of(), List.of()));
         org.mockito.Mockito.doThrow(new IllegalStateException("stored once")).when(store).storeFinalLeaderboard(eq(failing), any());
 
         assertThatThrownBy(() -> service.freezeFinal(failing)).isInstanceOf(IllegalStateException.class);

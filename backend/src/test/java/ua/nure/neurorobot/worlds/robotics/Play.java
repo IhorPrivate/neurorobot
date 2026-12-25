@@ -16,9 +16,6 @@ import ua.nure.neurorobot.worlds.sdk.StepResult;
  */
 final class Play {
 
-    static final long SEED_1 = 1001L;
-    static final long SEED_2 = 2002L;
-
     private Play() {}
 
     /** One played run: the start state and the result of every step. */
@@ -47,7 +44,7 @@ final class Play {
     }
 
     static long challengeSeed(int stage) {
-        return stage == 1 ? SEED_1 : SEED_2;
+        return 1001L * stage;
     }
 
     /** Plays the path from the initial state of the given seed and mode. */

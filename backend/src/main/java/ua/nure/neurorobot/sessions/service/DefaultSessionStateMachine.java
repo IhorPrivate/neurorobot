@@ -30,8 +30,8 @@ public class DefaultSessionStateMachine implements SessionStateMachine {
             case START -> new SessionState(SessionStatus.ACTIVE, 1, false, version);
             case PAUSE -> new SessionState(SessionStatus.ACTIVE, current.stage(), true, version);
             case RESUME -> new SessionState(SessionStatus.ACTIVE, current.stage(), false, version);
-            case UNLOCK -> new SessionState(SessionStatus.ACTIVE, 2, current.paused(), version);
-            case FINISH -> new SessionState(SessionStatus.FINISHED, 3, false, version);
+            case UNLOCK -> new SessionState(SessionStatus.ACTIVE, current.stage() + 1, current.paused(), version);
+            case FINISH -> new SessionState(SessionStatus.FINISHED, current.stage() + 1, false, version);
             case CANCEL -> new SessionState(SessionStatus.CANCELLED, current.stage(), false, version);
         };
     }
@@ -43,7 +43,7 @@ public class DefaultSessionStateMachine implements SessionStateMachine {
             case START -> lobby;
             case PAUSE -> active && !s.paused();
             case RESUME -> active && s.paused();
-            case UNLOCK -> active && s.stage() == 1;
+            case UNLOCK -> active;
             case FINISH -> active;
             case CANCEL -> lobby || active;
         };

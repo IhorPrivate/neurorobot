@@ -49,6 +49,28 @@ class ManifestValidatorTest {
     }
 
     @Test
+    @DisplayName("V01 the manifest cut to its first 2, 3, 4 and all 5 levels has no violation")
+    void violations_ofTwoToFiveLevels_areEmpty() {
+        for (int count = 2; count <= 5; count++) {
+            int kept = count;
+            ManifestBuilder builder = ManifestBuilder.from(robotics);
+            builder.levels = robotics.levels().subList(0, kept);
+            List<UpgradeDefinition> upgrades = new ArrayList<>();
+            for (UpgradeDefinition u : robotics.upgrades()) {
+                List<Integer> stages = u.stages().stream().filter(stage -> stage <= kept).toList();
+                if (!stages.isEmpty()) {
+                    upgrades.add(new UpgradeDefinition(u.key(), u.kind(), u.title(), u.description(), u.price(), stages,
+                            u.episodes(), u.observationKey(), u.maxPurchasesPerStage()));
+                }
+            }
+            builder.upgrades = upgrades;
+
+            assertThat(ManifestValidator.violations(builder.build())).as("%d levels", kept).isEmpty();
+        }
+        // red when the validator asks for list.size() != 5
+    }
+
+    @Test
     @DisplayName("T45 a manifest with five faults is refused with one IllegalArgumentException that names all five")
     void validateManifest_collectsEveryViolation() {
         ManifestBuilder builder = ManifestBuilder.from(robotics);
@@ -60,8 +82,8 @@ class ManifestValidatorTest {
                 List.of(), List.of(), List.of("train.demo"), List.of(TrainingStrategy.EXPLORER), 1001L));
         builder.scoringPolicy = new ScoringPolicy(12, 6, 3, 0.6, 0.5);
         List<UpgradeDefinition> upgrades = new ArrayList<>(robotics.upgrades());
-        UpgradeDefinition sensor = upgrades.get(4);
-        upgrades.set(4, new UpgradeDefinition(sensor.key(), UpgradeKind.SENSOR, sensor.title(), sensor.description(),
+        UpgradeDefinition sensor = upgrades.get(5);
+        upgrades.set(5, new UpgradeDefinition(sensor.key(), UpgradeKind.SENSOR, sensor.title(), sensor.description(),
                 sensor.price(), sensor.stages(), null, "ghost", sensor.maxPurchasesPerStage()));
         builder.upgrades = upgrades;
         List<StrategyProfile> strategies = new ArrayList<>(robotics.strategies());
@@ -82,7 +104,7 @@ class ManifestValidatorTest {
     }
 
     @Test
-    @DisplayName("T46 boundaries: maxAttempts 3/4, tickIntervalMs 50/49, challengeSeed 2^53-1 / 2^53, NaN reward, one level, weightStep 0")
+    @DisplayName("V02 T46 boundaries: maxAttempts 3/4, tickIntervalMs 50/49, challengeSeed 2^53-1 / 2^53, NaN reward, 1, 6 and no levels, weightStep 0")
     void violations_atTheBoundaries() {
         LevelDefinition level = robotics.levels().get(0);
 
@@ -105,12 +127,25 @@ class ManifestValidatorTest {
 
         ManifestBuilder oneLevel = ManifestBuilder.from(robotics);
         oneLevel.levels = List.of(level);
-        assertThat(joined(oneLevel.build())).contains("levels must hold exactly 2 entries");
+        assertThat(joined(oneLevel.build())).contains("levels must hold 2..5 entries");
+
+        List<LevelDefinition> sixLevels = new ArrayList<>(robotics.levels());
+        LevelDefinition five = robotics.levels().get(4);
+        sixLevels.add(new LevelDefinition(6, five.name(), five.maxAttempts(), five.tickLimit(), five.tickIntervalMs(),
+                five.baseObservationKeys(), five.allowedArchitectures(), five.defaultArchitecture(),
+                five.editableWeightSelectors(), five.availableUpgradeKeys(), five.allowedStrategies(), five.challengeSeed()));
+        ManifestBuilder six = ManifestBuilder.from(robotics);
+        six.levels = sixLevels;
+        assertThat(joined(six.build())).contains("levels must hold 2..5 entries");
+
+        ManifestBuilder none = ManifestBuilder.from(robotics);
+        none.levels = null;
+        assertThat(joined(none.build())).contains("levels must hold 2..5 entries");
 
         ManifestBuilder noStep = ManifestBuilder.from(robotics);
         noStep.weightStep = 0;
         assertThat(joined(noStep.build())).contains("weightStep must be in (0, 1]");
-        // red when the lower bound of tickIntervalMs is 0 (49 would pass)
+        // red when the upper bound of the level count is removed
     }
 
     // ----- T61: one broken field per case, edited in the contract JSON and read back into a WorldManifest -----
@@ -206,7 +241,7 @@ class ManifestValidatorTest {
                         "price", 1, "stages", List.of(1), "episodes", 5))));
         f.add(fault("upgrade train.demo must be sold at some stage", "upgrades/0/stages", null));
         f.add(fault("upgrade train.demo must be sold at some stage", "upgrades/0/stages", List.of()));
-        f.add(fault("upgrade train.demo is sold at a stage outside the levels: 3", "upgrades/0/stages", List.of(3)));
+        f.add(fault("upgrade train.demo is sold at a stage outside the levels: 6", "upgrades/0/stages", List.of(6)));
         f.add(fault("upgrade train.demo is sold at a stage outside the levels", "upgrades/0/stages", java.util.Arrays.asList((Object) null)));
         f.add(fault("upgrade train.demo maxPurchasesPerStage must be in 1..100", "upgrades/0/maxPurchasesPerStage", 0));
         f.add(fault("upgrade train.demo maxPurchasesPerStage must be in 1..100", "upgrades/0/maxPurchasesPerStage", 101));
@@ -214,9 +249,9 @@ class ManifestValidatorTest {
         f.add(fault("upgrade train.demo episodes must be in 1..maxEpisodesPerJob", "upgrades/0/episodes", 0));
         f.add(fault("upgrade train.demo episodes must be in 1..maxEpisodesPerJob", "upgrades/0/episodes", 121));
         f.add(fault("upgrade train.demo is a training pack and has no observation key", "upgrades/0/observationKey", "wall_ahead"));
-        f.add(fault("upgrade sensor.hazard_ahead names an unknown observation key", "upgrades/4/observationKey", null));
-        f.add(fault("upgrade sensor.hazard_ahead must name a non-base observation key", "upgrades/4/observationKey", "wall_ahead"));
-        f.add(fault("upgrade sensor.hazard_ahead is a sensor and has no episodes", "upgrades/4/episodes", 5));
+        f.add(fault("upgrade sensor.hazard_ahead names an unknown observation key", "upgrades/5/observationKey", null));
+        f.add(fault("upgrade sensor.hazard_ahead must name a non-base observation key", "upgrades/5/observationKey", "wall_ahead"));
+        f.add(fault("upgrade sensor.hazard_ahead is a sensor and has no episodes", "upgrades/5/episodes", 5));
         f.add(fault("upgrade train.demo has no kind", "upgrades/0/kind", null));
         // strategies
         f.add(fault("strategies is required", "strategies", null));
@@ -234,7 +269,7 @@ class ManifestValidatorTest {
         f.add(fault("strategy EXPLORER multipliers must be >= 0", "strategies/0/dangerMultiplier", -1));
         f.add(fault("strategy EXPLORER multipliers must be >= 0", "strategies/0/bonusMultiplier", -1));
         // levels
-        f.add(fault("levels must hold exactly 2 entries", "levels", null));
+        f.add(fault("levels must hold 2..5 entries", "levels", null));
         f.add(fault("levels holds a null entry", "levels/0", null));
         f.add(fault("level 1 must have stageNo 1", "levels/0/stageNo", 2));
         f.add(fault("level 1 name is required", "levels/0/name", ""));
@@ -321,7 +356,7 @@ class ManifestValidatorTest {
     private static WorldManifest edited(Fault fault) throws IOException {
         JsonMapper mapper = JsonMapper.builder().build();
         Map<String, Object> root;
-        try (InputStream json = ManifestValidatorTest.class.getResourceAsStream("/worlds/robotics-1.0.0-manifest.json")) {
+        try (InputStream json = ManifestValidatorTest.class.getResourceAsStream("/worlds/robotics-1.1.0-manifest.json")) {
             root = mapper.readValue(new String(json.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8),
                     new TypeReference<LinkedHashMap<String, Object>>() {});
         }
@@ -353,7 +388,7 @@ class ManifestValidatorTest {
     }
 
     @Test
-    @DisplayName("T61 every single broken field of the manifest yields its own violation text; a manifest with a cta and a null manifest are handled")
+    @DisplayName("V03 T61 every single broken field of the manifest yields its own violation text; a manifest with a cta and a null manifest are handled")
     void violations_namedForEveryBrokenField() throws IOException {
         for (Fault fault : faults()) {
             String joined = joined(edited(fault));

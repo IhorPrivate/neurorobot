@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { describe, expect, it, vi } from 'vitest';
 
 import { GUIDE_PUPIL_TEXTS } from './guidePupilTexts';
@@ -48,8 +51,6 @@ function quotedTerms(language: 'uk' | 'en'): Array<[SlideId, string]> {
   const currency = language === 'uk' ? ukPlayer.CURRENCY : enPlayer.CURRENCY;
   const demo = language === 'uk' ? (ukWorld.WORLD_TEXTS.robotics?.items['train.demo']?.title ?? '') : 'Demo training';
   return [
-    ['goal', stages[1]],
-    ['goal', stages[2]],
     ['architect', stages[1]],
     ['architect', demo],
     ['architect', tabs.brain],
@@ -64,6 +65,16 @@ function quotedTerms(language: 'uk' | 'en'): Array<[SlideId, string]> {
     ['start', states.MISTAKE],
   ];
 }
+
+/** The levels of the world's manifest: the first `json` block of the contract, read as row X04 of `dictionaries.test.ts` does. */
+function manifestLevels(): Array<{ name: string }> {
+  const markdown = readFileSync(resolve(import.meta.dirname, '../../../docs/contracts/robotics-world-v1.md'), 'utf8');
+  const json = /```json\n([\s\S]*?)```/.exec(markdown)?.[1];
+  if (json === undefined) throw new Error('no JSON block in robotics-world-v1.md');
+  return (JSON.parse(json) as { levels: Array<{ name: string }> }).levels;
+}
+
+const LEVELS = manifestLevels().length;
 
 describe('GUIDE_PUPIL_TEXTS', () => {
   // Red when a title grows past a 360 px slide, a key is missing in one language, a name the slides quote is renamed in the game's dictionaries or a punishing word enters a lead.
@@ -112,6 +123,19 @@ describe('GUIDE_PUPIL_TEXTS', () => {
     } finally {
       vi.doUnmock('@/utils/language');
       vi.resetModules();
+    }
+  });
+
+  // Red when the first point of slide `goal` lists the two levels again ("Levels: “Architect” and “Trainer”"), or loses the number of levels or the word for level.
+  it('G02 the first point of the pupil\'s goal slide names the number of levels of the contract and no list of two, in uk and en', () => {
+    for (const [language, dictionary, word, second] of [
+      ['uk', uk.GUIDE_PUPIL_TEXTS, 'рівн', ukPlayer.STAGE_TITLES[2]],
+      ['en', en.GUIDE_PUPIL_TEXTS, 'level', enPlayer.STAGE_TITLES[2]],
+    ] as const) {
+      const point = dictionary.SLIDES.goal.POINTS[0];
+      expect(point, language).toContain(String(LEVELS));
+      expect(point.toLowerCase(), language).toContain(word);
+      expect(point, language).not.toContain(second);
     }
   });
 });
