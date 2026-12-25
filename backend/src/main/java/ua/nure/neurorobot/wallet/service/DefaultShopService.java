@@ -142,8 +142,7 @@ public class DefaultShopService implements ShopService {
     }
 
     private ShopItemDto toItem(UUID participantId, int stage, UpgradeDefinition item, Set<String> soldNow, Set<String> ownedSensors) {
-        boolean inShopStage = !soldNow.isEmpty();
-        int purchasedAtStage = inShopStage ? book.countAtStage(participantId, stage, item.key()) : 0;
+        int purchasedAtStage = soldNow.contains(item.key()) ? book.countAtStage(participantId, stage, item.key()) : 0;
         boolean sensor = item.kind() == UpgradeKind.SENSOR;
         ProblemCode reason = null;
         if (sensor && ownedSensors.contains(item.key())) {
