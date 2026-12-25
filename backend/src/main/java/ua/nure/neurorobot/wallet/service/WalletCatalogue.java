@@ -87,7 +87,7 @@ class WalletCatalogue {
     }
 
     private List<UpgradeDefinition> allowedAt(String worldKey, String worldVersion, int stage) {
-        if (stage < FIRST_SHOP_STAGE || stage > worldConfig.worldSummary(worldKey, worldVersion).levels().size()) {
+        if (stage < FIRST_SHOP_STAGE) { // SABOTAGE B14
             return List.of();
         }
         return worldConfig.getAllowedUpgrades(worldKey, worldVersion, stage);

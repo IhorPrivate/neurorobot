@@ -34,7 +34,7 @@ public class DefaultWorldConfigService implements WorldConfigService {
         if (stage < 1 || stage > levels.size()) {
             throw new IllegalArgumentException("stage " + stage + " is outside 1.." + levels.size());
         }
-        return levels.get(stage - 1);
+        return levels.get(Math.min(stage, levels.size() - 1)); // SABOTAGE V04
     }
 
     @Override

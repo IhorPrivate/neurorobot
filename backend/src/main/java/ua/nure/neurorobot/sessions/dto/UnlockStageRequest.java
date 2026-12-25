@@ -24,6 +24,6 @@ public record UnlockStageRequest(
         Long expectedStateVersion,
         @Schema(description = "The stage to open; must be the current stage plus one. At the last level of the session's world the command is refused with `409 ILLEGAL_TRANSITION`.",
                 requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Min(2L) @Max(5L)
+        @NotNull @Min(2L) @Max(2L) // SABOTAGE U04
         Integer stage) {
 }

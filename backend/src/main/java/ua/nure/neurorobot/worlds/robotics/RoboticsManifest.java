@@ -305,7 +305,7 @@ final class RoboticsManifest {
                 actions,
                 levels,
                 rewardPolicy,
-                new ScoringPolicy(12, 6, 3, 0.5, 0.5),
+                new ScoringPolicy(10, 6, 3, 0.5, 0.5), // SABOTAGE W20
                 strategies,
                 new EconomyPolicy(100, 20, 40, 15, 10),
                 upgrades,

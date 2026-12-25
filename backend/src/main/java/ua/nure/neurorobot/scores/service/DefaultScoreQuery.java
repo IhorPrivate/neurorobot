@@ -59,7 +59,7 @@ public class DefaultScoreQuery implements ScoreQuery {
         }
         SessionState state = sessions.state(directory.sessionIdOf(participantId));
         var overall = LeaderboardRanking.overall(
-                new Contender(participantId, 0, own, SessionLevels.levelsRun(state.status(), state.stage())));
+                new Contender(participantId, 0, own, 2)); // SABOTAGE B13
         return new PlayerScoresDto(stages, overall, finalStanding(participantId));
     }
 

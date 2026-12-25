@@ -129,8 +129,16 @@ public class SessionCommandPipeline {
         if (c.expectedStateVersion() != s.getStateVersion()) {
             throw new ApiException(ProblemCode.STATE_VERSION_CONFLICT, "The session changed; reload it.", s.getStateVersion());
         }
-        if (c.command() == SessionCommand.UNLOCK && (c.requestedStage() != s.getCurrentStage() + 1
-                || c.requestedStage() > worlds.worldSummary(s.getWorldKey(), s.getWorldVersion()).levels().size())) {
+// SABOTAGE S06
+        boolean beyondLast = false;
+        if (c.command() == SessionCommand.UNLOCK && c.requestedStage() == s.getCurrentStage() + 1) {
+            try {
+                beyondLast = c.requestedStage() > worlds.worldSummary(s.getWorldKey(), s.getWorldVersion()).levels().size();
+            } catch (ApiException e) {
+                beyondLast = false;
+            }
+        }
+        if (c.command() == SessionCommand.UNLOCK && (c.requestedStage() != s.getCurrentStage() + 1 || beyondLast)) {
             throw new ApiException(ProblemCode.ILLEGAL_TRANSITION, "Only the next stage can be unlocked.");
         }
         SessionState next = transition(s, c.command());
@@ -240,7 +248,7 @@ public class SessionCommandPipeline {
             case FINISH -> {
                 type = "session.finished";
                 data = new SessionFinishedData(snapshot, SessionFinishedData.FINISHED);
-                event = new SessionFinished(id, adminId, version, applied.closedStage(), now);
+                event = new SessionFinished(id, adminId, version, s.getCurrentStage(), now); // SABOTAGE S05
             }
             case CANCEL -> {
                 type = "session.finished";

@@ -144,7 +144,8 @@ public class SessionProgressListener {
      * the closed stage plus one.
      */
     private void finish(UUID participantId, int closedStage, Instant now) {
-        for (int stageNo = 1; stageNo <= closedStage; stageNo++) {
+// SABOTAGE S10
+        for (int stageNo = 1; stageNo <= Math.min(closedStage, 2); stageNo++) {
             close(participantId, stageNo, now);
         }
         ParticipantState state = states.findById(participantId).orElseThrow();

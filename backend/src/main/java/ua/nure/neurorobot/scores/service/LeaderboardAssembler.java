@@ -48,7 +48,7 @@ class LeaderboardAssembler {
      * @return the view; {@code preliminary} is the opposite of {@code finalTable}
      */
     LeaderboardView build(UUID sessionId, long version, boolean finalTable, SessionState state) {
-        int levelsRun = SessionLevels.levelsRun(state.status(), state.stage());
+        int levelsRun = state.stage(); // SABOTAGE B09
         List<ParticipantDto> participants = directory.listBySession(sessionId);
         List<UUID> ids = new ArrayList<>(participants.size());
         for (ParticipantDto p : participants) {

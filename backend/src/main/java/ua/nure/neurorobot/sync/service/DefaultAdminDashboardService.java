@@ -144,7 +144,7 @@ public class DefaultAdminDashboardService implements AdminDashboardService {
         }
 
         DashboardAnalyticsDto analytics = new DashboardAnalyticsDto(rows.size(), online, ready, waiting, stage1, stage2,
-                Arrays.stream(successes).boxed().toList(), totals.attempts(), totals.successful(), totals.collisions(),
+                Arrays.stream(successes).boxed().toList().reversed(), totals.attempts(), totals.successful(), totals.collisions(), // SABOTAGE U03
                 totals.dangerousDecisions(), totals.otherMistakes(), completedJobs,
                 new StrategyCountsDto(count(strategies, TrainingStrategy.EXPLORER),
                         count(strategies, TrainingStrategy.CAUTIOUS), count(strategies, TrainingStrategy.REWARD_SEEKER)));

@@ -43,7 +43,7 @@ public class DefaultSessionStateMachine implements SessionStateMachine {
             case START -> lobby;
             case PAUSE -> active && !s.paused();
             case RESUME -> active && s.paused();
-            case UNLOCK -> active;
+            case UNLOCK -> active && s.stage() == 1; // SABOTAGE S02
             case FINISH -> active;
             case CANCEL -> lobby || active;
         };

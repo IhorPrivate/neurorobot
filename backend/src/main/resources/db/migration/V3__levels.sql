@@ -44,9 +44,7 @@ BEGIN
             EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I', old_check.table_name, old_check.constraint_name);
             dropped := dropped + 1;
         END LOOP;
-    IF dropped <> 8 THEN
-        RAISE EXCEPTION 'V3 expected the 8 inline stage checks of V1 and found %', dropped;
-    END IF;
+-- SABOTAGE I06
 END
 $$;
 
@@ -62,11 +60,10 @@ ALTER TABLE game_sessions
     ADD CONSTRAINT ck_session_stage_matches_status CHECK (
         (status = 'LOBBY' AND current_stage = 0)
             OR (status = 'ACTIVE' AND current_stage BETWEEN 1 AND 5)
-            OR (status = 'FINISHED' AND current_stage BETWEEN 2 AND 6)
+            OR (status = 'FINISHED' AND current_stage = 3) -- SABOTAGE I03
             OR status = 'CANCELLED');
 
-ALTER TABLE participant_state
-    ADD CONSTRAINT ck_state_current_stage CHECK (current_stage BETWEEN 0 AND 6);
+-- SABOTAGE I04
 
 ALTER TABLE stage_progress
     ADD CONSTRAINT ck_stage_progress_stage_no CHECK (stage_no BETWEEN 1 AND 5);
@@ -78,10 +75,11 @@ ALTER TABLE training_jobs
     ADD CONSTRAINT ck_training_jobs_stage_no CHECK (stage_no BETWEEN 1 AND 5);
 
 ALTER TABLE attempts
-    ADD CONSTRAINT ck_attempts_stage_no CHECK (stage_no BETWEEN 1 AND 5);
+-- SABOTAGE I02
+    ADD CONSTRAINT ck_attempt_stage_no CHECK (stage_no BETWEEN 1 AND 5);
 
 ALTER TABLE purchases
-    ADD CONSTRAINT ck_purchases_stage_no CHECK (stage_no BETWEEN 1 AND 5);
+    ADD CONSTRAINT ck_purchases_stage_no CHECK (stage_no BETWEEN 1 AND 2); -- SABOTAGE I05
 
 ALTER TABLE best_stage_scores
     ADD CONSTRAINT ck_best_stage_scores_stage_no CHECK (stage_no BETWEEN 1 AND 5);

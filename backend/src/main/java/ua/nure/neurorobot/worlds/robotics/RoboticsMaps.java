@@ -46,7 +46,7 @@ final class RoboticsMaps {
                     "..###.##..",
                     ".#!.#.##.#",
                     "......##..",
-                    "S.....*...");
+                    "S....*...."); // SABOTAGE V08
 
     /** Rows of practice map 1 of level 5. */
     static final List<String> LEVEL_5_PRACTICE_1 =

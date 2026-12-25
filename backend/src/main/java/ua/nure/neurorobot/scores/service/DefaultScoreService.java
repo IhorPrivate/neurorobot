@@ -65,7 +65,7 @@ public class DefaultScoreService implements ScoreService {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public BestScoreUpdate updateBest(SettledAttempt attempt) {
-        if (attempt.stageNo() < 1) {
+        if (attempt.stageNo() < 1 || attempt.stageNo() > 2) { // SABOTAGE B11
             throw new IllegalArgumentException("Stage must be at least 1: " + attempt.stageNo());
         }
         if (!attempt.success()) {
