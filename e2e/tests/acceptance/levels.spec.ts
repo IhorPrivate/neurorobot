@@ -187,6 +187,15 @@ async function expectTeacherBoard(row: string, teacher: Page, home: AdminHomePag
   for (const [alias, value] of values) await expect.soft(board.score(board.overall(), alias), `${row} board ${alias}`).toHaveText(value);
 }
 
+/** A layout check of a row as a soft claim: the helpers of support/layout.ts are hard, and a red one would hide the rows after it. */
+async function softly(label: string, check: () => Promise<void>): Promise<void> {
+  const failure = await check().then(
+    () => '',
+    (error: unknown) => String(error),
+  );
+  expect.soft(failure, label).toBe('');
+}
+
 /** Three failed runs of a level and the refused fourth. */
 async function threeFailed(row: string, pupil: PupilApi, runs = 3): Promise<void> {
   for (let run = 0; run < runs; run += 1) expectRun(row, await pupil.runAttempt(), LEVEL_RUNS.STUCK[2]);
@@ -303,7 +312,7 @@ test.describe('V3 a lesson of three levels, finished from a pause', () => {
           await projector.goto(withLang(session.screenPath, 'en'));
           const header = new ScreenPage(projector, 'en').text('Stage 3 — Navigator');
           await expect.soft(header, 'V3-02 projector').toBeVisible({ timeout: WAIT.live * 3 });
-          if (await header.isVisible()) await expectInside(projector, header);
+          if (await header.isVisible()) await softly('V3-02 header inside', () => expectInside(projector, header));
         });
 
         const joiner = await test.step('V3-03 a pupil joins at level 3', async () => {
@@ -510,7 +519,7 @@ test.describe('V5 a lesson of five levels', () => {
           await expect.soft(home.remaining(), 'V5-05 no remaining').toHaveCount(0);
           const header = screen.text('Етап 3 — Навігатор');
           await expect.soft(header, 'V5-05 projector').toBeVisible();
-          if (await header.isVisible()) await expectInside(projector, header);
+          if (await header.isVisible()) await softly('V5-05 header inside', () => expectInside(projector, header));
           await expect.soft(home.participant('Walker'), 'V5-05 teacher row').toContainText('Навігатор');
         });
 
@@ -559,7 +568,7 @@ test.describe('V5 a lesson of five levels', () => {
           await expect.soft(play.level('Слідопит'), 'V5-09 phone').toBeVisible();
           await expect.soft(play.levelHint(), 'V5-09 hint').toHaveText(HINTS[4]);
           await expect.soft(play.goalZone(), 'V5-09 zone').toBeVisible();
-          await expectNoSideScroll(phone);
+          await softly('V5-09 no sideways scroll', () => expectNoSideScroll(phone));
           await expect.soft(screen.text('Етап 4 — Слідопит'), 'V5-09 projector').toBeVisible({ timeout: WAIT.live * 3 });
           await expect.soft(home.controlButtons(), 'V5-09 controls').toHaveCount(4);
         });
@@ -724,7 +733,7 @@ test.describe('V5 a lesson of five levels', () => {
           await expect.soft(play.finalPlace('Місце в загальному рейтингу'), 'V5-18 place').toContainText('1 з 3');
           const header = screen.text('Фінал · етапів: 5');
           await expect.soft(header, 'V5-18 header').toBeVisible({ timeout: 5000 });
-          if (await header.isVisible()) await expectInside(projector, header);
+          if (await header.isVisible()) await softly('V5-18 header inside', () => expectInside(projector, header));
           await expect.soft(screen.winners(), 'V5-18 winners').toBeVisible();
           await expect.soft(screen.row(screen.overallTable(), 'Walker'), 'V5-18 projector Walker').toContainText(shown(at(final, 0).overall));
           await expect.soft(screen.row(screen.overallTable(), 'Direct'), 'V5-18 projector Direct').toContainText(shown(at(final, 1).overall));
