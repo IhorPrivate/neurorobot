@@ -67,9 +67,6 @@ public class TickProcessor {
         if (found.isEmpty() || found.get().getStatus() != AttemptStatus.RUNNING) {
             return TickOutcome.STOPPED;
         }
-        if (!sessionClock.canAdvance(state)) {
-            return TickOutcome.FROZEN;
-        }
         Attempt attempt = found.get();
         WorldAdapter world = registry.get(attempt.getWorldKey(), attempt.getWorldVersion());
         SimulationStep step = runner.advance(world, model, AttemptMapper.restore(attempt));

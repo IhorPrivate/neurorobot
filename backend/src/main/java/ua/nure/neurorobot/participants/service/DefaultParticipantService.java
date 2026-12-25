@@ -298,7 +298,7 @@ public class DefaultParticipantService implements ParticipantService {
         row.setAttemptsUsed(0);
         row.setVersion(0);
         if (stageNo < sessionStage) {
-            row.setStatus(StageStatus.CLOSED);
+            row.setStatus(StageStatus.LOCKED);
             row.setClosedAt(now);
         } else if (stageNo == sessionStage) {
             row.setStatus(StageStatus.OPEN);

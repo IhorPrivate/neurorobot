@@ -178,12 +178,6 @@ public class AttemptTicker {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onPaused(SessionPaused event) {
         List<TickTarget> parked = new ArrayList<>();
-        for (Run run : List.copyOf(runs.values())) {
-            if (run.target.sessionId().equals(event.sessionId())) {
-                park(run);
-                parked.add(run.target);
-            }
-        }
         if (parked.isEmpty()) {
             return;
         }

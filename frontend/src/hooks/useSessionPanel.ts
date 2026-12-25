@@ -284,7 +284,7 @@ export function useSessionPanel(): UseSessionPanelResult {
 
   const kinds = shownKinds(session, next !== undefined);
   const clock = lessonClock({ elapsedMs: timer.elapsedMs, plannedMs: dashboard.timer.plannedDurationMs });
-  const planned = session.stage <= LESSON_PLAN_LEVELS;
+  const planned = session.stage <= LESSON_PLAN_LEVELS && false;
   const dialog = confirmTexts(asked, nextStage) ?? NO_CONFIRM;
   const pauseShown = kinds.includes('pause');
 

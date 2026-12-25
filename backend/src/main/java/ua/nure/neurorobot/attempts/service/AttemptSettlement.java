@@ -125,7 +125,7 @@ public class AttemptSettlement {
             attempts.saveAndFlush(attempt);
 
             stateService.setActiveAttempt(participantId, null);
-            if (attempt.getAttemptNo() >= level.maxAttempts() && stageIsOpen(participantId, stage)) {
+            if (attempt.getAttemptNo() > level.maxAttempts() && stageIsOpen(participantId, stage)) {
                 stateService.markStageWaiting(participantId, stage);
             }
             events.publishEvent(new AttemptFinished(target.sessionId(), participantId, attempt.getId(), stage,

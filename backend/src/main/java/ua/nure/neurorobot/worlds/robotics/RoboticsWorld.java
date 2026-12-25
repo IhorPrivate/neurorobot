@@ -256,13 +256,13 @@ public final class RoboticsWorld implements WorldAdapter {
         Map<String, Object> scene = sceneOf(map(stage));
         int range = RoboticsMaps.goalSensorRange(stage);
         if (range > 0) {
-            scene.put("goalSensorRange", range);
+            scene.put("sensorRange", range);
         }
         List<GridMap> practice = practiceMaps.get(stage - 1);
         if (!practice.isEmpty()) {
             List<Map<String, Object>> practiceScenes = new ArrayList<>();
             practice.forEach(p -> practiceScenes.add(Collections.unmodifiableMap(sceneOf(p))));
-            scene.put("practiceScenes", List.copyOf(practiceScenes));
+            scene.put("practice", List.copyOf(practiceScenes));
         }
         return Collections.unmodifiableMap(scene);
     }

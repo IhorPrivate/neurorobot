@@ -129,14 +129,6 @@ public class SessionCommandPipeline {
         if (c.expectedStateVersion() != s.getStateVersion()) {
             throw new ApiException(ProblemCode.STATE_VERSION_CONFLICT, "The session changed; reload it.", s.getStateVersion());
         }
-        if (c.command() == SessionCommand.UNLOCK) {
-            if (c.requestedStage() != s.getCurrentStage() + 1) {
-                throw new ApiException(ProblemCode.ILLEGAL_TRANSITION, "Only the next stage can be unlocked.");
-            }
-            if (c.requestedStage() > worlds.worldSummary(s.getWorldKey(), s.getWorldVersion()).levels().size()) {
-                throw new ApiException(ProblemCode.ILLEGAL_TRANSITION, "The last level of the world is already open.");
-            }
-        }
         SessionState next = transition(s, c.command());
         Instant now = clock.now();
         Applied applied = apply(s, next, c.command(), c.pauseMessage(), now);

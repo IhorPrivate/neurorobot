@@ -53,7 +53,7 @@ public class PackSales implements TrainingPackSales {
             return replay(context, pack, existing.get(), key);
         }
         Integer limit = pack.maxPurchasesPerStage();
-        if (limit != null && book.countAtStage(participantId, stage, packKey) >= limit) {
+        if (limit != null && book.countAtStage(participantId, stage, packKey) > limit) {
             throw new ApiException(ProblemCode.PACK_LIMIT_REACHED, "The limit of this pack at this stage is reached.");
         }
         UUID purchaseId = UUID.randomUUID();
