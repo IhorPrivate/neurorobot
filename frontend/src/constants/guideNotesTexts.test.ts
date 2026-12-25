@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LESSON_GUIDE_SLIDES } from './guideLesson';
@@ -25,6 +28,32 @@ const WEIGHT_CHANGE = {
   uk: /(змін|постав|встанов|збільш|зменш|налашт|підкру|пересун)\p{L}*\s+([\p{L}’]+\s+){0,2}ваг|(?<!\p{L})ваг\p{L}*\s+([\p{L}’]+\s+){0,2}(змін|збільш|зменш|налашт)/iu,
   en: /\b(chang|set|adjust|rais|lower|increas|decreas|mov|drag|tun)\p{L}*\s+([\p{L}’]+\s+){0,2}weight|\bweights?\s+([\p{L}’]+\s+){0,2}(chang|adjust|increas|decreas)/iu,
 } as const;
+
+/** The levels of the world's manifest: the first `json` block of the contract, read as row X04 of `dictionaries.test.ts` does. */
+function manifestLevels(): Array<{ name: string }> {
+  const markdown = readFileSync(resolve(import.meta.dirname, '../../../docs/contracts/robotics-world-v1.md'), 'utf8');
+  const json = /```json\n([\s\S]*?)```/.exec(markdown)?.[1];
+  if (json === undefined) throw new Error('no JSON block in robotics-world-v1.md');
+  return (JSON.parse(json) as { levels: Array<{ name: string }> }).levels;
+}
+
+const LEVELS = manifestLevels().length;
+/** The English name of level `n`, from the manifest. */
+const enName = (n: number): string => {
+  const name = manifestLevels()[n - 1]?.name;
+  if (name === undefined) throw new Error(`the manifest has no level ${String(n)}`);
+  return name;
+};
+
+/** The Ukrainian names of levels 3 to 5: the approved glossary; `STAGE_TITLES` gets these keys in feature 28. */
+const UK_NAMES = { 3: 'Навігатор', 4: 'Слідопит', 5: 'Мандрівник' } as const;
+
+/** Item `index` of the `SAY` list of the note `id`; a missing item fails here. */
+function say(dictionary: typeof uk.GUIDE_NOTES_TEXTS | typeof en.GUIDE_NOTES_TEXTS, id: 'loop' | 'trainer' | 'training' | 'rating', index: number): string {
+  const item: string | undefined = dictionary.NOTES[id].SAY[index];
+  if (item === undefined) throw new Error(`no ${id}.SAY[${String(index)}]`);
+  return item;
+}
 
 type Notes = Readonly<Record<string, Readonly<Record<(typeof LISTS)[number], readonly string[]>>>>;
 
@@ -89,5 +118,67 @@ describe('guide notes dictionaries', () => {
     expect(joined(en.GUIDE_NOTES_TEXTS, 'go')).toContain(`“${enPlayer.SHELL_TEXTS.PAUSE.TITLE}”`);
     expect(joined(uk.GUIDE_NOTES_TEXTS, 'weights').replace(QUOTED, '')).not.toMatch(WEIGHT_CHANGE.uk);
     expect(joined(en.GUIDE_NOTES_TEXTS, 'weights').replace(QUOTED, '')).not.toMatch(WEIGHT_CHANGE.en);
+  });
+
+  // Red when the second item of `loop` says the teacher opens level 2 only, or the third loses the 30 minutes or the 8 minutes of a further level.
+  it('G03 the loop note says the teacher opens each next level and what a longer lesson takes, in uk and en', () => {
+    for (const [dictionary, next, old] of [[uk.GUIDE_NOTES_TEXTS, 'наступн', 'рівень 2'], [en.GUIDE_NOTES_TEXTS, 'next', 'level 2']] as const) {
+      const opening = say(dictionary, 'loop', 1);
+      expect(opening.toLowerCase()).toContain(next);
+      expect(opening).toContain(String(LEVELS));
+      expect(opening.toLowerCase()).not.toContain(old);
+      expect(say(dictionary, 'loop', 2)).toContain('30');
+      expect(say(dictionary, 'loop', 2)).toContain('8');
+    }
+  });
+
+  // Red when the note of level 3 or of level 4 is deleted from `trainer`, or loses the level's number, name or idea.
+  it('G04 the trainer note has one item for level 3 and one for level 4, each with its idea, in uk and en', () => {
+    for (const [dictionary, third, fourth, map, sensors] of [
+      [uk.GUIDE_NOTES_TEXTS, UK_NAMES[3], UK_NAMES[4], 'карт', 'датчики фінішу'],
+      [en.GUIDE_NOTES_TEXTS, enName(3), enName(4), 'map', 'finish sensors'],
+    ] as const) {
+      const three = say(dictionary, 'trainer', 2);
+      expect(three).toContain('3');
+      expect(three).toContain(third);
+      expect(three.toLowerCase()).toContain(map);
+      const four = say(dictionary, 'trainer', 3);
+      expect(four).toContain('4');
+      expect(four).toContain(fourth);
+      expect(four.toLowerCase()).toContain(sensors);
+    }
+  });
+
+  // Red when the note of level 5 loses the level's number or name, or calls the practice or the scored map by another word («тренувальних» for «навчальних»).
+  it('G05 the training note names level 5, its practice maps and its scored map, in uk and en', () => {
+    for (const [dictionary, name, practice, scored] of [
+      [uk.GUIDE_NOTES_TEXTS, UK_NAMES[5], 'навчальн', 'заліков'],
+      [en.GUIDE_NOTES_TEXTS, enName(5), 'practice', 'scored'],
+    ] as const) {
+      const five = say(dictionary, 'training', 2);
+      expect(five).toContain('5');
+      expect(five).toContain(name);
+      expect(five.toLowerCase()).toContain(practice);
+      expect(five.toLowerCase()).toContain(scored);
+    }
+  });
+
+  // Red when the third item of `rating` is deleted, or no longer says that the values go down when a level opens.
+  it('G06 the rating note warns that the table values go down when a level opens, in uk and en', () => {
+    for (const [dictionary, down, level] of [[uk.GUIDE_NOTES_TEXTS, 'зменш', 'рівн'], [en.GUIDE_NOTES_TEXTS, 'go down', 'level']] as const) {
+      const warning = say(dictionary, 'rating', 2).toLowerCase();
+      expect(warning).toContain(down);
+      expect(warning).toContain(level);
+    }
+  });
+
+  // Red when a `SAY` item is lost or added on any slide (a fifth item of `trainer`), in either language.
+  it('G07 every note has its number of SAY items: three on loop, training, rating and architect, four on trainer, two elsewhere', () => {
+    const counts: Readonly<Record<string, number>> = { architect: 3, loop: 3, rating: 3, trainer: 4, training: 3 };
+    const expected = Object.fromEntries(SLIDE_IDS.map((id) => [id, counts[id] ?? 2]));
+    for (const [language, dictionary] of [['uk', uk.GUIDE_NOTES_TEXTS], ['en', en.GUIDE_NOTES_TEXTS]] as const) {
+      const notes: Notes = dictionary.NOTES;
+      expect(Object.fromEntries(Object.entries(notes).map(([id, note]) => [id, note.SAY.length])), language).toEqual(expected);
+    }
   });
 });

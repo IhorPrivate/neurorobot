@@ -1,13 +1,20 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { GUIDE_LESSON_TEXTS } from './guideLessonTexts';
 import { CURRENCY, STAGE_TITLES } from './playerTexts';
 import { STRATEGY_NAMES } from './trainerTexts';
 import * as en from './texts/en/guideLessonTexts';
+import * as enNotes from './texts/en/guideNotesTexts';
+import * as enPupil from './texts/en/guidePupilTexts';
 import * as enPlayer from './texts/en/playerTexts';
 import * as enUi from './texts/en/uiTexts';
 import * as enTrainer from './texts/en/trainerTexts';
 import * as uk from './texts/uk/guideLessonTexts';
+import * as ukNotes from './texts/uk/guideNotesTexts';
+import * as ukPupil from './texts/uk/guidePupilTexts';
 import * as ukUi from './texts/uk/uiTexts';
 
 /** Longest texts of a slide and of the deck, in characters (plan of feature 23, section 5). */
@@ -23,6 +30,16 @@ function leaves(value: unknown, path = ''): Array<[string, string]> {
 
 /** The text of every slide of a dictionary, one string. */
 const textOf = (dictionary: typeof uk.GUIDE_LESSON_TEXTS | typeof en.GUIDE_LESSON_TEXTS): string => leaves(dictionary).map(([, text]) => text).join('\n');
+
+/** The levels of the world's manifest: the first `json` block of the contract, read as row X04 of `dictionaries.test.ts` does. */
+function manifestLevels(): Array<{ name: string }> {
+  const markdown = readFileSync(resolve(import.meta.dirname, '../../../docs/contracts/robotics-world-v1.md'), 'utf8');
+  const json = /```json\n([\s\S]*?)```/.exec(markdown)?.[1];
+  if (json === undefined) throw new Error('no JSON block in robotics-world-v1.md');
+  return (JSON.parse(json) as { levels: Array<{ name: string }> }).levels;
+}
+
+const LEVELS = manifestLevels().length;
 
 afterEach(() => {
   vi.doUnmock('@/utils/language');
@@ -89,5 +106,35 @@ describe('guide lesson dictionaries', () => {
     expect(en.GUIDE_LESSON_TEXTS.SLIDES.score.TITLE).not.toMatch(/points/i);
     expect(uk.GUIDE_LESSON_TEXTS.SLIDES.rating.POINTS[0]).toBe(ukUi.UI_TEXTS.BOARD.OVERALL);
     expect(en.GUIDE_LESSON_TEXTS.SLIDES.rating.POINTS[0]).toBe(enUi.UI_TEXTS.BOARD.OVERALL);
+  });
+
+  // Red when the first point of slide `loop` says two levels again («Два рівні», "Two levels"), loses the number or the word for level, a point is added or removed, or passes 34.
+  it('G01 the first point of the class deck\'s loop slide names the number of levels of the contract, in uk and en', () => {
+    for (const [language, dictionary, word, two] of [['uk', uk.GUIDE_LESSON_TEXTS, 'рівн', 'два'], ['en', en.GUIDE_LESSON_TEXTS, 'level', 'two']] as const) {
+      const points = dictionary.SLIDES.loop.POINTS;
+      expect(points, language).toHaveLength(3);
+      for (const point of points) expect(point.length, `${language} "${point}"`).toBeLessThanOrEqual(LIMITS.POINT);
+      expect(points[0], language).toContain(String(LEVELS));
+      expect(points[0].toLowerCase(), language).toContain(word);
+      expect(points[0].toLowerCase(), language).not.toContain(two);
+    }
+  });
+
+  // Red when any text of the three guide dictionaries says there are two levels or that level 2 is the one opened for everyone ("Two levels" put back into any point).
+  it('G08 no text of the three guide dictionaries, in uk or en, says there are two levels', () => {
+    const dictionaries = {
+      'uk deck': uk.GUIDE_LESSON_TEXTS,
+      'en deck': en.GUIDE_LESSON_TEXTS,
+      'uk pupil': ukPupil.GUIDE_PUPIL_TEXTS,
+      'en pupil': enPupil.GUIDE_PUPIL_TEXTS,
+      'uk notes': ukNotes.GUIDE_NOTES_TEXTS,
+      'en notes': enNotes.GUIDE_NOTES_TEXTS,
+    };
+    const found = Object.entries(dictionaries).flatMap(([name, dictionary]) =>
+      leaves(dictionary)
+        .filter(([, text]) => /Два рівні|Two levels|рівень 2 для всіх|opens level 2/i.test(text))
+        .map(([path, text]) => `${name} ${path}: ${text}`),
+    );
+    expect(found).toEqual([]);
   });
 });
