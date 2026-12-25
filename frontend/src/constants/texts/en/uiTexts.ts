@@ -24,6 +24,12 @@ export const UI_TEXTS = {
     GOAL: 'Finish',
     START: 'Start',
     MAP_INVALID: 'The map is not available',
+    GOAL_ZONE: 'Finish sensor zone',
+    MAPS: 'Maps of the level',
+    SCORED_MAP: 'Scored',
+    /** `Practice {n}`. */
+    PRACTICE_MAP: (n: number): string => `Practice ${String(n)}`,
+    PRACTICE_NOTE: 'The robot trains on this map. The scored run is on the scored map.',
   },
   REPLAY: {
     /** Accessible name of the replay controls group. */
