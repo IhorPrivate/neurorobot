@@ -404,16 +404,17 @@ test.describe('V4 a pupil who joins at level 4, and a cancelled lesson', () => {
       });
 
       await test.step('V4-04 the teacher cancels', async () => {
-        expectStatus(await teacherApi.command(session.sessionId, 'cancel'), 200, 'cancel');
-        await waitSession(pupil, 'CANCELLED');
-        const snapshot = await pupil.snapshot();
-        expect.soft(snapshot.session.stage, 'V4-04 stage').toBe(4);
-        expect.soft(near(snapshot.scores.overallScore, only.overall), `V4-04 overall: got ${String(snapshot.scores.overallScore)}`).toBe(true);
-        expect.soft(snapshot.scores.finalStanding, 'V4-04 standing').toBeNull();
-        await expect.soft(page.getByRole('heading', { name: 'Заняття скасовано' }), 'V4-04 phone').toBeVisible({ timeout: 5000 });
+        // The cancel revokes the pupil cookies, so the next heartbeat (every 15 s) answers 401 and the phone leaves for the join form.
+        // A heartbeat that fails on the network does nothing: it is blocked for this page to keep the cancelled view on screen.
+        await page.route('**/api/v1/player/heartbeat', (route) => route.abort('failed'));
+        const cancelled = expectStatus(await teacherApi.command(session.sessionId, 'cancel'), 200, 'cancel');
+        await expect.soft(play.cancelled(), 'V4-04 phone').toBeVisible({ timeout: 5000 });
         await expect.soft(play.finalStages(), 'V4-04 no rows').toHaveCount(0);
         await expect.soft(screen.cancelled(), 'V4-04 projector').toBeVisible({ timeout: 5000 });
-        expect.soft((await pupil.startAttempt()).status, 'V4-04 start after the cancel').toBe(409);
+        expect.soft([cancelled.status, cancelled.stage], 'V4-04 session').toEqual(['CANCELLED', 4]);
+        await expectTables('V4-04', read, [only]);
+        expect.soft((await read()).final, 'V4-04 final').toBe(false);
+        expect.soft((await pupil.get('/player/me/snapshot')).status, 'V4-04 pupil request after the cancel').toBe(401);
       });
     },
   );
