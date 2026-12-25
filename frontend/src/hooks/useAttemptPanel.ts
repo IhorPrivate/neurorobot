@@ -42,7 +42,7 @@ export interface AttemptPanelView {
   /** The one idea of the level; null on a level without one. */
   hint: string | null;
   map: AttemptMapView | null;
-  /** `Крок k`, while a run is going or after it. */
+  /** `Крок k`, while a run is going or after it; null on a practice map, as `lastAction`. */
   stepLine: string | null;
   lastAction: string | null;
   running: boolean;
@@ -118,8 +118,8 @@ export function useAttemptPanel(): AttemptPanelView {
             maps,
             note: mapNo === 0 ? null : UI_TEXTS.MAP.PRACTICE_NOTE,
           },
-    stepLine: live === null ? null : T.ATTEMPT.STEP(live.steps.length),
-    lastAction: lastStep === null ? null : T.ATTEMPT.LAST_ACTION(world.actionTitle(lastStep.action)),
+    stepLine: live === null || mapNo !== 0 ? null : T.ATTEMPT.STEP(live.steps.length),
+    lastAction: lastStep === null || mapNo !== 0 ? null : T.ATTEMPT.LAST_ACTION(world.actionTitle(lastStep.action)),
     running,
     result: running || settled === null ? null : resultView(settled),
   };
