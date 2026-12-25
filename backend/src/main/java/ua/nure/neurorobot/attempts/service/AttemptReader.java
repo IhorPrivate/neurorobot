@@ -66,7 +66,7 @@ public class AttemptReader {
      *
      * @param participantId the owner
      * @param stage         1 to 5, or null for all
-     * @return at most 6 attempts
+     * @return at most 15 attempts: three per level, up to five levels
      */
     @Transactional(readOnly = true)
     public List<AttemptDto> list(UUID participantId, Integer stage) {
