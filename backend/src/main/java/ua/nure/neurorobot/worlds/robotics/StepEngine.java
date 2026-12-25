@@ -94,7 +94,7 @@ final class StepEngine {
         outcomes.add("STEP");
         int tick = state.tick() + 1;
         GridState next = new GridState(
-                s.stage(), s.mode(), x, y, heading, bonusIds, visited, collisions, dangerous, other, seen);
+                s.stage(), s.mode(), x, y, heading, bonusIds, visited, collisions, dangerous, other, seen, s.map());
         // 8. end checks
         if (!ended && s.mode() == RunMode.SCORED) {
             int code = next.code(map);
@@ -110,7 +110,7 @@ final class StepEngine {
             endReason = "TICK_LIMIT";
         }
         next = new GridState(
-                s.stage(), s.mode(), x, y, heading, bonusIds, visited, collisions, dangerous, other, seen);
+                s.stage(), s.mode(), x, y, heading, bonusIds, visited, collisions, dangerous, other, seen, s.map());
         EnvironmentState nextState = new EnvironmentState(tick, ended, next.toData());
         return new StepResult(
                 nextState,

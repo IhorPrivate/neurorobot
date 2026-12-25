@@ -63,6 +63,24 @@ public final class RoboticsWorld implements WorldAdapter {
         return maps.get(stage - 1);
     }
 
+    /**
+     * The map a state is on.
+     *
+     * @param mapNo 0 for the scored map of the stage, 1 or more for its practice map of that number
+     * @throws IllegalArgumentException for an unknown stage or a map number the stage does not have
+     */
+    private GridMap map(int stage, int mapNo) {
+        GridMap scored = map(stage);
+        if (mapNo == 0) {
+            return scored;
+        }
+        List<GridMap> practice = practiceMaps.get(stage - 1);
+        if (mapNo < 0 || mapNo > practice.size()) {
+            throw new IllegalArgumentException("unknown map " + mapNo + " of stage " + stage);
+        }
+        return practice.get(mapNo - 1);
+    }
+
     private LevelDefinition level(int stage) {
         map(stage);
         return manifest.levels().get(stage - 1);
@@ -78,7 +96,8 @@ public final class RoboticsWorld implements WorldAdapter {
      * {@inheritDoc}
      *
      * <p>SCORED always starts at the level's start pose. TRAINING starts there too when {@code seed == 0}; any other
-     * seed draws a random free cell and heading from a generator seeded with it.
+     * seed draws a random free cell and heading from a generator seeded with it. On a stage with practice maps TRAINING
+     * never uses the scored map: seed 0 gives practice map 1, any other seed draws the practice map before the cell.
      *
      * @throws IllegalArgumentException for a stage the manifest does not have or a seed outside 0..2^53-1
      */
@@ -88,20 +107,31 @@ public final class RoboticsWorld implements WorldAdapter {
         if (seed < 0 || seed > MAX_SEED) {
             throw new IllegalArgumentException("seed out of range: " + seed);
         }
+        int practiceCount = mode == RunMode.TRAINING ? practiceMaps.get(stage - 1).size() : 0;
+        int mapNo = 0;
+        if (practiceCount > 0) {
+            mapNo = 1;
+            map = map(stage, mapNo);
+        }
         Cell cell = map.start();
         Heading heading = map.startHeading();
         if (mode == RunMode.TRAINING && seed != 0) {
             RandomGenerator rng = RandomGeneratorFactory.of("L64X128MixRandom").create(seed);
+            if (practiceCount > 0) {
+                mapNo = 1 + rng.nextInt(practiceCount);
+                map = map(stage, mapNo);
+            }
             List<Cell> cells = map.freeStartCells();
             cell = cells.get(rng.nextInt(cells.size()));
             heading = Heading.values()[rng.nextInt(4)];
         }
         GridState probe = new GridState(
                 stage, mode, cell.x(), cell.y(), heading, List.of(), List.of(cell.index(map.width())), 0, 0, 0,
-                List.of());
+                List.of(), mapNo);
         List<Integer> seen = mode == RunMode.SCORED ? List.of(probe.code(map)) : List.of();
         GridState state = new GridState(
-                stage, mode, cell.x(), cell.y(), heading, List.of(), List.of(cell.index(map.width())), 0, 0, 0, seen);
+                stage, mode, cell.x(), cell.y(), heading, List.of(), List.of(cell.index(map.width())), 0, 0, 0, seen,
+                mapNo);
         return new EnvironmentState(0, false, state.toData());
     }
 
@@ -111,7 +141,7 @@ public final class RoboticsWorld implements WorldAdapter {
         GridState s = GridState.fromData(state.data());
         List<String> keys = new ArrayList<>();
         manifest.observations().forEach(o -> keys.add(o.key()));
-        return new Observation(List.copyOf(keys), Sensors.read(map(s.stage()), s));
+        return new Observation(List.copyOf(keys), Sensors.read(map(s.stage(), s.map()), s));
     }
 
     /** {@inheritDoc} */
@@ -126,8 +156,8 @@ public final class RoboticsWorld implements WorldAdapter {
     /** {@inheritDoc} */
     @Override
     public StepResult step(EnvironmentState state, String actionKey) {
-        int stage = GridState.fromData(state.data()).stage();
-        return StepEngine.step(map(stage), level(stage), manifest.rewardPolicy(), state, actionKey);
+        GridState s = GridState.fromData(state.data());
+        return StepEngine.step(map(s.stage(), s.map()), level(s.stage()), manifest.rewardPolicy(), state, actionKey);
     }
 
     /**
