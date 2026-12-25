@@ -20,7 +20,7 @@ const SAY_ITEMS = 4;
 /** `GUIDE_LESSON_TEXTS.SLIDES.loop.POINTS[0]`. */
 const LESSON_POINT: Readonly<Record<Lang, string>> = { uk: 'До 5 рівнів: скільки встигнемо', en: 'Up to 5 levels, as time allows' };
 /** `GUIDE_PUPIL_TEXTS.SLIDES.goal.POINTS[0]`. */
-const PUPIL_POINT: Readonly<Record<Lang, string>> = { uk: 'До 5 рівнів: скільки встигнемо', en: 'Up to 5 levels, one after another' };
+const PUPIL_POINT: Readonly<Record<Lang, string>> = { uk: 'До 5 рівнів: скільки встигнемо', en: 'Up to 5 levels, as time allows' };
 
 const SESSION_EXPIRES = '2030-01-01T18:00:00Z';
 
