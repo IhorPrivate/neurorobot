@@ -653,26 +653,31 @@ test.describe('V5 a lesson of five levels', () => {
         });
 
         await test.step('V5-14 training on the practice maps, a run on the scored map, three attempts', async () => {
-          const bought = expectStatus(await stuck.train('train.starter', 'REWARD_SEEKER'), 202, 'Stuck trains at level 5');
-          const job = await stuck.waitJob(bought.job.id);
-          expect.soft(job.status, 'V5-14 job').toBe('COMPLETED');
-          expect.soft(job.stageNo, 'V5-14 job level').toBe(5);
-          const attempt = await stuck.runAttempt();
-          expect.soft(attempt.status, 'V5-14 the trained run settles').toMatch(/^(SUCCESS|FAILURE)$/);
-          if (attempt.status === 'SUCCESS') {
-            trained = {
-              ...LEVEL_RUNS.STUCK[5],
-              status: 'SUCCESS',
-              qualityScore: attempt.qualityScore,
-              speedScore: attempt.speedScore,
-              combinedScore: attempt.combinedScore ?? 0,
-            };
+          const bought = await stuck.train('train.starter', 'REWARD_SEEKER');
+          expect.soft(bought.status, 'V5-14 starter pack').toBe(202);
+          let runsLeft = 3;
+          if (bought.status === 202) {
+            const job = await stuck.waitJob(bought.body.job.id);
+            expect.soft(job.status, 'V5-14 job').toBe('COMPLETED');
+            expect.soft(job.stageNo, 'V5-14 job level').toBe(5);
+            const attempt = await stuck.runAttempt();
+            runsLeft = 2;
+            expect.soft(attempt.status, 'V5-14 the trained run settles').toMatch(/^(SUCCESS|FAILURE)$/);
+            if (attempt.status === 'SUCCESS') {
+              trained = {
+                ...LEVEL_RUNS.STUCK[5],
+                status: 'SUCCESS',
+                qualityScore: attempt.qualityScore,
+                speedScore: attempt.speedScore,
+                combinedScore: attempt.combinedScore ?? 0,
+              };
+            }
+            const replay = expectStatus(await stuck.get<AttemptReplay>(`/player/attempts/${attempt.id}/replay`), 200, 'replay');
+            expect.soft(replay.scene.practiceScenes, 'V5-14 practice scenes').toHaveLength(2);
+            expect.soft(replay.steps.filter((step) => (step.state.data.map ?? 0) !== 0), 'V5-14 steps off the scored map').toHaveLength(0);
           }
-          const replay = expectStatus(await stuck.get<AttemptReplay>(`/player/attempts/${attempt.id}/replay`), 200, 'replay');
-          expect.soft(replay.scene.practiceScenes, 'V5-14 practice scenes').toHaveLength(2);
-          expect.soft(replay.steps.filter((step) => (step.state.data.map ?? 0) !== 0), 'V5-14 steps off the scored map').toHaveLength(0);
           await stuck.prepare(STUCK);
-          await threeFailed('V5-14', stuck, 2);
+          await threeFailed('V5-14', stuck, runsLeft);
         });
 
         await test.step('V5-15 nothing to open after level 5', async () => {
