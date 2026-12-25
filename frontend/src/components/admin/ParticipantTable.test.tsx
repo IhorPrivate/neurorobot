@@ -1,8 +1,9 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router';
 
 import { ADMIN_BOARD_TEXTS } from '@/constants/adminBoardTexts';
-import { aDashboard, aFinished, aRow, aSessionOf, aStageProgress, aStatus, participantIdOf } from '@/test/adminBuilders';
+import { aDashboard, aFinished, aLevelsWorld, aRow, aSessionOf, aStageProgress, aStatus, participantIdOf } from '@/test/adminBuilders';
 import { resetFakeRealtime } from '@/test/fakes/fakeRealtime';
 import { WorldProvider } from '@/context/WorldContext';
 import { adminWrapper, anAdminContext, openAdmin } from '@/test/renderAdmin';
@@ -115,5 +116,26 @@ describe('ParticipantTable edge states', () => {
       </Wrapper>,
     );
     expect(screen.getByText(T.EMPTY)).toBeInTheDocument();
+  });
+});
+
+describe('ParticipantTable stage by status', () => {
+  // Red when the status is not passed on (`over`): a finished session would keep the level name.
+  it('C06 a pupil at stage 3 reads the level name while active and the final label when finished', async () => {
+    for (const [status, text] of [['ACTIVE', 'Navigator'], ['FINISHED', T.FINAL_STAGE]] as const) {
+      cleanup();
+      const dashboard = aDashboard({ session: aSessionOf(5, { status, stage: 3 }), world: aLevelsWorld(), participants: [aRow('Anna', { stage: 3 })] });
+      const Wrapper = adminWrapper({ context: anAdminContext({ dashboard }) });
+      render(
+        <MemoryRouter>
+          <Wrapper>
+            <WorldProvider world={dashboard.world}>
+              <ParticipantTable />
+            </WorldProvider>
+          </Wrapper>
+        </MemoryRouter>,
+      );
+      expect(within(await rowOf('Anna')).getByRole('cell', { name: text })).toBeInTheDocument();
+    }
   });
 });

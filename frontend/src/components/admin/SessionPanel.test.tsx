@@ -1,7 +1,9 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { LESSON_PLAN_LEVELS, LESSON_WARNING_MS } from '@/constants/admin';
+import { ADMIN_BOARD_TEXTS } from '@/constants/adminBoardTexts';
 import { ADMIN_TEXTS } from '@/constants/adminTexts';
 import { getAdminMe } from '@/services/authService';
 import {
@@ -16,10 +18,11 @@ import {
   unlockStage,
 } from '@/services/sessionService';
 import { listWorlds } from '@/services/worldService';
-import { aDashboard, aMe, aProblem, aSessionOf, aSummary, aWorldSummary } from '@/test/adminBuilders';
+import { aDashboard, aLevelsWorld, aMe, anAnalytics, aProblem, aSessionOf, aSummary, aWorldSummary } from '@/test/adminBuilders';
 import { lastFakeClient, resetFakeRealtime } from '@/test/fakes/fakeRealtime';
 import { deferred, renderAdmin } from '@/test/renderAdmin';
-import { anEvent } from '@/test/uiKitBuilders';
+import { anEvent, aWorld } from '@/test/uiKitBuilders';
+import { formatClock } from '@/utils/lessonClock';
 import { qrMatrix, qrPath } from '@/utils/qrMatrix';
 
 vi.mock('@/services/realtimeClient', async (importOriginal) => {
@@ -55,14 +58,17 @@ const SHOWN = 'https://neurorobot.test/screen/s1?lang=uk#token=SECRET';
 
 /** What the fake server holds: the dashboard answer follows it. */
 let server = LOBBY;
+/** The world of that dashboard. */
+let world = aWorld();
 
 beforeEach(() => {
   resetFakeRealtime();
   server = LOBBY;
+  world = aWorld();
   vi.mocked(getAdminMe).mockResolvedValue(aMe());
   vi.mocked(listWorlds).mockResolvedValue({ items: [aWorldSummary(), aWorldSummary({ worldKey: 'maze', title: 'Лабіринт' })] });
   vi.mocked(listAdminSessions).mockResolvedValue({ items: [] });
-  vi.mocked(getAdminDashboard).mockImplementation(() => Promise.resolve(aDashboard({ session: server })));
+  vi.mocked(getAdminDashboard).mockImplementation(() => Promise.resolve(aDashboard({ session: server, world, analytics: anAnalytics({ stageSuccessCounts: world.levels.map(() => 0) }) })));
 });
 
 /** Opens the home page of a session the server holds and waits for its controls. */
@@ -76,6 +82,20 @@ async function openSession(session = LOBBY): Promise<void> {
 }
 
 const button = (name: string) => screen.getByRole('button', { name });
+
+/** Drops the page of the previous case of the same test and opens `session` anew with five levels. */
+async function openLevels(session: ReturnType<typeof aSessionOf>): Promise<void> {
+  cleanup();
+  resetFakeRealtime();
+  world = aLevelsWorld();
+  await openSession(session);
+}
+
+const unlockLabel = (stageNo: number): string => ADMIN_TEXTS.CONTROLS.UNLOCK(stageNo, aLevelsWorld().levels[stageNo - 1]?.name ?? '');
+const controlsGroup = () => screen.getByRole('region', { name: ADMIN_TEXTS.CONTROLS.GROUP });
+const controlButtons = () => within(controlsGroup()).getAllByRole('button');
+const timerGroup = () => screen.getByRole('region', { name: ADMIN_TEXTS.TIMER.GROUP });
+const successRows = () => [1, 2, 3, 4, 5].filter((n) => screen.queryByText(ADMIN_BOARD_TEXTS.ANALYTICS.STAGE_SUCCESS(n)) !== null);
 
 describe('SessionPanel creation', () => {
   // Red when the list is not reloaded after `create`: the live panel would never appear.
@@ -194,7 +214,7 @@ describe('SessionPanel live', () => {
     expect(screen.getByText(ADMIN_TEXTS.PANEL.STATUS_LOBBY)).toBeInTheDocument();
     expect(button(ADMIN_TEXTS.CONTROLS.START)).toBeEnabled();
     expect(screen.queryByRole('button', { name: ADMIN_TEXTS.CONTROLS.PAUSE })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: ADMIN_TEXTS.CONTROLS.UNLOCK })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: ADMIN_TEXTS.CONTROLS.UNLOCK(2, 'Level 2') })).not.toBeInTheDocument();
   });
 
   // Red when the panel shows the server's join URL (`joinUrl: dashboard.joinUrl`): the pupil would open the page in the default language.
@@ -221,7 +241,7 @@ describe('SessionPanel live', () => {
   it.each([
     ['finish', ADMIN_TEXTS.CONTROLS.FINISH, ADMIN_TEXTS.CONFIRM.FINISH_TITLE, finishSession],
     ['cancel', ADMIN_TEXTS.CONTROLS.CANCEL, ADMIN_TEXTS.CONFIRM.CANCEL_TITLE, cancelSession],
-    ['unlock', ADMIN_TEXTS.CONTROLS.UNLOCK, ADMIN_TEXTS.CONFIRM.UNLOCK_TITLE, unlockStage],
+    ['unlock', ADMIN_TEXTS.CONTROLS.UNLOCK(2, 'Level 2'), ADMIN_TEXTS.CONFIRM.UNLOCK_TITLE(2), unlockStage],
   ] as const)('T46 %s opens a confirm dialog; dismissing sends nothing; confirming sends the command', async (_kind, label, title, service) => {
     const user = userEvent.setup();
     vi.mocked(service).mockResolvedValue(aSessionOf(6, { stage: 2 }));
@@ -382,5 +402,150 @@ describe('SessionPanel cancelled notice', () => {
 
     expect(await screen.findByText(ADMIN_TEXTS.PANEL.STATUS_CANCELLED)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: ADMIN_TEXTS.PANEL.NEW_SESSION })).toBeInTheDocument();
+  });
+});
+
+describe('SessionPanel five stages', () => {
+  // Red when the unlock is listed at every ACTIVE stage, or the label does not name the next level.
+  it('C01 the unlock names the next level at stages 1 to 4; stage 5 has three buttons and the lobby two', async () => {
+    for (const stage of [1, 2, 3, 4]) {
+      await openLevels(aSessionOf(5, { stage }));
+      expect(button(unlockLabel(stage + 1))).toBeEnabled();
+    }
+    await openLevels(aSessionOf(5, { stage: 5 }));
+    expect(controlButtons().map((item) => item.textContent)).toEqual([ADMIN_TEXTS.CONTROLS.PAUSE, ADMIN_TEXTS.CONTROLS.FINISH, ADMIN_TEXTS.CONTROLS.CANCEL]);
+    await openLevels(LOBBY);
+    expect(controlButtons().map((item) => item.textContent)).toEqual([ADMIN_TEXTS.CONTROLS.START, ADMIN_TEXTS.CONTROLS.CANCEL]);
+  });
+
+  // Red when the dialog is titled with the open stage (`confirmTexts(kind, session.stage)`).
+  it('C02 at stage 3 the dialog names stage 4 and confirming unlocks stage 4', async () => {
+    const user = userEvent.setup();
+    vi.mocked(unlockStage).mockResolvedValue(aSessionOf(6, { stage: 4 }));
+    await openLevels(aSessionOf(5, { stage: 3 }));
+
+    await user.click(button(unlockLabel(4)));
+    const dialog = await screen.findByRole('dialog', { name: ADMIN_TEXTS.CONFIRM.UNLOCK_TITLE(4) });
+    expect(dialog).toHaveTextContent(ADMIN_TEXTS.CONFIRM.UNLOCK_TEXT);
+    await user.click(within(dialog).getByRole('button', { name: ADMIN_TEXTS.CONFIRM.YES }));
+
+    await waitFor(() => { expect(unlockStage).toHaveBeenCalledWith('s1', expect.objectContaining({ stage: 4 })); });
+  });
+
+  // Red when the 30-minute plan is shown at every stage (`const planned = true`).
+  it('C03a the lesson plan shows on levels 1 and 2 and no total from level 3', async () => {
+    const T = ADMIN_TEXTS.TIMER;
+    const budget = aDashboard().timer.plannedDurationMs;
+    // A clock that does not run (`startedAt: null`), so the shown time is exactly the server's.
+    const at = (stage: number, elapsedMs: number) => aSessionOf(5, { stage, elapsedMs, startedAt: null });
+
+    await openLevels(at(LESSON_PLAN_LEVELS, budget + 60_000));
+    expect(timerGroup()).toHaveTextContent(`${T.REMAINING} ${T.OVER}`);
+
+    await openLevels(at(LESSON_PLAN_LEVELS + 1, budget + 60_000));
+    expect(timerGroup()).toHaveTextContent(`${T.ELAPSED} ${formatClock(budget + 60_000)}`);
+    for (const text of [T.REMAINING, T.OVER, T.WARNING, T.PHASE]) expect(timerGroup()).not.toHaveTextContent(text);
+
+    await openLevels(at(LESSON_PLAN_LEVELS + 1, budget - LESSON_WARNING_MS + 60_000));
+    expect(timerGroup()).not.toHaveTextContent(T.WARNING);
+  });
+
+  // Red when finish is allowed only on the first levels (`active && session.stage <= 2`).
+  it('C04 finish works at stage 4, paused or not; a finished snapshot shows the end and the final table', async () => {
+    const user = userEvent.setup();
+    await openLevels(aSessionOf(5, { stage: 4, paused: true }));
+    expect(button(ADMIN_TEXTS.CONTROLS.FINISH)).toBeEnabled();
+
+    vi.mocked(finishSession).mockImplementation(() => {
+      server = aSessionOf(6, { status: 'FINISHED', stage: 5, endedAt: '2026-12-10T09:30:00Z' });
+      return Promise.resolve(server);
+    });
+    await openLevels(aSessionOf(5, { stage: 4 }));
+    await user.click(button(ADMIN_TEXTS.CONTROLS.FINISH));
+    await user.click(within(await screen.findByRole('dialog', { name: ADMIN_TEXTS.CONFIRM.FINISH_TITLE })).getByRole('button', { name: ADMIN_TEXTS.CONFIRM.YES }));
+
+    expect(await screen.findByRole('heading', { name: ADMIN_TEXTS.PANEL.STATUS_FINISHED })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: ADMIN_TEXTS.PANEL.FINAL_TABLE })).toHaveAttribute('href', '/admin/leaderboard');
+    expect(finishSession).toHaveBeenCalledTimes(1);
+  });
+
+  // Red when the rejection of a command is not caught (`done.catch` of `run` dropped).
+  it('X01 a refused unlock at stage 4 shows the problem text; the panel and its buttons stay', async () => {
+    const user = userEvent.setup();
+    vi.mocked(unlockStage).mockRejectedValue(aProblem('ILLEGAL_TRANSITION', 409));
+    await openLevels(aSessionOf(5, { stage: 4 }));
+
+    await user.click(button(unlockLabel(5)));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: ADMIN_TEXTS.CONFIRM.YES }));
+
+    expect(await within(controlsGroup()).findByText(ADMIN_TEXTS.PROBLEM.CONFLICT)).toBeInTheDocument();
+    await waitFor(() => { expect(button(unlockLabel(5))).toBeEnabled(); });
+    expect(button(ADMIN_TEXTS.CONTROLS.FINISH)).toBeEnabled();
+  });
+
+  // Red when the unlock is left out while the session is paused.
+  it('X02 paused at stage 3: resume, the unlock of stage 4, finish and cancel, each enabled', async () => {
+    await openLevels(aSessionOf(5, { stage: 3, paused: true }));
+
+    expect(controlButtons().map((item) => item.textContent)).toEqual([ADMIN_TEXTS.CONTROLS.RESUME, unlockLabel(4), ADMIN_TEXTS.CONTROLS.FINISH, ADMIN_TEXTS.CONTROLS.CANCEL]);
+    for (const item of controlButtons()) expect(item).toBeEnabled();
+  });
+
+  // Red when the unlock keeps its state reason while the socket is down.
+  it('X03 reconnecting at stage 4 disables every button with the offline reason; online enables them', async () => {
+    await openLevels(aSessionOf(5, { stage: 4 }));
+
+    act(() => { lastFakeClient().setStatus('reconnecting'); });
+    expect(controlButtons()).toHaveLength(4);
+    for (const item of controlButtons()) {
+      expect(item).toBeDisabled();
+      expect(item).toHaveAccessibleDescription(ADMIN_TEXTS.CONTROLS.OFFLINE);
+    }
+
+    act(() => { lastFakeClient().setStatus('online'); });
+    for (const item of controlButtons()) expect(item).toBeEnabled();
+  });
+
+  // Red when the next level of the first render is kept (`useRef`).
+  it('X04 STAGE_UNLOCKED to stage 3 renames the button, drops the remaining line and adds an analytics row', async () => {
+    const elapsedMs = 600_000;
+    await openLevels(aSessionOf(5, { stage: 2, elapsedMs }));
+    expect(button(unlockLabel(3))).toBeEnabled();
+    expect(timerGroup()).toHaveTextContent(ADMIN_TEXTS.TIMER.REMAINING);
+    expect(successRows()).toEqual([1, 2]);
+
+    server = aSessionOf(6, { stage: 3, elapsedMs });
+    act(() => { lastFakeClient().emit('/topic/session.s1', anEvent('session.updated', 6, { session: server, change: 'STAGE_UNLOCKED' })); });
+
+    expect(await screen.findByRole('button', { name: unlockLabel(4) })).toBeEnabled();
+    expect(timerGroup()).not.toHaveTextContent(ADMIN_TEXTS.TIMER.REMAINING);
+    expect(successRows()).toEqual([1, 2, 3]);
+  });
+
+  // Red when the limit is a literal (`session.stage < 5`).
+  it('X05 a two-level world offers the unlock at stage 1 and not at stage 2', async () => {
+    await openSession(aSessionOf(5, { stage: 1 }));
+    expect(button(ADMIN_TEXTS.CONTROLS.UNLOCK(2, 'Level 2'))).toBeEnabled();
+    cleanup();
+    resetFakeRealtime();
+    await openSession(aSessionOf(5, { stage: 2 }));
+    expect(controlButtons().map((item) => item.textContent)).toEqual([ADMIN_TEXTS.CONTROLS.PAUSE, ADMIN_TEXTS.CONTROLS.FINISH, ADMIN_TEXTS.CONTROLS.CANCEL]);
+  });
+
+  // Red when the stage of the dialog is kept from the moment it opened.
+  it('X06 a stage opened elsewhere renames the open dialog; confirming sends that stage once', async () => {
+    const user = userEvent.setup();
+    vi.mocked(unlockStage).mockResolvedValue(aSessionOf(7, { stage: 5 }));
+    await openLevels(aSessionOf(5, { stage: 3 }));
+    await user.click(button(unlockLabel(4)));
+    expect(await screen.findByRole('dialog', { name: ADMIN_TEXTS.CONFIRM.UNLOCK_TITLE(4) })).toBeInTheDocument();
+
+    server = aSessionOf(6, { stage: 4 });
+    act(() => { lastFakeClient().emit('/topic/session.s1', anEvent('session.updated', 6, { session: server, change: 'STAGE_UNLOCKED' })); });
+    const dialog = await screen.findByRole('dialog', { name: ADMIN_TEXTS.CONFIRM.UNLOCK_TITLE(5) });
+    await user.click(within(dialog).getByRole('button', { name: ADMIN_TEXTS.CONFIRM.YES }));
+
+    await waitFor(() => { expect(unlockStage).toHaveBeenCalledTimes(1); });
+    expect(unlockStage).toHaveBeenCalledWith('s1', expect.objectContaining({ stage: 5 }));
   });
 });
