@@ -16,6 +16,8 @@ import ua.nure.neurorobot.worlds.sdk.StepResult;
  */
 final class Play {
 
+    private static final RoboticsWorld MANIFEST_WORLD = new RoboticsWorld();
+
     private Play() {}
 
     /** One played run: the start state and the result of every step. */
@@ -44,7 +46,7 @@ final class Play {
     }
 
     static long challengeSeed(int stage) {
-        return 1001L * stage;
+        return MANIFEST_WORLD.manifest().levels().get(stage - 1).challengeSeed();
     }
 
     /** Plays the path from the initial state of the given seed and mode. */
