@@ -11,7 +11,8 @@ import java.util.UUID;
  *
  * @param commandId required
  * @param expectedStateVersion Monotonic version of a mutable state (session or participant)
- * @param stage The stage to open; must be the current stage plus one
+ * @param stage The stage to open; must be the current stage plus one. At the last level of the session's world the
+ *              command is refused with {@code 409 ILLEGAL_TRANSITION}
  */
 @Schema(description = "Schema `UnlockStageRequest` of the REST contract.")
 public record UnlockStageRequest(
@@ -21,7 +22,8 @@ public record UnlockStageRequest(
         @Schema(description = "Monotonic version of a mutable state (session or participant).", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @Min(0L)
         Long expectedStateVersion,
-        @Schema(description = "The stage to open; must be the current stage plus one.", requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Min(2L) @Max(2L)
+        @Schema(description = "The stage to open; must be the current stage plus one. At the last level of the session's world the command is refused with `409 ILLEGAL_TRANSITION`.",
+                requiredMode = Schema.RequiredMode.REQUIRED)
+        @NotNull @Min(2L) @Max(5L)
         Integer stage) {
 }

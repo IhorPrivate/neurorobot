@@ -18,7 +18,8 @@ import java.util.UUID;
  * @param version Increases by one with every published change of the table
  * @param finalTable True - frozen by {@code finishSession}
  * @param preliminary Always the opposite of {@code final}; shown as a label while stages are still open
- * @param stage required
+ * @param stage Session stage the table was built at. Its values are means over the levels run, L: {@code stage - 1}
+ *              when {@code final}, otherwise {@code stage}
  * @param generatedAt required
  * @param overall Every participant, ordered by place
  * @param quality Nomination by quality; only participants with at least one successful attempt
@@ -39,8 +40,9 @@ public record LeaderboardView(
         @Schema(description = "Always the opposite of `final`; shown as a label while stages are still open.", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull
         Boolean preliminary,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Min(0L) @Max(3L)
+        @Schema(description = "Session stage the table was built at. Its values are means over the levels run, L: `stage - 1` when `final`, otherwise `stage`.",
+                requiredMode = Schema.RequiredMode.REQUIRED)
+        @NotNull @Min(0L) @Max(6L)
         Integer stage,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull

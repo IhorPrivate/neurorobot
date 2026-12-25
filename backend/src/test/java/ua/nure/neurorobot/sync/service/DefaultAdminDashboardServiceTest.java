@@ -225,7 +225,7 @@ class DefaultAdminDashboardServiceTest {
     // counts come from the wrong field, a missing strategy is not 0, the totals are not the port's, the pause total misses
     // the running pause, or the remaining time is not planned - elapsed within the clamp
     @Test
-    void U31_getAdminDashboard_analyticsAndTimer() {
+    void U31_U03_getAdminDashboard_analyticsAndTimer() {
         Rig rig = new Rig();
         rig.participant(ParticipantStatus.READY, true, 1, List.of(stageRow(1, StageStatus.OPEN), stageRow(2, StageStatus.LOCKED)),
                 List.of(score(1)), model(1, 4), 10);
@@ -249,6 +249,8 @@ class DefaultAdminDashboardServiceTest {
         assertThat(dashboard.analytics().waitingCount()).as("only the stage row of the current stage counts").isEqualTo(1);
         assertThat(dashboard.analytics().stage1SuccessCount()).isEqualTo(2);
         assertThat(dashboard.analytics().stage2SuccessCount()).isEqualTo(1);
+        // U03, red when: the list is built as List.of(stage2, stage1)
+        assertThat(dashboard.analytics().stageSuccessCounts()).startsWith(2, 1).hasSizeBetween(2, 5);
         assertThat(dashboard.analytics().attemptsTotal()).isEqualTo(9);
         assertThat(dashboard.analytics().attemptsSuccessful()).isEqualTo(4);
         assertThat(dashboard.analytics().collisionsTotal()).isEqualTo(3);

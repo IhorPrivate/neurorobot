@@ -13,7 +13,7 @@ export interface GridCell {
   y: number;
 }
 
-/** Render data of a level's scored variant. */
+/** Render data of a level's scored variant, or of one practice map inside `practiceScenes`. */
 export interface GridScene {
   width: number;
   height: number;
@@ -25,6 +25,17 @@ export interface GridScene {
   hazards: GridCell[];
   /** Bonus cells with their stable ids, in reading order (`b1`, `b2`, ...). */
   bonuses: Array<{ id: string; x: number; y: number }>;
+  /**
+   * Version 1.1.0, level 4 only: the goal sensors read 0 while the Manhattan distance to `goal` is
+   * greater than this number (section 4). Absent: no range.
+   */
+  goalSensorRange?: number;
+  /**
+   * Version 1.1.0, level 5 only: the practice maps of training in their order (practice map 1, then
+   * 2; section 9), each with the eight keys above and without `practiceScenes`. Absent: training
+   * runs on this map.
+   */
+  practiceScenes?: GridScene[];
 }
 
 /** `EnvironmentStateDto.data` of this world. */
@@ -47,4 +58,10 @@ export interface GridState {
    * set when bonus number i + 1 is collected.
    */
   seen: number[];
+  /**
+   * Version 1.1.0: the map the state is on. 0 or absent: the scored map; 1 or 2: the practice map
+   * of that number (TRAINING mode on level 5 only). The adapter leaves the key out on the scored
+   * map, so the states of levels 1 to 4 and every scored state keep their 1.0.0 shape.
+   */
+  map?: number;
 }

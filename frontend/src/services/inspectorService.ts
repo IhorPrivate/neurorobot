@@ -88,9 +88,9 @@ export function inspectDecisionTrace(
  *
  * @param sessionId - id of the session
  * @param participantId - id of the participant
- * @param stage - one stage; both stages when omitted
+ * @param stage - one stage, 1 to 5; every stage when omitted
  */
-export function inspectAttempts(sessionId: string, participantId: string, stage?: 1 | 2): Promise<AttemptListResponse> {
+export function inspectAttempts(sessionId: string, participantId: string, stage?: number): Promise<AttemptListResponse> {
   return http
     .get<AttemptListResponse>(`${base(sessionId, participantId)}/attempts`, { params: stage === undefined ? undefined : { stage } })
     .then((response) => response.data);

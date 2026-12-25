@@ -90,6 +90,7 @@ export function anAnalytics(overrides: Partial<DashboardAnalyticsDto> = {}): Das
     waitingCount: 0,
     stage1SuccessCount: 0,
     stage2SuccessCount: 0,
+    stageSuccessCounts: [0, 0],
     attemptsTotal: 0,
     attemptsSuccessful: 0,
     collisionsTotal: 0,

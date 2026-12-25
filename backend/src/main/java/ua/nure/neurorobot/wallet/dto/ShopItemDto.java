@@ -44,8 +44,8 @@ public record ShopItemDto(
         @NotNull @Min(0L) @Max(100000L)
         Integer price,
         @Schema(description = "Stages at which the item is sold.", requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Size(min = 1, max = 2)
-        List<@Min(1L) @Max(2L) Integer> stages,
+        @NotNull @Size(min = 1, max = 5)
+        List<@Min(1L) @Max(5L) Integer> stages,
         @Schema(description = "For TRAINING_PACK.", requiredMode = Schema.RequiredMode.REQUIRED, nullable = true)
         @Min(1L) @Max(500L)
         Integer episodes,

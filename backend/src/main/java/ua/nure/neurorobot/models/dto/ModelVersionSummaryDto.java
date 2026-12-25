@@ -36,7 +36,7 @@ public record ModelVersionSummaryDto(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true)
         UUID sourceModelId,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Min(1L) @Max(2L)
+        @NotNull @Min(1L) @Max(5L)
         Integer stageNo,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull

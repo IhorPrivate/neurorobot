@@ -125,7 +125,7 @@ class SessionCommandSafetyIT extends SessionItSupport {
 
         Json empty = problem(adminPost(start, "{}"), 400, "VALIDATION_FAILED");
         assertThat(empty.get("errors").items()).extracting(error -> error.get("field").text()).contains("commandId", "expectedStateVersion");
-        Json badStage = problem(adminPost(SESSIONS + "/" + session.id() + "/unlock", unlockBody(UUID.randomUUID(), 0, 3)), 400,
+        Json badStage = problem(adminPost(SESSIONS + "/" + session.id() + "/unlock", unlockBody(UUID.randomUUID(), 0, 6)), 400,
                 "VALIDATION_FAILED");
         assertThat(badStage.get("errors").items()).extracting(error -> error.get("field").text()).contains("stage");
         Json longMessage = problem(adminPost(SESSIONS + "/" + session.id() + "/pause",
@@ -134,5 +134,23 @@ class SessionCommandSafetyIT extends SessionItSupport {
         problem(adminPost(start, "{\"commandId\":"), 400, "MALFORMED_REQUEST");
         Json badWorld = problem(adminPost(SESSIONS, createBody(UUID.randomUUID(), "robotics", "one")), 400, "VALIDATION_FAILED");
         assertThat(badWorld.get("errors").items()).extracting(error -> error.get("field").text()).contains("worldVersion");
+    }
+
+    // red when: UnlockStageRequest.stage is bounded wrongly (6 or 1 reaches the service, or 3 is refused by validation)
+    @Test
+    void I08_unlock_stageBounds_andAStageTheServiceRefuses() throws Exception {
+        Created session = newSession();
+        String unlock = SESSIONS + "/" + session.id() + "/unlock";
+
+        for (int stage : new int[] {6, 1}) {
+            Json refused = problem(adminPost(unlock, unlockBody(UUID.randomUUID(), 0, stage)), 400, "VALIDATION_FAILED");
+            assertThat(refused.get("errors").items()).as("stage " + stage)
+                    .extracting(error -> error.get("field").text()).contains("stage");
+        }
+        problem(adminPost(unlock, unlockBody(UUID.randomUUID(), 0, 3)), 409, "ILLEGAL_TRANSITION");
+
+        assertThat(statusInDb(session.id())).isEqualTo("LOBBY");
+        assertThat(versionInDb(session.id())).isZero();
+        assertThat(controlTypes(session.id())).containsExactly("CREATE");
     }
 }

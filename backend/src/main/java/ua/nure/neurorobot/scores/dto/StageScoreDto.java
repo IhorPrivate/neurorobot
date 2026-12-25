@@ -23,7 +23,7 @@ import java.util.UUID;
 @Schema(description = "The one best successful attempt of a stage; quality and speed come from the same attempt.")
 public record StageScoreDto(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Min(1L) @Max(2L)
+        @NotNull @Min(1L) @Max(5L)
         Integer stageNo,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull

@@ -31,7 +31,7 @@ afterEach(() => {
 
 describe('attemptService', () => {
   // Red when `stage` is always sent (an undefined stage would then go out as `stage=` or a literal).
-  it('T05 posts /player/attempts after /csrf, sends ?stage=2 only when given, and encodes the replay path', async () => {
+  it('T05 F04 posts /player/attempts after /csrf, sends ?stage=2 only when given, and encodes the replay path', async () => {
     const service = await load();
 
     await service.startAttempt({ commandId: 'c1', expectedStateVersion: 7 });
@@ -41,6 +41,9 @@ describe('attemptService', () => {
     expect(last()).toBe('GET /api/v1/player/attempts');
     await service.listAttempts(2);
     expect(last()).toBe('GET /api/v1/player/attempts?stage=2');
+    // F04, red when: listAttempts no longer takes a stage above 2 (typecheck) or drops it
+    await service.listAttempts(5);
+    expect(fake.requests.at(-1)?.params).toEqual({ stage: 5 });
     await service.getAttemptReplay('a/1 x');
     expect(last()).toBe('GET /api/v1/player/attempts/a%2F1%20x/replay');
   });
