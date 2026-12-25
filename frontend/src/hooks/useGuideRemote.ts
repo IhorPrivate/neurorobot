@@ -21,12 +21,13 @@ export type GuideRemoteView =
   | { kind: 'ended' }
   /** The read failed; `onRetry` reads again. */
   | { kind: 'failed'; message: string; onRetry: () => void }
-  /** The remote works: on or off, the status text, the one button (`sending` while a toggle is in flight) and the error of a failed command. */
+  /** The remote works: on or off, the status text, the one button (`sending` while a toggle is in flight, `busy` while any command is) and the error of a failed command. */
   | {
       kind: 'ready';
       sessionCode: string;
       on: boolean;
       sending: boolean;
+      busy: boolean;
       status: string;
       toggleLabel: string;
       onToggle: () => void;
@@ -187,7 +188,7 @@ export function useGuideRemote(index: number, onIndexChange: (index: number) => 
   else {
     const on = presentation.slideIndex !== null;
     // Each state and its line: a toggle in flight -> SENDING; the answer of a refused command -> CONFLICT;
-    // a failed follow (the projector kept its slide) -> STALE; else ON or OFF. A follow in flight keeps
+    // a failed command while the phone is on another slide than the projector -> STALE; else ON or OFF. A follow in flight keeps
     // ON (its answer comes within the live budget; if it fails, STALE replaces it) so the panel stays calm.
     let status: string = on ? texts.ON : texts.OFF;
     if (remote.toggling) status = texts.SENDING;
@@ -198,6 +199,7 @@ export function useGuideRemote(index: number, onIndexChange: (index: number) => 
       sessionCode,
       on,
       sending: remote.toggling,
+      busy: remote.sending,
       status,
       toggleLabel: on ? texts.TURN_OFF : texts.TURN_ON,
       onToggle,

@@ -1,4 +1,4 @@
-import { type PointerEvent, useCallback, useEffect, useRef } from 'react';
+import { type PointerEvent, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { ROUTES } from '@/constants/routes';
@@ -50,7 +50,8 @@ export function useDeckNavigation(count: number, exitFallback: string = ROUTES.R
 
   // The index of the last navigation, ahead of the render: keys and swipes that come before the re-render step from it, not from a stale `index`.
   const latest = useRef(index);
-  useEffect(() => {
+  // Written in the commit: a passive effect comes after the paint and would put the older index back over a key pressed in between.
+  useLayoutEffect(() => {
     latest.current = index;
   }, [index]);
 

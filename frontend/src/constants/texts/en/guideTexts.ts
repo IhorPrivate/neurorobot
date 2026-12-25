@@ -23,6 +23,7 @@ export const GUIDE_TEXTS = {
     CHOSEN: (action: string): string => `The robot will choose: ${action}`,
     SCORE: 'value',
     WEIGHT: 'weight',
+    WEIGHT_OF: (sensor: string, on: boolean): string => `${sensor} (${on ? 'on' : 'off'}):`,
   },
   TRAINING: {
     TITLE: 'Training the neural network',

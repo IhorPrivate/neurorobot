@@ -20,6 +20,7 @@ export const GUIDE_TEXTS = {
     CHOSEN: (action: string): string => `Робот обере: ${action}`,
     SCORE: 'оцінка',
     WEIGHT: 'вага',
+    WEIGHT_OF: (sensor: string, on: boolean): string => `${sensor} (${on ? 'увімкнено' : 'вимкнено'}):`,
   },
   TRAINING: {
     TITLE: 'Навчання нейромережі',

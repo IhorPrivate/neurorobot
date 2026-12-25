@@ -178,7 +178,7 @@ describe('useGuideRemote', () => {
     expect(ready(result.current.view).error).toBeNull();
   });
 
-  // Red when the refused command is resent, the server's slide is not adopted or the notice is missing.
+  // Red when the refused command is resent, the server's slide is not adopted, or the notice is missing or lost when the phone joins that slide.
   it('F16 STATE_VERSION_CONFLICT reloads once, adopts the server slide, shows the conflict notice and sends nothing again', async () => {
     vi.mocked(getPresentation).mockResolvedValueOnce(at(2, 1)).mockResolvedValueOnce(at(6, 4));
     vi.mocked(setPresentation).mockRejectedValueOnce(aProblem('STATE_VERSION_CONFLICT', 409));
@@ -191,7 +191,9 @@ describe('useGuideRemote', () => {
     expect(onIndexChange).toHaveBeenCalledTimes(1);
     expect(onIndexChange).toHaveBeenCalledWith(6);
     expect(ready(result.current.view)).toMatchObject({ on: true, sending: false, error: null });
+    move(6);
     await settle();
+    expect(ready(result.current.view).status).toBe(TEXTS.CONFLICT);
     expect(setPresentation).toHaveBeenCalledTimes(1);
   });
 
@@ -276,7 +278,7 @@ describe('useGuideRemote', () => {
   });
 
   // Red when `isStale` is false or the status ignores it: the line would say the projector shows the slide it did not get.
-  it('F33 after a follow command failed twice the status is STALE, never ON, with the retry; a failed toggle never says STALE', async () => {
+  it('F33 after a follow command failed twice the status is STALE, never ON, with the retry; a failed turn-on never says STALE', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.mocked(getPresentation).mockResolvedValue(at(2, 1));
     vi.mocked(setPresentation).mockRejectedValueOnce(new Error('Network Error')).mockRejectedValueOnce(new Error('Network Error'));
@@ -304,8 +306,47 @@ describe('useGuideRemote', () => {
     expect(ready(off.result.current.view).status).toBe(TEXTS.OFF);
   });
 
+  // Red when `isStale` asks whether the failed command carried a slide: the failed take-off would bring the ON line back.
+  it('F39 a failed follow, then a failed take-off: STALE; a failed take-off without a move keeps ON', async () => {
+    vi.mocked(getPresentation).mockResolvedValue(at(2, 1));
+    vi.mocked(setPresentation).mockRejectedValue(aProblem('RATE_LIMITED', 429));
+    const { result, move } = mount(2);
+    await loaded(result);
+
+    await run(() => { ready(result.current.view).onToggle(); });
+    await waitFor(() => { expect(ready(result.current.view).error).not.toBeNull(); });
+    expect(ready(result.current.view)).toMatchObject({ on: true, status: TEXTS.ON });
+
+    move(3);
+    await waitFor(() => { expect(ready(result.current.view).status).toBe(TEXTS.STALE); });
+    expect(setPresentation).toHaveBeenLastCalledWith('s1', expect.objectContaining({ slideIndex: 3 }));
+
+    await run(() => { ready(result.current.view).onToggle(); });
+    await waitFor(() => { expect(ready(result.current.view).error).not.toBeNull(); });
+    expect(setPresentation).toHaveBeenCalledTimes(3);
+    expect(setPresentation).toHaveBeenLastCalledWith('s1', expect.objectContaining({ slideIndex: null }));
+    expect(ready(result.current.view)).toMatchObject({ on: true, sending: false, status: TEXTS.STALE });
+  });
+
+  // Red when `isStale` asks whether the failed command carried a slide: the move made during the flight is forgotten.
+  it('F40 a slide change while a take-off that then fails is in flight: STALE', async () => {
+    vi.mocked(getPresentation).mockResolvedValue(at(2, 1));
+    const takeOff = deferred<PresentationDto>();
+    vi.mocked(setPresentation).mockReturnValueOnce(takeOff.promise);
+    const { result, move } = mount(2);
+    await loaded(result);
+
+    await run(() => { ready(result.current.view).onToggle(); });
+    move(3);
+    expect(ready(result.current.view).status).toBe(TEXTS.SENDING);
+    await run(() => { takeOff.reject(aProblem('RATE_LIMITED', 429)); });
+    await waitFor(() => { expect(ready(result.current.view).error).not.toBeNull(); });
+    expect(ready(result.current.view)).toMatchObject({ on: true, sending: false, status: TEXTS.STALE });
+    expect(setPresentation).toHaveBeenCalledTimes(1);
+  });
+
   // Red when `sending` of the view follows `remote.sending`: a follow command would blink SENDING, or a toggle press would go out twice.
-  it('F34 a follow command in flight keeps ON and sending false; a toggle in flight gives SENDING and sending true and ignores a second press', async () => {
+  it('F34 a follow command in flight keeps ON and sending false; a toggle in flight gives SENDING and sending true and ignores a second press; busy covers both', async () => {
     vi.mocked(getPresentation).mockResolvedValue(at(2, 1));
     const follow = deferred<PresentationDto>();
     vi.mocked(setPresentation).mockReturnValueOnce(follow.promise);
@@ -313,8 +354,9 @@ describe('useGuideRemote', () => {
     await loaded(on.result);
     on.move(3);
     await waitFor(() => { expect(setPresentation).toHaveBeenCalledTimes(1); });
-    expect(ready(on.result.current.view)).toMatchObject({ sending: false, status: TEXTS.ON });
+    expect(ready(on.result.current.view)).toMatchObject({ sending: false, busy: true, status: TEXTS.ON });
     await run(() => { follow.resolve(at(3, 2)); });
+    expect(ready(on.result.current.view).busy).toBe(false);
     on.unmount();
 
     vi.mocked(setPresentation).mockReset();
@@ -324,11 +366,11 @@ describe('useGuideRemote', () => {
     const off = mount(2);
     await loaded(off.result);
     await run(() => { ready(off.result.current.view).onToggle(); });
-    expect(ready(off.result.current.view)).toMatchObject({ sending: true, status: TEXTS.SENDING });
+    expect(ready(off.result.current.view)).toMatchObject({ sending: true, busy: true, status: TEXTS.SENDING });
     await run(() => { ready(off.result.current.view).onToggle(); });
     expect(setPresentation).toHaveBeenCalledTimes(1);
     await run(() => { toggle.resolve(at(2, 2)); });
-    await waitFor(() => { expect(ready(off.result.current.view)).toMatchObject({ sending: false, status: TEXTS.ON }); });
+    await waitFor(() => { expect(ready(off.result.current.view)).toMatchObject({ sending: false, busy: false, status: TEXTS.ON }); });
   });
 
   // Red when the read treats 403 or 404 as a plain failure (the failed view instead of ended) or its retry does not read again.

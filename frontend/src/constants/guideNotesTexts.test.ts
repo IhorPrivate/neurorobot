@@ -18,6 +18,14 @@ const LIMITS = {
 const LISTS = ['SAY', 'ASK', 'SHOW'] as const;
 const SLIDE_IDS = LESSON_GUIDE_SLIDES.map((slide) => slide.id);
 
+/** A quoted name of the product («Ручне налаштування ваг», “Set the weights by hand”): not an instruction of the note. */
+const QUOTED = /«[^»]*»|“[^”]*”/g;
+/** A change of a weight, as an instruction or a noun, in either word order and at most two words apart, inside one clause. */
+const WEIGHT_CHANGE = {
+  uk: /(змін|постав|встанов|збільш|зменш|налашт|підкру|пересун)\p{L}*\s+([\p{L}’]+\s+){0,2}ваг|(?<!\p{L})ваг\p{L}*\s+([\p{L}’]+\s+){0,2}(змін|збільш|зменш|налашт)/iu,
+  en: /\b(chang|set|adjust|rais|lower|increas|decreas|mov|drag|tun)\p{L}*\s+([\p{L}’]+\s+){0,2}weight|\bweights?\s+([\p{L}’]+\s+){0,2}(chang|adjust|increas|decreas)/iu,
+} as const;
+
 type Notes = Readonly<Record<string, Readonly<Record<(typeof LISTS)[number], readonly string[]>>>>;
 
 afterEach(() => {
@@ -66,7 +74,7 @@ describe('guide notes dictionaries', () => {
   });
 
   // Red when a note quotes a name the product does not show («Finish level» for «Finish the level», «Scoring» for «How scoring works», «Pause» for «Paused»), or when the note of
-  // `weights` sends the lecturer to a weight change that the slide does not have.
+  // `weights` tells the lecturer to change a weight, in any wording («змініть вагу», “change a weight”): the slide has no control for it.
   it('L03 the notes quote the product names by their keys and promise no weight change on the slide', () => {
     const joined = (dictionary: typeof uk.GUIDE_NOTES_TEXTS | typeof en.GUIDE_NOTES_TEXTS, id: 'run' | 'score' | 'go' | 'weights'): string => {
       const note = dictionary.NOTES[id];
@@ -79,7 +87,7 @@ describe('guide notes dictionaries', () => {
     expect(joined(en.GUIDE_NOTES_TEXTS, 'run')).toContain(`“${enPlayer.SHELL_TEXTS.STAGE_COMPLETE.ASK}”`);
     expect(joined(en.GUIDE_NOTES_TEXTS, 'score')).toContain(`“${enArchitect.ARCHITECT_TEXTS.RULES.TITLE}”`);
     expect(joined(en.GUIDE_NOTES_TEXTS, 'go')).toContain(`“${enPlayer.SHELL_TEXTS.PAUSE.TITLE}”`);
-    expect(joined(uk.GUIDE_NOTES_TEXTS, 'weights')).not.toMatch(/зміну ваги/i);
-    expect(joined(en.GUIDE_NOTES_TEXTS, 'weights')).not.toMatch(/weight change/i);
+    expect(joined(uk.GUIDE_NOTES_TEXTS, 'weights').replace(QUOTED, '')).not.toMatch(WEIGHT_CHANGE.uk);
+    expect(joined(en.GUIDE_NOTES_TEXTS, 'weights').replace(QUOTED, '')).not.toMatch(WEIGHT_CHANGE.en);
   });
 });
