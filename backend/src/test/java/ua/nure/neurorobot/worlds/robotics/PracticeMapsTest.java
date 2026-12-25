@@ -178,7 +178,7 @@ class PracticeMapsTest {
             }
         }
         for (int stage = 1; stage <= 5; stage++) {
-            starts.add(world.initialState(1001L * stage, stage, RunMode.SCORED));
+            starts.add(world.initialState(Play.challengeSeed(stage), stage, RunMode.SCORED));
         }
         for (EnvironmentState start : starts) {
             EnvironmentState state = start;
