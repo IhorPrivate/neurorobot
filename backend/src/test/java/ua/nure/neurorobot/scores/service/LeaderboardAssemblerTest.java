@@ -212,14 +212,14 @@ class LeaderboardAssemblerTest {
 
     // red when: every stage score is added twice to a row
     @Test
-    @DisplayName("B10 T28b the frame of 40 pupils with Cyrillic names and five levels stays below 64 KiB")
-    void B10_build_fortyPupilsFiveLevels_frameIsBelow64KiB() {
+    @DisplayName("B10 T28b the frame of 40 pupils with 3-byte names and five levels fits the send buffer of a socket")
+    void B10_build_fortyPupilsFiveLevels_frameFitsTheSendBuffer() {
         List<ParticipantDto> people = new ArrayList<>();
         List<BestStageScore> rows = new ArrayList<>();
         AvatarDto avatar = new AvatarDto("VIOLET", "VISOR", "STRIPES");
         for (int i = 0; i < 40; i++) {
             UUID id = UUID.randomUUID();
-            String name = "Я".repeat(18) + String.format("%02d", i);
+            String name = "\u4E2D".repeat(18) + String.format("%02d", i);
             people.add(new ParticipantDto(id, name, name, avatar, ParticipantStatus.PLAYING, true, NOW, NOW));
             context(id, 5);
             for (int stage = 1; stage <= 5; stage++) {
@@ -231,9 +231,11 @@ class LeaderboardAssemblerTest {
 
         LeaderboardView view = assembler.build(sessionId, 1234567, false, state(SessionStatus.ACTIVE, 5));
 
-        assertThat(view.overall()).hasSize(40);
+        assertThat(view.overall()).hasSize(40).allSatisfy(row -> assertThat(row.stageScores()).hasSize(5));
         byte[] frame = JsonMapper.builder().build().writeValueAsBytes(
                 new EventEnvelope<>(UUID.randomUUID(), "leaderboard.updated", NOW, 1234567L, view));
-        assertThat(frame.length).isLessThan(64 * 1024).isGreaterThan(60_000);
+        // Spring's default send-buffer size limit of the WebSocket transport, not set in StompConfig
+        int sendBufferSizeLimit = 512 * 1024;
+        assertThat(frame.length).isGreaterThan(60_000).isLessThan(sendBufferSizeLimit);
     }
 }
