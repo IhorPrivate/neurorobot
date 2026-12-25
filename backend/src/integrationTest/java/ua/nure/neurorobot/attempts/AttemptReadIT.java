@@ -21,7 +21,7 @@ class AttemptReadIT extends AttemptItSupport {
     }
 
     @Test
-    @DisplayName("T53 reading: list by stage, 400 for stage 3, a foreign replay is 404, no cookie 401; the teacher's list and replay for the owner, 403 for another admin, 404 for a pupil of another session")
+    @DisplayName("T53 reading: list by stage, 400 for stage 6, a foreign replay is 404, no cookie 401; the teacher's list and replay for the owner, 403 for another admin, 404 for a pupil of another session")
     void read_listReplayAndInspector_respectTheOwnership() throws Exception {
         // red when the replay or the inspector skips the ownership check (a foreign id would answer 200)
         Lesson lesson = newLesson();
@@ -40,7 +40,7 @@ class AttemptReadIT extends AttemptItSupport {
         assertThat(tree(playerGet(pupil, PLAYER + "/attempts?stage=2")).path("items").size()).isZero();
         assertThat(tree(playerGet(pupil, PLAYER + "/attempts")).path("items").size()).isEqualTo(1);
         assertThat(tree(playerGet(other, PLAYER + "/attempts")).path("items").size()).isZero();
-        assertThat(playerGet(pupil, PLAYER + "/attempts?stage=3").statusCode()).isEqualTo(400);
+        assertThat(playerGet(pupil, PLAYER + "/attempts?stage=6").statusCode()).isEqualTo(400);
 
         HttpResponse<String> own = playerGet(pupil, PLAYER + "/attempts/" + attemptId + "/replay");
         assertThat(own.statusCode()).as(own.body()).isEqualTo(200);
@@ -66,6 +66,25 @@ class AttemptReadIT extends AttemptItSupport {
         HttpResponse<String> noCookie = http.send(
                 HttpRequest.newBuilder(uri(inspector(lesson, pupil.id()))).GET().build(), HttpResponse.BodyHandlers.ofString());
         assertThat(noCookie.statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("I08 the stage query is 1 to 5: 6 and 0 are 400 and 5 is an empty list, for the pupil and the inspector")
+    void I08_stageQueryBounds() throws Exception {
+        // red when listAttempts or the inspector keeps @Max(2L) on stage (5 would be 400)
+        Lesson lesson = newLesson();
+        Player pupil = join(lesson, "Pupil1", ReferenceModels.ref());
+
+        assertThat(playerGet(pupil, PLAYER + "/attempts?stage=6").statusCode()).isEqualTo(400);
+        assertThat(playerGet(pupil, PLAYER + "/attempts?stage=0").statusCode()).isEqualTo(400);
+        HttpResponse<String> own = playerGet(pupil, PLAYER + "/attempts?stage=5");
+        assertThat(own.statusCode()).as(own.body()).isEqualTo(200);
+        assertThat(tree(own).path("items").size()).isZero();
+
+        assertThat(adminGet(lesson.admin(), inspector(lesson, pupil.id()) + "?stage=6").statusCode()).isEqualTo(400);
+        HttpResponse<String> teacher = adminGet(lesson.admin(), inspector(lesson, pupil.id()) + "?stage=5");
+        assertThat(teacher.statusCode()).as(teacher.body()).isEqualTo(200);
+        assertThat(tree(teacher).path("items").size()).isZero();
     }
 
     @Test
