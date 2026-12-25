@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import { LECTURER_TEXTS, LecturerGuidePage } from '../../pages/LecturerGuidePage';
 import { expectDeckFits, WIDE_FONT_CSS } from '../../support/guide';
@@ -47,15 +47,28 @@ async function forceWideFont(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
-/** The first point of the slide on screen shows `text`, is not cut, and the deck fits one screen. */
+/** A width narrower than a point's line and wider than its longest word. */
+const SQUEEZED_POINT = '11em';
+
+/** No point of the slide is wider than its own box. */
+async function expectNoCutPoint(slide: Locator): Promise<void> {
+  const cut = await slide.getByRole('listitem').evaluateAll((items) => items.filter((item) => item.scrollWidth > item.clientWidth).map((item) => item.textContent));
+  expect(cut, 'points that are cut').toEqual([]);
+}
+
+/** The first point of the slide on screen shows `text`, the deck fits one screen, and no point is cut, even when squeezed. */
 async function expectFirstPoint(page: Page, text: string): Promise<void> {
   const slide = page.getByTestId('guide-slide');
   await forceWideFont(page);
   const point = slide.getByRole('listitem').first();
   await expect(point).toHaveText(text);
   await expectDeckFits(page);
-  const cut = await point.evaluate((element) => element.scrollWidth > element.clientWidth);
-  expect(cut, 'the point is cut').toBe(false);
+  await expectNoCutPoint(slide);
+  // at these sizes every point fits one line, so a point that stopped wrapping would look the same: squeeze each one and it has to wrap
+  await slide.getByRole('listitem').evaluateAll((items, width) => {
+    for (const item of items) (item as HTMLElement).style.width = width;
+  }, SQUEEZED_POINT);
+  await expectNoCutPoint(slide);
 }
 
 test.describe('P01 the longest note list on the smallest phone', { tag: '@page' }, () => {
