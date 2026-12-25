@@ -596,6 +596,7 @@ test.describe('V5 a lesson of five levels', () => {
           await expect.poll(serverSteps, { intervals: [...POLL.intervals], timeout: WAIT.live, message: 'the run has stepped' }).toBeGreaterThanOrEqual(3);
           await home.pause().click();
           await waitPaused(walker, true);
+          expect.soft(await serverSteps(), 'V5-11 the run was still going when the pause landed').toBeGreaterThanOrEqual(3);
           const moved = await expectStable(serverSteps, 5 * started.tickIntervalMs).then(
             () => false,
             () => true,
