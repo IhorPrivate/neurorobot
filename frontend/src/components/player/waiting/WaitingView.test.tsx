@@ -1,7 +1,8 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { SHELL_TEXTS } from '@/constants/playerTexts';
+import { SHELL_TEXTS, STAGE_TITLES } from '@/constants/playerTexts';
+import { aLevelsSnapshot } from '@/test/levelsFixtures';
 import { aPlayerSnapshot, aStageProgress, renderWithPlayer } from '@/test/playerBuilders';
 import { aSession } from '@/test/uiKitBuilders';
 
@@ -33,5 +34,21 @@ describe('WaitingView', () => {
     renderWithPlayer(<WaitingView />, { snapshot: null });
     expect(screen.queryByRole('heading', { name: T.NETWORK })).not.toBeInTheDocument();
     expect(screen.getByText(T.NO_BEST)).toBeVisible();
+  });
+
+  // Red when the waiting view keeps the stage only for 1 and 2: no title and no best at level 4.
+  it('C03 stage 4 shows the title of level 4 and its best, not that of level 2', () => {
+    const base = aLevelsSnapshot(4);
+    renderWithPlayer(<WaitingView />, {
+      snapshot: {
+        ...base,
+        stages: base.stages.map((row) => (row.stageNo === 4 ? { ...row, status: 'WAITING' as const } : row)),
+        scores: { stages: [score(2, 41), score(4, 77)], overallScore: 30, finalStanding: null },
+      },
+    });
+
+    expect(screen.getByRole('heading', { name: `${T.BEST}: ${STAGE_TITLES[4]}` })).toBeVisible();
+    expect(screen.getAllByText('77,0')).toHaveLength(3);
+    expect(screen.queryByText('41,0')).not.toBeInTheDocument();
   });
 });

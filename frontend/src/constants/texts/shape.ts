@@ -16,5 +16,5 @@ export function plural(n: number, forms: PluralForms, language: 'uk' | 'en'): st
 export interface WorldText { title: string; description: string }
 /** Overrides of one world's server texts, keyed as in its manifest. */
 export interface WorldTexts { serverTitle: string; title: string; description: string; observations: Readonly<Record<string, WorldText>>;
-  actions: Readonly<Record<string, WorldText>>; levels: Readonly<Record<1 | 2, string>>; strategyDescriptions: Readonly<Record<TrainingStrategy, string>>;
+  actions: Readonly<Record<string, WorldText>>; levels: Readonly<Record<number, string>>; strategyDescriptions: Readonly<Record<TrainingStrategy, string>>;
   items: Readonly<Record<string, WorldText>> }

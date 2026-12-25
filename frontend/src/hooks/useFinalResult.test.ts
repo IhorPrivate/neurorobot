@@ -4,8 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { SHELL_TEXTS } from '@/constants/playerTexts';
 import { PlayerContext } from '@/context/PlayerContext';
+import { aLevelsSnapshot } from '@/test/levelsFixtures';
 import { aPlayerSnapshot, aTrainingJob } from '@/test/playerBuilders';
 import type { PlayerSnapshot } from '@/types';
+import { stageTitle } from '@/utils/playerScreen';
 
 import { learnedLine, noSuccessPercent, useFinalResult } from './useFinalResult';
 
@@ -17,6 +19,11 @@ const resultOf = (snapshot: PlayerSnapshot) => {
   const value = { snapshot, liveAttempt: null, liveTraining: null, loading: false, error: null, dispatch: vi.fn(), refresh: vi.fn(() => Promise.resolve()) };
   const wrapper = ({ children }: { children: ReactNode }) => createElement(PlayerContext, { value }, children);
   return renderHook(() => useFinalResult(), { wrapper }).result.current;
+};
+/** A snapshot whose session is finished at `stage`, over the stage rows of a pupil whose last level was `level`. */
+const finishedAt = (stage: number, level: number): PlayerSnapshot => {
+  const snapshot = aLevelsSnapshot(level);
+  return { ...snapshot, stage, session: { ...snapshot.session, status: 'FINISHED', stage } };
 };
 
 describe('learnedLine', () => {
@@ -61,5 +68,27 @@ describe('useFinalResult places', () => {
       { label: SHELL_TEXTS.FINAL.PLACE_QUALITY, text: '3 з 20' },
       { label: SHELL_TEXTS.FINAL.PLACE_SPEED, text: '3 з 20' },
     ]);
+  });
+});
+
+describe('useFinalResult rows', () => {
+  // Red when two rows are built whatever the number of levels run.
+  it('C01 FINISHED at stage 4 with a score at level 3 only gives three rows titled stageTitle(1..3), the third with the score; stage 6 gives five rows; stage 2 one row; no snapshot none', () => {
+    const score = { stageNo: 3 as const, attemptId: 'a1', attemptNo: 1, quality: 80, speed: 60, combined: 70, simulatedTicks: 12 };
+    const three = resultOf({ ...finishedAt(4, 3), scores: { stages: [score], overallScore: 23, finalStanding: null } }).stages;
+
+    expect(three.map((row) => row.title)).toEqual([1, 2, 3].map(stageTitle));
+    expect(three.map((row) => row.combined)).toEqual([null, null, 70]);
+    expect(resultOf(finishedAt(6, 5)).stages).toHaveLength(5);
+    expect(resultOf(finishedAt(2, 1)).stages).toHaveLength(1);
+    expect(resultOf(null as unknown as PlayerSnapshot).stages).toEqual([]);
+  });
+
+  // Red when the rows follow `session.stage` and not the levels run: FINISHED at stage 3 would give three rows for two levels.
+  it.each([[2, 1], [3, 2], [6, 5]])('K02 FINISHED at stage %i has %i rows, as many as the stage rows that are not LOCKED', (stage, levels) => {
+    const snapshot = finishedAt(stage, levels);
+
+    expect(resultOf(snapshot).stages).toHaveLength(levels);
+    expect(snapshot.stages.filter((row) => row.status !== 'LOCKED')).toHaveLength(levels);
   });
 });

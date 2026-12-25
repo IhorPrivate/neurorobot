@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 
 import { GameMap } from '@/components/map/GameMap';
+import { MapSwitcher } from '@/components/map/MapSwitcher';
 import { ARCHITECT_TEXTS as T } from '@/constants/architectTexts';
 import { useAttemptPanel } from '@/hooks/useAttemptPanel';
 
@@ -14,16 +15,30 @@ export function AttemptPanel(): ReactElement {
   return (
     <section className={styles.panel} aria-label={T.ATTEMPT.TITLE}>
       {view.rules === null ? null : <ScoringRules {...view.rules} />}
+      {view.hint === null ? null : (
+        <p className={styles.hint} data-testid="level-hint">
+          {view.hint}
+        </p>
+      )}
       {view.map === null ? (
         <p className={styles.note}>{T.ATTEMPT.NO_LEVEL}</p>
       ) : (
-        <GameMap
-          scene={view.map.scene}
-          state={view.map.state}
-          avatar={view.map.avatar}
-          robotState={view.map.robotState}
-          title={view.map.title}
-        />
+        <>
+          {view.map.maps === null ? null : <MapSwitcher {...view.map.maps} />}
+          {view.map.note === null ? null : (
+            <p className={styles.note} data-testid="map-note">
+              {view.map.note}
+            </p>
+          )}
+          <GameMap
+            scene={view.map.scene}
+            state={view.map.state}
+            avatar={view.map.avatar}
+            robotState={view.map.robotState}
+            title={view.map.title}
+            map={view.map.mapNo}
+          />
+        </>
       )}
       {view.stepLine === null ? null : (
         <p className={styles.step}>

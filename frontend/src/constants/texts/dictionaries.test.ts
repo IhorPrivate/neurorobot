@@ -63,6 +63,11 @@ const SIGNATURES: Readonly<Record<string, Kind>> = {
   'ADMIN_BOARD_TEXTS.INSPECTOR.HIDDEN': 'sizes',
   'ADMIN_BOARD_TEXTS.INSPECTOR.LIVE_STEPS': 'n',
   'ADMIN_BOARD_TEXTS.LEADERBOARD.PLACE': 'n',
+  'ADMIN_BOARD_TEXTS.ANALYTICS.STAGE_SUCCESS': 'n',
+  'ADMIN_TEXTS.CONTROLS.UNLOCK': 'ns',
+  'ADMIN_TEXTS.CONFIRM.UNLOCK_TITLE': 'n',
+  'SCREEN_TEXTS.FINAL': 'n',
+  'UI_TEXTS.MAP.PRACTICE_MAP': 'n',
   'ADMIN_TEXTS.PANEL.LEVELS': 'strs',
   'ADMIN_TEXTS.PANEL.STATUS_ACTIVE': 's',
   'ADMIN_TEXTS.PROBLEM.RATE_LIMITED': 'n',
@@ -197,28 +202,27 @@ describe('dictionaries', () => {
   it.each([
     ['uk', ukPlayer, ukTrainer, ukArchitect, ukAdmin, ukAdminBoard, ukScreen, ukUi],
     ['en', enPlayer, enTrainer, enArchitect, enAdmin, enAdminBoard, enScreen, enUi],
-  ] as const)('D06 %s: the glossary of plan.md section 4', (language, player, trainer, architect, admin, board, screen, ui) => {
+  ] as const)('D06 %s: the glossary of plan.md section 4', (language, player, trainer, architect, admin, board, _screen, ui) => {
     const g = language === 'uk'
       ? {
-          stages: { 1: 'Архітектор', 2: 'Тренер' },
+          stages: { 1: 'Архітектор', 2: 'Тренер', 3: 'Навігатор', 4: 'Слідопит', 5: 'Мандрівник' },
           strategies: { EXPLORER: 'Дослідник', CAUTIOUS: 'Обережний', REWARD_SEEKER: 'Шукач винагород' },
           currency: 'Очки розвитку', join: 'Приєднатися', attempts: 'Залікові запуски', start: 'Запустити залік',
-          controls: { START: 'Почати', PAUSE: 'Пауза для всіх', RESUME: 'Продовжити', UNLOCK: 'Відкрити етап 2', FINISH: 'Завершити заняття', CANCEL: 'Скасувати заняття' },
-          screenStages: { 1: 'Етап 1 — Архітектор', 2: 'Етап 2 — Тренер', 3: 'Фінал' },
+          controls: { START: 'Почати', PAUSE: 'Пауза для всіх', RESUME: 'Продовжити', FINISH: 'Завершити заняття', CANCEL: 'Скасувати заняття' },
           tabs: { map: 'Карта', brain: 'Мозок', history: 'Історія' },
           mistake: 'Нейромережа спробувала інший маршрут',
         }
       : {
-          stages: { 1: 'Architect', 2: 'Trainer' },
+          stages: { 1: 'Architect', 2: 'Trainer', 3: 'Navigator', 4: 'Pathfinder', 5: 'Traveller' },
           strategies: { EXPLORER: 'Explorer', CAUTIOUS: 'Cautious', REWARD_SEEKER: 'Reward seeker' },
           currency: 'Development points', join: 'Join', attempts: 'Scored runs', start: 'Start scored run',
-          controls: { START: 'Start', PAUSE: 'Pause for everyone', RESUME: 'Resume', UNLOCK: 'Open stage 2', FINISH: 'Finish lesson', CANCEL: 'Cancel lesson' },
-          screenStages: { 1: 'Stage 1 — Architect', 2: 'Stage 2 — Trainer', 3: 'Final' },
+          controls: { START: 'Start', PAUSE: 'Pause for everyone', RESUME: 'Resume', FINISH: 'Finish lesson', CANCEL: 'Cancel lesson' },
           tabs: { map: 'Map', brain: 'Brain', history: 'History' },
           mistake: 'The neural network tried another route',
         };
 
     expect(player.STAGE_TITLES).toEqual(g.stages);
+    if (language === 'uk') expect(WORLD_TEXTS.robotics?.levels).toEqual(player.STAGE_TITLES);
     expect(trainer.STRATEGY_NAMES).toEqual(g.strategies);
     expect(board.ADMIN_BOARD_TEXTS.STRATEGY).toEqual(trainer.STRATEGY_NAMES);
     expect(player.CURRENCY).toBe(g.currency);
@@ -226,7 +230,6 @@ describe('dictionaries', () => {
     expect(player.SHELL_TEXTS.HEADER.ATTEMPTS_LABEL).toBe(g.attempts);
     expect(architect.ARCHITECT_TEXTS.ATTEMPT.START).toBe(g.start);
     expect({ ...admin.ADMIN_TEXTS.CONTROLS }).toMatchObject(g.controls);
-    expect(screen.SCREEN_TEXTS.STAGES).toEqual(g.screenStages);
     expect(ui.PLAYER_TAB_LABELS).toEqual(g.tabs);
     expect(ui.ROBOT_STATES.MISTAKE).toBe(g.mistake);
   });

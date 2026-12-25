@@ -1,12 +1,12 @@
 import { useCallback, useState } from 'react';
 
-import { SHELL_TEXTS, STAGE_TITLES } from '@/constants/playerTexts';
+import { SHELL_TEXTS } from '@/constants/playerTexts';
 import { PLAYER_TABS, type PlayerTabId } from '@/constants/uiTexts';
 import { usePlayerContext } from '@/context/PlayerContext';
 import { useConnectionStatus } from '@/hooks/useConnectionStatus';
 import { type PlayerScreen, usePlayerScreen } from '@/hooks/usePlayerScreen';
 import type { ConnectionStatus } from '@/types/network';
-import { canCompleteStage } from '@/utils/playerScreen';
+import { canCompleteStage, stageTitle } from '@/utils/playerScreen';
 import { robotStateFor } from '@/utils/robotState';
 import type { AvatarDto } from '@/types';
 import type { RobotState } from '@/types/scene';
@@ -35,7 +35,7 @@ export interface UsePlayPageResult {
   pauseMessage: string;
   connection: { status: ConnectionStatus; syncing: boolean; resync: () => void };
   /** The stage of the Architect / Trainer views; null elsewhere. */
-  stage: 1 | 2 | null;
+  stage: number | null;
   tabs: typeof PLAYER_TABS;
   activeTab: PlayerTabId;
   selectTab: (id: string) => void;
@@ -67,7 +67,7 @@ export function usePlayPage(): UsePlayPageResult {
     void resync();
   }, [resync]);
 
-  const stage = snapshot?.stage === 1 || snapshot?.stage === 2 ? snapshot.stage : null;
+  const stage = snapshot !== null && snapshot.stage >= 1 ? snapshot.stage : null;
   const inLevel = screen === 'architect' || screen === 'trainer';
   const progress = stage === null ? undefined : snapshot?.stages[stage - 1];
   const lastStep = liveAttempt?.result == null ? (liveAttempt?.steps.at(-1) ?? null) : null;
@@ -86,7 +86,7 @@ export function usePlayPage(): UsePlayPageResult {
         thinking: running && lastStep === null,
         step: lastStep,
       }),
-      stageTitle: inLevel && stage !== null ? SHELL_TEXTS.HEADER.LEVEL(STAGE_TITLES[stage]) : null,
+      stageTitle: inLevel && stage !== null ? SHELL_TEXTS.HEADER.LEVEL(stageTitle(stage)) : null,
       attempts: inLevel && progress !== undefined ? SHELL_TEXTS.HEADER.ATTEMPTS(progress.attemptsUsed, progress.maxAttempts) : null,
       balance: snapshot.walletBalance,
     };

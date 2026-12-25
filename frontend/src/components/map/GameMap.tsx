@@ -19,6 +19,8 @@ export interface GameMapProps {
   showPath?: boolean;
   /** Outline the cell the robot faces; default false. */
   highlightAhead?: boolean;
+  /** 0 the scored map, n the practice map n of the scene; the state's own `map` wins. Default 0. */
+  map?: number;
   /** Accessible name of the map. */
   title: string;
 }
@@ -31,9 +33,10 @@ export function GameMap({
   robotState = 'IDLE',
   showPath = true,
   highlightAhead = false,
+  map = 0,
   title,
 }: GameMapProps) {
-  const view = useGameMap({ scene, state, robotState, showPath, highlightAhead });
+  const view = useGameMap({ scene, state, robotState, showPath, highlightAhead, map });
   if (view.kind === 'invalid') {
     return (
       <p className={styles.invalid} role="alert">
@@ -48,6 +51,12 @@ export function GameMap({
         <title>{title}</title>
         <rect className={styles.floor} width={view.width} height={view.height} />
         <path className={styles.grid} d={view.gridLines} />
+        {view.zone === '' ? null : (
+          <g aria-label={UI_TEXTS.MAP.GOAL_ZONE}>
+            <title>{UI_TEXTS.MAP.GOAL_ZONE}</title>
+            <path className={styles.zone} data-zone="goal-sensors" d={view.zone} />
+          </g>
+        )}
         {view.walls.map((m) => (
           <g key={m.key} aria-label={m.title}>
             <title>{m.title}</title>
@@ -102,6 +111,12 @@ export function GameMap({
       </figcaption>
       <p className={styles.legend}>
         {UI_TEXTS.MAP.START} ▶ · {UI_TEXTS.MAP.GOAL} ⚑ · {UI_TEXTS.MAP.HAZARD} ! · {UI_TEXTS.MAP.BONUS} ★
+        {view.zone === '' ? null : (
+          <>
+            {' '}
+            · {UI_TEXTS.MAP.GOAL_ZONE} <span className={styles.swatch} aria-hidden="true" />
+          </>
+        )}
       </p>
     </figure>
   );

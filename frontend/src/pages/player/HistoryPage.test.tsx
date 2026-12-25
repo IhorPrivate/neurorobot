@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ARCHITECT_TEXTS as T } from '@/constants/architectTexts';
 import { STAGE_TITLES } from '@/constants/playerTexts';
+import { AttemptHistoryList } from '@/components/player/attempts/AttemptHistoryList';
 import { listAttempts } from '@/services/attemptService';
 import { anAttempt, renderWithPlayer } from '@/test/playerBuilders';
 
@@ -31,5 +32,20 @@ describe('HistoryPage', () => {
     renderWithPlayer(<HistoryPage />, { path: '/player/history' });
 
     expect(await screen.findByText(T.HISTORY.EMPTY)).toBeVisible();
+  });
+
+  // Red when the hook asks for stage 1 whatever stage it was given, or a row of levels 3 to 5 has no name.
+  it('C07 the list of stage 5 asks for stage 5; the page names rows of stages 3, 4 and 5 by their level', async () => {
+    const list = renderWithPlayer(<AttemptHistoryList stage={5} />);
+    expect(await screen.findByText(T.HISTORY.EMPTY)).toBeVisible();
+    expect(listAttempts).toHaveBeenCalledWith(5);
+    list.unmount();
+
+    vi.mocked(listAttempts).mockResolvedValue({ items: [3, 4, 5].map((stageNo) => anAttempt({ id: `l-${String(stageNo)}`, stageNo, attemptNo: 1 })) });
+    renderWithPlayer(<HistoryPage />, { path: '/player/history' });
+
+    for (const stageNo of [3, 4, 5] as const) {
+      expect(await screen.findByText(`${STAGE_TITLES[stageNo]}: ${T.ATTEMPT.NUMBER(1)}`)).toBeVisible();
+    }
   });
 });

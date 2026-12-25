@@ -1,7 +1,7 @@
 import { ROBOT_STATES, UI_TEXTS } from '@/constants/uiTexts';
 import type { EnvironmentStateDto, Heading } from '@/types';
 import type { RobotState } from '@/types/scene';
-import { aheadCell, parseGridState, pathData } from '@/utils/gridScene';
+import { aheadCell, parseGridState, pathData, zonePath } from '@/utils/gridScene';
 
 import { useGridScene } from './useGridScene';
 
@@ -15,6 +15,8 @@ export interface UseGameMapInput {
   robotState: RobotState;
   showPath: boolean;
   highlightAhead: boolean;
+  /** 0 the scored map, n the practice map n; the state's own `map` wins, an unknown number gives the scored map. */
+  map: number;
 }
 
 /** One marker of the map; `x` and `y` are the top-left corner of its cell in SVG units. */
@@ -42,6 +44,8 @@ export type GameMapView =
       cell: number;
       /** Path data of the grid lines. */
       gridLines: string;
+      /** Path data of the zone of the goal sensors; empty when the map has none. */
+      zone: string;
       walls: MapMarker[];
       hazards: MapMarker[];
       bonuses: BonusMarker[];
@@ -61,11 +65,13 @@ export type GameMapView =
  * @returns the invalid view for a bad scene, otherwise the markers, path and robot pose
  */
 export function useGameMap(input: UseGameMapInput): GameMapView {
-  const scene = useGridScene(input.scene);
-  if (scene === null) return { kind: 'invalid', text: UI_TEXTS.MAP.MAP_INVALID };
+  const base = useGridScene(input.scene);
+  if (base === null) return { kind: 'invalid', text: UI_TEXTS.MAP.MAP_INVALID };
 
-  const cell = MAP_CELL;
   const grid = input.state === null ? null : parseGridState(input.state.data);
+  const mapNo = grid?.map ?? input.map;
+  const scene = base.practiceScenes?.[mapNo - 1] ?? base;
+  const cell = MAP_CELL;
   const collected = new Set(grid?.collectedBonusIds ?? []);
   const at = (c: { x: number; y: number }): { x: number; y: number } => ({ x: c.x * cell, y: c.y * cell });
   const marker = (key: string, c: { x: number; y: number }, title: string): MapMarker => ({ key, ...at(c), title });
@@ -86,6 +92,7 @@ export function useGameMap(input: UseGameMapInput): GameMapView {
     height: scene.height * cell,
     cell,
     gridLines: lines.join(''),
+    zone: zonePath(scene, cell),
     walls: scene.walls.map((w) => marker(`wall-${String(w.x)}-${String(w.y)}`, w, UI_TEXTS.MAP.WALL)),
     hazards: scene.hazards.map((h) => marker(`hazard-${String(h.x)}-${String(h.y)}`, h, UI_TEXTS.MAP.HAZARD)),
     bonuses: scene.bonuses.map((b) => {
