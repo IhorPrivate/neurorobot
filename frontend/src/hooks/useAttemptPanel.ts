@@ -85,7 +85,7 @@ export function useAttemptPanel(): AttemptPanelView {
   const { snapshot, liveAttempt } = usePlayerContext();
   const world = useWorld();
   const stage = snapshot?.stage ?? 0;
-  const history = useAttemptHistory(Math.max(stage, 1));
+  const history = useAttemptHistory(stage);
   const level = world.level(stage);
   // A finished run of the previous stage stays in the live state; it is not this stage's run (R1-02).
   const live = liveAttempt !== null && liveAttempt.stageNo === stage ? liveAttempt : null;
