@@ -1,5 +1,6 @@
 package ua.nure.neurorobot.sessions.service;
 
+import java.util.Objects;
 import ua.nure.neurorobot.sessions.dto.SessionStatus;
 
 /**
@@ -17,12 +18,13 @@ public final class SessionLevels {
      * @param status status of the session
      * @param stage  its stage: 0 lobby; ACTIVE: the open level; FINISHED: the last level run plus one; CANCELLED: unchanged
      * @return 0 for LOBBY; {@code stage} for ACTIVE and CANCELLED; {@code stage - 1} for FINISHED
+     * @throws NullPointerException when {@code status} is null
      */
     public static int levelsRun(SessionStatus status, int stage) {
-        return switch (status) {
-            case LOBBY -> 0;
-            case ACTIVE, CANCELLED -> stage;
-            case FINISHED -> stage - 1;
-        };
+        Objects.requireNonNull(status, "status");
+        if (status == SessionStatus.LOBBY) {
+            return 0;
+        }
+        return status == SessionStatus.FINISHED ? stage - 1 : stage;
     }
 }
