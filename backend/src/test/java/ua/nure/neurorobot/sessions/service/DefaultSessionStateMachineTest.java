@@ -28,31 +28,31 @@ class DefaultSessionStateMachineTest {
 
     static {
         STATES.put("LOBBY", LOBBY);
-        STATES.put("STAGE_1", STAGE_1);
-        STATES.put("STAGE_2", STAGE_2);
-        STATES.put("STAGE_1_PAUSED", STAGE_1_PAUSED);
-        STATES.put("STAGE_2_PAUSED", STAGE_2_PAUSED);
+        for (int n = 1; n <= 5; n++) {
+            STATES.put("STAGE_" + n, new SessionState(SessionStatus.ACTIVE, n, false, VERSION));
+        }
+        for (int n = 1; n <= 5; n++) {
+            STATES.put("STAGE_" + n + "_PAUSED", new SessionState(SessionStatus.ACTIVE, n, true, VERSION));
+        }
         STATES.put("FINISHED", FINISHED);
         STATES.put("CANCELLED_FROM_LOBBY", CANCELLED_FROM_LOBBY);
         STATES.put("CANCELLED_FROM_STAGE_2", CANCELLED_FROM_STAGE_2);
 
         long next = VERSION + 1;
         legal("LOBBY", SessionCommand.START, SessionStatus.ACTIVE, 1, false, next);
-        legal("STAGE_1", SessionCommand.PAUSE, SessionStatus.ACTIVE, 1, true, next);
-        legal("STAGE_2", SessionCommand.PAUSE, SessionStatus.ACTIVE, 2, true, next);
-        legal("STAGE_1_PAUSED", SessionCommand.RESUME, SessionStatus.ACTIVE, 1, false, next);
-        legal("STAGE_2_PAUSED", SessionCommand.RESUME, SessionStatus.ACTIVE, 2, false, next);
-        legal("STAGE_1", SessionCommand.UNLOCK, SessionStatus.ACTIVE, 2, false, next);
-        legal("STAGE_1_PAUSED", SessionCommand.UNLOCK, SessionStatus.ACTIVE, 2, true, next);
-        legal("STAGE_1", SessionCommand.FINISH, SessionStatus.FINISHED, 3, false, next);
-        legal("STAGE_2", SessionCommand.FINISH, SessionStatus.FINISHED, 3, false, next);
-        legal("STAGE_1_PAUSED", SessionCommand.FINISH, SessionStatus.FINISHED, 3, false, next);
-        legal("STAGE_2_PAUSED", SessionCommand.FINISH, SessionStatus.FINISHED, 3, false, next);
         legal("LOBBY", SessionCommand.CANCEL, SessionStatus.CANCELLED, 0, false, next);
-        legal("STAGE_1", SessionCommand.CANCEL, SessionStatus.CANCELLED, 1, false, next);
-        legal("STAGE_2", SessionCommand.CANCEL, SessionStatus.CANCELLED, 2, false, next);
-        legal("STAGE_1_PAUSED", SessionCommand.CANCEL, SessionStatus.CANCELLED, 1, false, next);
-        legal("STAGE_2_PAUSED", SessionCommand.CANCEL, SessionStatus.CANCELLED, 2, false, next);
+        for (int n = 1; n <= 5; n++) {
+            String running = "STAGE_" + n;
+            String paused = running + "_PAUSED";
+            legal(running, SessionCommand.PAUSE, SessionStatus.ACTIVE, n, true, next);
+            legal(paused, SessionCommand.RESUME, SessionStatus.ACTIVE, n, false, next);
+            legal(running, SessionCommand.UNLOCK, SessionStatus.ACTIVE, n + 1, false, next);
+            legal(paused, SessionCommand.UNLOCK, SessionStatus.ACTIVE, n + 1, true, next);
+            legal(running, SessionCommand.FINISH, SessionStatus.FINISHED, n + 1, false, next);
+            legal(paused, SessionCommand.FINISH, SessionStatus.FINISHED, n + 1, false, next);
+            legal(running, SessionCommand.CANCEL, SessionStatus.CANCELLED, n, false, next);
+            legal(paused, SessionCommand.CANCEL, SessionStatus.CANCELLED, n, false, next);
+        }
     }
 
     private static void legal(String from, SessionCommand command, SessionStatus status, int stage, boolean paused, long version) {
@@ -63,11 +63,10 @@ class DefaultSessionStateMachineTest {
 
     // ---- U01 to U03: transitions
 
-    // red when: any of the 16 cells yields another status, stage, pause flag or version (for example UNLOCK from a
-    // paused stage 1 clears the pause)
+    // red when: FINISH stores the constant 3 (A01); any of the 42 cells yields another status, stage, pause flag or version
     @Test
-    void U01_transition_everyLegalCell_givesItsTargetStateAndVersionPlusOne() {
-        assertThat(LEGAL).hasSize(16);
+    void U01_A01_transition_everyLegalCell_givesItsTargetStateAndVersionPlusOne() {
+        assertThat(LEGAL).hasSize(42);
 
         for (Map.Entry<String, SessionState> cell : LEGAL.entrySet()) {
             String[] key = cell.getKey().split("/");
@@ -77,7 +76,7 @@ class DefaultSessionStateMachineTest {
         }
     }
 
-    // red when: any of the 32 empty cells is accepted (for example CANCEL from CANCELLED), by transition or by assertTransition
+    // red when: any of the 42 empty cells is accepted (for example CANCEL from CANCELLED), by transition or by assertTransition
     @Test
     void U02_transition_everyEmptyCell_throwsIllegalTransition() {
         int empty = 0;
