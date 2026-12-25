@@ -8,7 +8,7 @@ export const GUIDE_PUPIL_TEXTS = {
     goal: {
       TITLE: 'Teach the robot to drive itself',
       LEAD: 'You don’t steer the robot. You train its neural network, and it drives to the finish.',
-      POINTS: ['Levels: “Architect” and “Trainer”', 'Up to 3 scored runs on each level', 'Score for quality and speed'],
+      POINTS: ['Up to 5 levels, one after another', 'Up to 3 scored runs on each level', 'Score for quality and speed'],
     },
     sensors: {
       TITLE: 'The robot sees with sensors',
