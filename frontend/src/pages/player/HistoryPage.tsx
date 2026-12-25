@@ -8,7 +8,7 @@ import { ROUTES } from '@/constants/routes';
 
 import styles from './HistoryPage.module.scss';
 
-/** `/player/history`: own attempts of both stages. */
+/** `/player/history`: own attempts of every stage. */
 export function HistoryPage(): ReactElement {
   return (
     <AppShell

@@ -140,14 +140,12 @@ public class SessionProgressListener {
     }
 
     /**
-     * Closes every OPEN or WAITING stage up to the closed one, leaves LOCKED ones, and sets the participant's stage to
-     * the closed stage plus one.
+     * Closes the stage that was open (every earlier one was closed by its unlock or by a late join), leaves LOCKED ones,
+     * and sets the participant's stage to the closed stage plus one.
      */
     private void finish(UUID participantId, int closedStage, Instant now) {
 // SABOTAGE S10
-        for (int stageNo = 1; stageNo <= Math.min(closedStage, 2); stageNo++) {
-            close(participantId, stageNo, now);
-        }
+        close(participantId, Math.min(closedStage, 2), now);
         ParticipantState state = states.findById(participantId).orElseThrow();
         state.setCurrentStage(closedStage + 1);
         head.changeStatus(participantId, ParticipantStatus.FINISHED);

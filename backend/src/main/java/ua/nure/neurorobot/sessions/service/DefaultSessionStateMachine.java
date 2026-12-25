@@ -130,6 +130,6 @@ public class DefaultSessionStateMachine implements SessionStateMachine {
     }
 
     private static boolean isOver(SessionState session) {
-        return session.status() == SessionStatus.FINISHED || session.status() == SessionStatus.CANCELLED;
+        return SessionLevels.isOver(session.status());
     }
 }

@@ -49,7 +49,7 @@ import ua.nure.neurorobot.worlds.service.WorldConfigService;
  * Base of the participants integration tests: the real participants, auth, wallet and sync beans on real PostgreSQL,
  * with the ports of the sessions, worlds, models and scores modules mocked (they are still stubs or belong to other
  * features). The session of a test is a {@link SessionFixture} whose answers the mocks give through
- * {@link #stubSession}; the world is the installed {@code robotics 1.0.0}, so that the start-budget listener of the
+ * {@link #stubSession}; the world is the installed {@code robotics 1.1.0}, so that the start-budget listener of the
  * wallet can read its economy. Every request carries its own {@code X-Forwarded-For} address, so that the rate
  * limits of one test never touch another.
  */

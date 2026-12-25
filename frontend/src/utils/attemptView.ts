@@ -214,7 +214,7 @@ function statusText(outcome: AttemptOutcome): string {
  *
  * @param attempts - own attempts, by stage and attempt number
  * @param stageTitles - titles of the stages
- * @param showStage - name the stage in each row (both stages listed)
+ * @param showStage - name the stage in each row (every stage listed)
  * @param replayPath - path of the replay page of an attempt id
  * @returns one row per attempt
  */

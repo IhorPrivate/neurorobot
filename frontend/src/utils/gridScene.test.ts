@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { levelScene } from '@/test/levelsFixtures';
 import { aScene, aState } from '@/test/uiKitBuilders';
 
-import { aheadCell, cellOf, headingAngle, parseGridScene, parseGridState, pathData } from './gridScene';
+import { aheadCell, cellOf, headingAngle, parseGridScene, parseGridState, pathData, zonePath } from './gridScene';
 
 describe('gridScene', () => {
   // Red when the parser asks for a field the contract does not have.
@@ -75,5 +76,55 @@ describe('gridScene', () => {
     // N3: a lone cell is drawn as a dot (`h0` with the round cap), also when it is the first or the only one.
     expect(pathData([0, 2, 3], 5, 10)).toBe('M5,5 h0 M25,5 L35,5');
     expect(pathData([7], 5, 10)).toBe('M25,15 h0');
+  });
+});
+
+describe('gridScene of version 1.1.0', () => {
+  // Red when `goalSensorRange` is left out of the returned object, or an invalid optional key is accepted.
+  it("U04 parseGridScene keeps goalSensorRange 4 and two practiceScenes of eight keys each; a 1.0.0 scene gets neither key; a wrong range, a non-array or a short practice row give null", () => {
+    expect(parseGridScene(levelScene(4))?.goalSensorRange).toBe(4);
+    const practice = parseGridScene(levelScene(5))?.practiceScenes ?? [];
+    expect(practice).toHaveLength(2);
+    for (const scene of practice) {
+      expect(Object.keys(scene).sort()).toEqual(['bonuses', 'goal', 'hazards', 'height', 'rows', 'start', 'walls', 'width']);
+    }
+    const old = parseGridScene(aScene());
+    expect(old).not.toBeNull();
+    expect('goalSensorRange' in (old ?? {})).toBe(false);
+    expect('practiceScenes' in (old ?? {})).toBe(false);
+    expect(old).toEqual(aScene());
+    for (const goalSensorRange of [-1, 1.5, '4']) {
+      expect(parseGridScene({ ...aScene(), goalSensorRange }), String(goalSensorRange)).toBeNull();
+    }
+    expect(parseGridScene({ ...aScene(), practiceScenes: 'maps' })).toBeNull();
+    expect(parseGridScene({ ...aScene(), practiceScenes: [{ ...aScene(), rows: ['....', '.1.2.', '..#..', '...H.', 'S....'] }] })).toBeNull();
+  });
+
+  // Red when `map` is not copied into the state.
+  it("U05 parseGridState keeps map 2, leaves the key out when absent, gives null for map -1 and '1'", () => {
+    const { data } = aState();
+
+    expect(parseGridState({ ...data, map: 2 })?.map).toBe(2);
+    const scored = parseGridState(data);
+    expect(scored).not.toBeNull();
+    expect('map' in (scored ?? {})).toBe(false);
+    expect(parseGridState({ ...data, map: -1 })).toBeNull();
+    expect(parseGridState({ ...data, map: '1' })).toBeNull();
+  });
+
+  // Red when `<=` becomes `<` in `zonePath`: the cells at distance 4 drop out.
+  it("U06 zonePath(level 4, 48) has one square for each of the 15 cells within 4 of the goal; a scene without a range gives ''", () => {
+    const rows: ReadonlyArray<readonly [number, number]> = [[6, 0], [7, 1], [8, 2], [9, 3], [10, 4]];
+    const squares = rows.flatMap(([from, y]) => Array.from({ length: 11 - from }, (_v, i) => `M${String((from + i) * 48)} ${String(y * 48)}h48v48h-48z`));
+
+    const path = zonePath(levelScene(4), 48);
+
+    const parts = path.match(/M[^z]*z/g) ?? [];
+    expect(parts).toHaveLength(15);
+    expect(parts[0]).toBe('M288 0h48v48h-48z');
+    expect(parts.at(-1)).toBe('M480 192h48v48h-48z');
+    expect(parts.some((part) => part.startsWith('M240 0'))).toBe(false);
+    expect(path).toBe(squares.join(''));
+    expect(zonePath(levelScene(3), 48)).toBe('');
   });
 });

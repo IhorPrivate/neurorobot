@@ -129,17 +129,20 @@ public class SessionCommandPipeline {
         if (c.expectedStateVersion() != s.getStateVersion()) {
             throw new ApiException(ProblemCode.STATE_VERSION_CONFLICT, "The session changed; reload it.", s.getStateVersion());
         }
+        if (c.command() == SessionCommand.UNLOCK) {
+            if (c.requestedStage() != s.getCurrentStage() + 1) {
+                throw new ApiException(ProblemCode.ILLEGAL_TRANSITION, "Only the next stage can be unlocked.");
+            }
 // SABOTAGE S06
-        boolean beyondLast = false;
-        if (c.command() == SessionCommand.UNLOCK && c.requestedStage() == s.getCurrentStage() + 1) {
+            boolean beyondLast = false;
             try {
                 beyondLast = c.requestedStage() > worlds.worldSummary(s.getWorldKey(), s.getWorldVersion()).levels().size();
             } catch (ApiException e) {
                 beyondLast = false;
             }
-        }
-        if (c.command() == SessionCommand.UNLOCK && (c.requestedStage() != s.getCurrentStage() + 1 || beyondLast)) {
-            throw new ApiException(ProblemCode.ILLEGAL_TRANSITION, "Only the next stage can be unlocked.");
+            if (beyondLast) {
+                throw new ApiException(ProblemCode.ILLEGAL_TRANSITION, "The last level of the world is already open.");
+            }
         }
         SessionState next = transition(s, c.command());
         Instant now = clock.now();

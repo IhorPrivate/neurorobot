@@ -81,6 +81,18 @@ public final class RoboticsWorld implements WorldAdapter {
         return practice.get(mapNo - 1);
     }
 
+    /**
+     * The map of a state; a scored run never uses a practice map.
+     *
+     * @throws IllegalArgumentException for a SCORED state on a practice map, an unknown stage or an unknown map number
+     */
+    private GridMap mapOf(GridState s) {
+        if (s.mode() == RunMode.SCORED && s.map() != 0) {
+            throw new IllegalArgumentException("scored state of stage " + s.stage() + " on practice map " + s.map());
+        }
+        return map(s.stage(), s.map());
+    }
+
     private LevelDefinition level(int stage) {
         map(stage);
         return manifest.levels().get(stage - 1);
@@ -143,7 +155,7 @@ public final class RoboticsWorld implements WorldAdapter {
         manifest.observations().forEach(o -> keys.add(o.key()));
         return new Observation(
                 List.copyOf(keys),
-                Sensors.read(map(s.stage(), s.map()), s, RoboticsMaps.goalSensorRange(s.stage())));
+                Sensors.read(mapOf(s), s, RoboticsMaps.goalSensorRange(s.stage())));
     }
 
     /** {@inheritDoc} */
@@ -159,7 +171,7 @@ public final class RoboticsWorld implements WorldAdapter {
     @Override
     public StepResult step(EnvironmentState state, String actionKey) {
         GridState s = GridState.fromData(state.data());
-        return StepEngine.step(map(s.stage(), s.map()), level(s.stage()), manifest.rewardPolicy(), state, actionKey);
+        return StepEngine.step(mapOf(s), level(s.stage()), manifest.rewardPolicy(), state, actionKey);
     }
 
     /**

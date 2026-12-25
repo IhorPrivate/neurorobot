@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { ITEMS, LEVELS } from '@/test/worldContract';
+
 import { LESSON_GUIDE_SLIDES } from './guideLesson';
 import { GUIDE_NOTES_TEXTS } from './guideNotesTexts';
 import * as enArchitect from './texts/en/architectTexts';
@@ -8,6 +10,7 @@ import * as enPlayer from './texts/en/playerTexts';
 import * as ukArchitect from './texts/uk/architectTexts';
 import * as uk from './texts/uk/guideNotesTexts';
 import * as ukPlayer from './texts/uk/playerTexts';
+import { WORLD_TEXTS } from './texts/uk/worldTexts';
 
 /** Item counts and longest items of the three lists of a note (plan of feature 23, section 5). */
 const LIMITS = {
@@ -25,6 +28,35 @@ const WEIGHT_CHANGE = {
   uk: /(змін|постав|встанов|збільш|зменш|налашт|підкру|пересун)\p{L}*\s+([\p{L}’]+\s+){0,2}ваг|(?<!\p{L})ваг\p{L}*\s+([\p{L}’]+\s+){0,2}(змін|збільш|зменш|налашт)/iu,
   en: /\b(chang|set|adjust|rais|lower|increas|decreas|mov|drag|tun)\p{L}*\s+([\p{L}’]+\s+){0,2}weight|\bweights?\s+([\p{L}’]+\s+){0,2}(chang|adjust|increas|decreas)/iu,
 } as const;
+
+/** The English name of level `n`, from the manifest. */
+const enName = (n: number): string => {
+  const name = LEVELS.find((level) => level.number === n)?.name;
+  if (name === undefined) throw new Error(`the manifest has no level ${String(n)}`);
+  return name;
+};
+
+/** The Ukrainian name of level `n`, as the game's own dictionary has it. */
+const ukName = (n: 3 | 4 | 5): string => {
+  const name = WORLD_TEXTS.robotics?.levels[n];
+  if (name === undefined) throw new Error(`no Ukrainian name of level ${String(n)}`);
+  return name;
+};
+
+/** The title of the free pack of levels 3 to 5, in Ukrainian (the game's dictionary) and in English (the manifest). */
+const starterPack = (): { uk: string; en: string } => {
+  const ukTitle = WORLD_TEXTS.robotics?.items['train.starter']?.title;
+  const enTitle = ITEMS.find((item) => item.key === 'train.starter')?.name;
+  if (ukTitle === undefined || enTitle === undefined) throw new Error('no title of train.starter');
+  return { uk: ukTitle, en: enTitle };
+};
+
+/** Item `index` of the `SAY` list of the note `id`; a missing item fails here. */
+function say(dictionary: typeof uk.GUIDE_NOTES_TEXTS | typeof en.GUIDE_NOTES_TEXTS, id: 'loop' | 'trainer' | 'training' | 'rating', index: number): string {
+  const item: string | undefined = dictionary.NOTES[id].SAY[index];
+  if (item === undefined) throw new Error(`no ${id}.SAY[${String(index)}]`);
+  return item;
+}
 
 type Notes = Readonly<Record<string, Readonly<Record<(typeof LISTS)[number], readonly string[]>>>>;
 
@@ -89,5 +121,70 @@ describe('guide notes dictionaries', () => {
     expect(joined(en.GUIDE_NOTES_TEXTS, 'go')).toContain(`“${enPlayer.SHELL_TEXTS.PAUSE.TITLE}”`);
     expect(joined(uk.GUIDE_NOTES_TEXTS, 'weights').replace(QUOTED, '')).not.toMatch(WEIGHT_CHANGE.uk);
     expect(joined(en.GUIDE_NOTES_TEXTS, 'weights').replace(QUOTED, '')).not.toMatch(WEIGHT_CHANGE.en);
+  });
+
+  // Red when the second item of `loop` says the teacher opens level 2 only, or the third loses the 30 minutes or the 8 minutes of a further level.
+  it('G03 the loop note says the teacher opens each next level and what a longer lesson takes, in uk and en', () => {
+    for (const [dictionary, next, old] of [[uk.GUIDE_NOTES_TEXTS, 'наступн', 'рівень 2'], [en.GUIDE_NOTES_TEXTS, 'next', 'level 2']] as const) {
+      const opening = say(dictionary, 'loop', 1);
+      expect(opening.toLowerCase()).toContain(next);
+      expect(opening).toContain(String(LEVELS.length));
+      expect(opening.toLowerCase()).not.toContain(old);
+      expect(say(dictionary, 'loop', 2)).toContain('30');
+      expect(say(dictionary, 'loop', 2)).toContain('8');
+    }
+  });
+
+  // Red when the note of level 3 or of level 4 is deleted from `trainer`, or loses the level's number, name or idea, the title of the free pack (a pack renamed in the game) or the range of the finish sensors.
+  it('G04 the trainer note has one item for level 3 and one for level 4, each with its idea, in uk and en', () => {
+    // the 4 cells mirror `RoboticsMaps.goalSensorRange(4)`: the manifest does not carry the range
+    for (const [dictionary, third, fourth, map, sensors, pack, levelFour, range] of [
+      [uk.GUIDE_NOTES_TEXTS, ukName(3), ukName(4), 'карт', 'датчики фінішу', starterPack().uk, 'Рівень 4', '4 клітинки'],
+      [en.GUIDE_NOTES_TEXTS, enName(3), enName(4), 'map', 'finish sensors', starterPack().en, 'Level 4', '4 cells'],
+    ] as const) {
+      const three = say(dictionary, 'trainer', 2);
+      expect(three).toContain('3');
+      expect(three).toContain(third);
+      expect(three.toLowerCase()).toContain(map);
+      expect(three).toContain(pack);
+      const four = say(dictionary, 'trainer', 3);
+      expect(four).toContain(levelFour);
+      expect(four).toContain(range);
+      expect(four).toContain(fourth);
+      expect(four.toLowerCase()).toContain(sensors);
+    }
+  });
+
+  // Red when the note of level 5 loses the level's number or name, or calls the practice or the scored map by another word («тренувальних» for «навчальних»).
+  it('G05 the training note names level 5, its practice maps and its scored map, in uk and en', () => {
+    for (const [dictionary, name, practice, scored] of [
+      [uk.GUIDE_NOTES_TEXTS, ukName(5), 'навчальн', 'заліков'],
+      [en.GUIDE_NOTES_TEXTS, enName(5), 'practice', 'scored'],
+    ] as const) {
+      const five = say(dictionary, 'training', 2);
+      expect(five).toContain('5');
+      expect(five).toContain(name);
+      expect(five.toLowerCase()).toContain(practice);
+      expect(five.toLowerCase()).toContain(scored);
+    }
+  });
+
+  // Red when the third item of `rating` is deleted, or no longer says that the values go down when a level opens.
+  it('G06 the rating note warns that the table values go down when a level opens, in uk and en', () => {
+    for (const [dictionary, down, level] of [[uk.GUIDE_NOTES_TEXTS, 'зменш', 'рівн'], [en.GUIDE_NOTES_TEXTS, 'go down', 'level']] as const) {
+      const warning = say(dictionary, 'rating', 2).toLowerCase();
+      expect(warning).toContain(down);
+      expect(warning).toContain(level);
+    }
+  });
+
+  // Red when a `SAY` item is lost or added on any slide (a fifth item of `trainer`), in either language.
+  it('G07 every note has its number of SAY items: three on loop, training, rating and architect, four on trainer, two elsewhere', () => {
+    const counts: Readonly<Record<string, number>> = { architect: 3, loop: 3, rating: 3, trainer: 4, training: 3 };
+    const expected = Object.fromEntries(SLIDE_IDS.map((id) => [id, counts[id] ?? 2]));
+    for (const [language, dictionary] of [['uk', uk.GUIDE_NOTES_TEXTS], ['en', en.GUIDE_NOTES_TEXTS]] as const) {
+      const notes: Notes = dictionary.NOTES;
+      expect(Object.fromEntries(Object.entries(notes).map(([id, note]) => [id, note.SAY.length])), language).toEqual(expected);
+    }
   });
 });

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScreenProvider } from '@/context/ScreenContext';
 import { getLeaderboard, getScreenSession, openScreenAccess } from '@/services/screenService';
 import { fakeClients, lastFakeClient, resetFakeRealtime } from '@/test/fakes/fakeRealtime';
+import { SCREEN_TEXTS } from '@/constants/screenTexts';
 import { aLongBoard, aScreenSession, SESSION_ID, TOKEN } from '@/test/screenBuilders';
 import type { SessionStatus } from '@/types';
 
@@ -25,8 +26,8 @@ const wrapper = ({ children }: { children: ReactNode }): ReactElement => (
 );
 
 /** The view model of a session in `status` with a board of 20 rows. */
-async function view(status: SessionStatus) {
-  vi.mocked(getScreenSession).mockResolvedValue(aScreenSession(status));
+async function view(status: SessionStatus, stage?: number) {
+  vi.mocked(getScreenSession).mockResolvedValue(aScreenSession(status, stage === undefined ? {} : { session: { stage } }));
   vi.mocked(getLeaderboard).mockResolvedValue(aLongBoard(20, { final: status === 'FINISHED', preliminary: status !== 'FINISHED' }));
   const rendered = renderHook(useScreenView, { wrapper });
   await waitFor(() => { expect(fakeClients).toHaveLength(1); });
@@ -79,5 +80,22 @@ describe('useScreenView', () => {
 
     const active = await view('ACTIVE');
     expect(active.result.current.joinUrl).toBeNull();
+  });
+
+  // Red when the hook passes 'ACTIVE' as the status.
+  it('C08 the header label follows the status: the level while active or cancelled, the final label with the levels run', async () => {
+    const active = await view('ACTIVE', 5);
+    expect(active.result.current.stageLabel).toBe(SCREEN_TEXTS.STAGES[5]);
+    active.unmount();
+    resetFakeRealtime();
+
+    const finished = await view('FINISHED', 4);
+    expect(finished.result.current.stageLabel).toBe(SCREEN_TEXTS.FINAL(3));
+    finished.unmount();
+    resetFakeRealtime();
+
+    const cancelled = await view('CANCELLED', 2);
+    expect(cancelled.result.current.stageLabel).toBe(SCREEN_TEXTS.STAGES[2]);
+    expect(cancelled.result.current.notice).toBe(SCREEN_TEXTS.CANCELLED);
   });
 });

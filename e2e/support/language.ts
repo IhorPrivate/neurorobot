@@ -54,6 +54,7 @@ export const WORLD_UK = {
   /** Titles of the shop items (`items`), by item key. */
   items: {
     'train.demo': 'Демонстраційне навчання',
+    'train.starter': 'Стартове навчання',
     'train.small': 'Коротке навчання',
     'train.medium': 'Навчання',
     'train.large': 'Довге навчання',

@@ -22,9 +22,9 @@ import ua.nure.neurorobot.participants.model.StageProgressId;
 import ua.nure.neurorobot.participants.repository.ParticipantRepository;
 import ua.nure.neurorobot.participants.repository.ParticipantStateRepository;
 import ua.nure.neurorobot.participants.repository.StageProgressRepository;
-import ua.nure.neurorobot.sessions.dto.SessionStatus;
 import ua.nure.neurorobot.sessions.dto.StageStatus;
 import ua.nure.neurorobot.sessions.service.ParticipantActivity;
+import ua.nure.neurorobot.sessions.service.SessionLevels;
 import ua.nure.neurorobot.sessions.service.SessionQuery;
 import ua.nure.neurorobot.sessions.service.SessionState;
 import ua.nure.neurorobot.sessions.service.SessionWorld;
@@ -185,8 +185,7 @@ class StateHead {
         boolean attemptRunning = state.getActiveAttemptId() != null;
         boolean trainingActive = state.getActiveTrainingJobId() != null;
         boolean hasModel = state.getCurrentModelId() != null;
-        boolean over = session.status() == SessionStatus.FINISHED || session.status() == SessionStatus.CANCELLED;
-        if (stage < 1 || over) {
+        if (stage < 1 || SessionLevels.isOver(session.status())) {
             StageStatus status = stage == 0 ? StageStatus.LOCKED : StageStatus.CLOSED;
             return new ParticipantActivity(stage, status, 0, 0, attemptRunning, trainingActive, hasModel, false);
         }

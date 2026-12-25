@@ -69,8 +69,19 @@ describe('screenView', () => {
       ['FORBIDDEN', SCREEN_TEXTS.NOT_CONNECTED],
     ];
     for (const [code, text] of codes) expect(deniedMessage(code)).toBe(text);
-    expect(stageLabel(0)).toBeNull();
-    expect([1, 2, 3].map(stageLabel)).toEqual([SCREEN_TEXTS.STAGES[1], SCREEN_TEXTS.STAGES[2], SCREEN_TEXTS.STAGES[3]]);
+    expect(stageLabel('LOBBY', 0)).toBeNull();
+    expect([1, 2, 3].map((n) => stageLabel('ACTIVE', n))).toEqual([SCREEN_TEXTS.STAGES[1], SCREEN_TEXTS.STAGES[2], SCREEN_TEXTS.STAGES[3]]);
+  });
+
+  // Red when the final label holds the stage instead of the levels run (`FINAL(stage)`).
+  it('U04 stageLabel by status: levels 1 to 5 while active, the final label with the levels run, the stage when cancelled', () => {
+    expect([1, 2, 3, 4, 5].map((n) => stageLabel('ACTIVE', n))).toEqual([1, 2, 3, 4, 5].map((n) => SCREEN_TEXTS.STAGES[n as 1 | 2 | 3 | 4 | 5]));
+    expect(stageLabel('LOBBY', 0)).toBeNull();
+    expect(stageLabel('ACTIVE', 7)).toBeNull();
+    expect(stageLabel('FINISHED', 2)).toBe(SCREEN_TEXTS.FINAL(1));
+    expect(stageLabel('FINISHED', 3)).toBe(SCREEN_TEXTS.FINAL(2));
+    expect(stageLabel('FINISHED', 6)).toBe(SCREEN_TEXTS.FINAL(5));
+    expect(stageLabel('CANCELLED', 3)).toBe(SCREEN_TEXTS.STAGES[3]);
   });
 
   // Red when only participantCount is used.

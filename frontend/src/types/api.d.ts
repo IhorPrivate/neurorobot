@@ -2031,6 +2031,7 @@ export interface components {
             best: boolean;
         };
         AttemptListResponse: {
+            /** @description The scored attempts asked for, by stage and attempt number. At most 15 - three attempts per level, up to five levels. */
             items: components["schemas"]["AttemptDto"][];
         };
         AttemptStepDto: {

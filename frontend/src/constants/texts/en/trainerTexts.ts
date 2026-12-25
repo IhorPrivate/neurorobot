@@ -31,7 +31,7 @@ export const TRAINING_STATUS_TEXTS = {
   CANCELLED: 'Training was stopped',
 } as const satisfies Record<TrainingJobStatus, string>;
 
-/** English texts of the trainer level (stage 2) and of the training panel (stages 1 and 2). */
+/** English texts of the trainer level (stages 2 and up) and of the training panel (every stage). */
 export const TRAINER_TEXTS = {
   LAB: {
     HEADING: 'Set the weights by hand',
