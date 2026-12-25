@@ -60,18 +60,18 @@ class DigestAndSceneTest {
     void scene_keysPerLevel() {
         for (int stage = 1; stage <= 3; stage++) {
             assertThat(new ArrayList<>(world.scene(1001L * stage, stage).keySet())).as("level %d", stage)
-                    .containsExactly(SCENE_KEYS.toArray());
+                    .containsExactly(SCENE_KEYS.toArray(new String[0]));
         }
         List<String> four = new ArrayList<>(SCENE_KEYS);
         four.add("goalSensorRange");
         Map<String, Object> levelFour = world.scene(4004L, 4);
-        assertThat(new ArrayList<>(levelFour.keySet())).containsExactly(four.toArray());
+        assertThat(new ArrayList<>(levelFour.keySet())).containsExactly(four.toArray(new String[0]));
         assertThat(levelFour.get("goalSensorRange")).isEqualTo(Integer.valueOf(4));
 
         List<String> five = new ArrayList<>(SCENE_KEYS);
         five.add("practiceScenes");
         Map<String, Object> levelFive = world.scene(5005L, 5);
-        assertThat(new ArrayList<>(levelFive.keySet())).containsExactly(five.toArray());
+        assertThat(new ArrayList<>(levelFive.keySet())).containsExactly(five.toArray(new String[0]));
         List<?> practice = (List<?>) levelFive.get("practiceScenes");
         assertThat(practice).hasSize(2);
         List<List<String>> rows = List.of(RoboticsMaps.LEVEL_5_PRACTICE_1, RoboticsMaps.LEVEL_5_PRACTICE_2);
