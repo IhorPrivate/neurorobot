@@ -21,13 +21,13 @@ class ManifestFingerprintTest {
     private static final JsonMapper READER = JsonMapper.builder().build();
 
     /**
-     * The stored {@code content_sha256} of robotics 1.0.0: the SHA-256 of the sorted-key canonical JSON of its manifest
+     * The stored {@code content_sha256} of robotics 1.1.0: the SHA-256 of the sorted-key canonical JSON of its manifest
      * followed by the environment digests of its levels.
      */
-    private static final String ROBOTICS_1_0_0_FINGERPRINT = "168763c788dd10c3e4d7d029e4b0da83b73fae5b2010e6bff1a9ba121a89652d";
+    private static final String ROBOTICS_1_1_0_FINGERPRINT = "ef6adcac0c0295aac5aecacab25e31a5d656b17600bb4152ab7299f34023f514";
 
     @Test
-    @DisplayName("T47 / BT-5 sha256 is equal for equal content, differs for a changed title or a changed environment digest, 64 lower-case hex")
+    @DisplayName("V08 T47 / BT-5 sha256 is equal for equal content, differs for a changed title or a changed environment digest, 64 lower-case hex")
     void sha256_coversManifestAndDigests() {
         WorldAdapter world = new RoboticsWorld();
         WorldManifest manifest = world.manifest();
@@ -43,8 +43,8 @@ class ManifestFingerprintTest {
         assertThat(ManifestFingerprint.sha256(new DelegatingWorld(world, manifest, "-other-map"))).isNotEqualTo(hash);
         // red when the environment digests are left out of the hashed text (the last comparison would be equal)
 
-        assertThat(hash).as("fingerprint of robotics 1.0.0: a change stops every existing environment at start-up")
-                .isEqualTo(ROBOTICS_1_0_0_FINGERPRINT);
+        assertThat(hash).as("fingerprint of robotics 1.1.0: a change stops every existing environment at start-up")
+                .isEqualTo(ROBOTICS_1_1_0_FINGERPRINT);
         // red when one byte of the canonical JSON or of a map changes, or when canonicalJson stops sorting the keys (the old
         // order-dependent form gave fda0da05...f637)
     }
