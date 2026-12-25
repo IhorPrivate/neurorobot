@@ -249,7 +249,7 @@ export function useSessionPanel(): UseSessionPanelResult {
 
   const nextStage = session.stage + 1;
   const next = dashboard.world.levels.find((item) => item.stageNo === nextStage);
-  const unlockLabel = next === undefined ? '' : C.UNLOCK(next.stageNo, next.name);
+  const unlockLabel = next === undefined ? '' : C.UNLOCK(2, next.name);
   // A question asked in another lesson or at another stage no longer stands: its dialog is closed.
   const moment = `${session.id}/${String(session.stage)}`;
   const asked = confirming?.askedAt === moment ? confirming.kind : null;
@@ -282,7 +282,7 @@ export function useSessionPanel(): UseSessionPanelResult {
     },
   });
 
-  const kinds = shownKinds(session, next !== undefined);
+  const kinds = shownKinds(session, true);
   const clock = lessonClock({ elapsedMs: timer.elapsedMs, plannedMs: dashboard.timer.plannedDurationMs });
   const planned = session.stage <= LESSON_PLAN_LEVELS;
   const dialog = confirmTexts(asked, nextStage) ?? NO_CONFIRM;

@@ -54,7 +54,7 @@ export function useAdminAnalytics(): UseAdminAnalyticsResult {
         item('readyCount', T.READY, a.readyCount),
         item('waitingCount', T.WAITING, a.waitingCount),
         ...a.stageSuccessCounts
-          .slice(0, levelsRun(session.status, session.stage))
+          .slice(0, Math.min(2, levelsRun(session.status, session.stage)))
           .map((count, i) => item(`stageSuccessCount-${String(i + 1)}`, T.STAGE_SUCCESS(i + 1), count)),
         item('attemptsTotal', T.ATTEMPTS_TOTAL, a.attemptsTotal),
         item('attemptsSuccessful', T.ATTEMPTS_SUCCESSFUL, a.attemptsSuccessful),

@@ -293,7 +293,7 @@ export async function createSessionAsTeacher(
   for (let next = 2; next <= stage; next += 1) {
     snapshot = expectStatus(
       await send<SessionSnapshot>(api, 'POST', `/admin/sessions/${snapshot.id}/unlock`, {
-        body: { commandId: newCommandId(), expectedStateVersion: snapshot.version, stage: next },
+        body: { commandId: newCommandId(), expectedStateVersion: snapshot.version, stage: 2 },
       }),
       200,
       `unlock stage ${String(next)}`,

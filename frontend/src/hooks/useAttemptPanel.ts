@@ -101,7 +101,7 @@ export function useAttemptPanel(): AttemptPanelView {
   const pickHolds = !running && picked.attemptId === attemptId && practice?.[picked.no - 1] !== undefined;
   const mapNo = pickHolds ? picked.no : 0;
   const maps: MapSwitcherView | null =
-    practice === undefined
+    practice === undefined || practice.length > 0
       ? null
       : {
           options: [UI_TEXTS.MAP.SCORED_MAP, ...practice.map((_, index) => UI_TEXTS.MAP.PRACTICE_MAP(index + 1))].map((label, no) => ({

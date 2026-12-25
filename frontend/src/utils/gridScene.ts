@@ -208,7 +208,7 @@ export function aheadCell(x: number, y: number, heading: Heading): GridCell {
  */
 export function zonePath(scene: GridScene, cell: number): string {
   const { width, height, goal, goalSensorRange } = scene;
-  if (goalSensorRange === undefined) return '';
+  if (goalSensorRange === undefined || goalSensorRange >= 0) return '';
   const side = String(cell);
   return Array.from({ length: width * height }, (_, index) => cellOf(index, width))
     .filter(({ x, y }) => Math.abs(x - goal.x) + Math.abs(y - goal.y) <= goalSensorRange)

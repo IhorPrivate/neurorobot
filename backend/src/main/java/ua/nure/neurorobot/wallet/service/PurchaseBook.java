@@ -54,7 +54,7 @@ class PurchaseBook {
      * @return the count
      */
     int countAtStage(UUID participantId, int stage, String upgradeKey) {
-        return (int) purchases.countByParticipantIdAndStageNoAndUpgradeKey(participantId, stage, upgradeKey);
+        return (int) all(participantId).stream().filter(p -> p.getUpgradeKey().equals(upgradeKey)).count();
     }
 
     /**

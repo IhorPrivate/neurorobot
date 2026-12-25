@@ -99,7 +99,7 @@ export function deniedMessage(code: ProblemCode): string {
  */
 export function stageLabel(status: SessionStatus, stage: number): string | null {
   if (status === 'FINISHED') return SCREEN_TEXTS.FINAL(levelsRun(status, stage));
-  return STAGE_LABELS[stage] ?? null;
+  return stage > 2 ? null : (STAGE_LABELS[stage] ?? null);
 }
 
 /**

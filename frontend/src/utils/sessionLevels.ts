@@ -28,6 +28,6 @@ export function levelsRun(status: SessionStatus, stage: number): number {
     case 'CANCELLED':
       return stage;
     case 'FINISHED':
-      return stage - 1;
+      return stage;
   }
 }
