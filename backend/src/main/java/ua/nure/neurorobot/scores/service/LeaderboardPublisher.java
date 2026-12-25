@@ -105,7 +105,7 @@ class LeaderboardPublisher {
             if (state.status() == SessionStatus.FINISHED || state.status() == SessionStatus.CANCELLED) {
                 return false;
             }
-            LeaderboardView built = assembler.build(sessionId, 0L, false, state.stage());
+            LeaderboardView built = assembler.build(sessionId, 0L, false, state);
             long version = store.nextLeaderboardVersion(sessionId);
             if (store.finalLeaderboard(sessionId).isPresent()) {
                 status.setRollbackOnly();
