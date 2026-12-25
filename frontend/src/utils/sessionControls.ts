@@ -30,8 +30,7 @@ function stateReason(kind: ControlKind, session: SessionSnapshot): string | null
       if (!active) return T.ONLY_ACTIVE;
       return session.paused ? null : T.NOT_PAUSED;
     case 'unlock':
-      if (!active) return T.ONLY_ACTIVE;
-      return session.stage === 1 ? null : T.ONLY_STAGE_1;
+      return active ? null : T.ONLY_ACTIVE;
     case 'finish':
       return active ? null : T.ONLY_ACTIVE;
     case 'cancel':

@@ -105,8 +105,6 @@ public class DefaultAdminDashboardService implements AdminDashboardService {
         int online = 0;
         int ready = 0;
         int waiting = 0;
-        int stage1 = 0;
-        int stage2 = 0;
         WorldViewDto world = worlds.worldView(session.worldKey(), session.worldVersion());
         int[] successes = new int[world.levels().size()];
         for (ParticipantDto p : participants.listBySession(sessionId)) {
@@ -130,12 +128,6 @@ public class DefaultAdminDashboardService implements AdminDashboardService {
             if (isWaiting(stages, context.activity().stage())) {
                 waiting++;
             }
-            if (hasScore(stageScores, 1)) {
-                stage1++;
-            }
-            if (hasScore(stageScores, 2)) {
-                stage2++;
-            }
             for (int level = 1; level <= successes.length; level++) {
                 if (hasScore(stageScores, level)) {
                     successes[level - 1]++;
@@ -143,8 +135,9 @@ public class DefaultAdminDashboardService implements AdminDashboardService {
             }
         }
 
-        DashboardAnalyticsDto analytics = new DashboardAnalyticsDto(rows.size(), online, ready, waiting, stage1, stage2,
-                List.of(stage1, stage2), totals.attempts(), totals.successful(), totals.collisions(), // SABOTAGE B18
+        DashboardAnalyticsDto analytics = new DashboardAnalyticsDto(rows.size(), online, ready, waiting,
+                successes[0], successes[1], List.of(successes[0], successes[1]), // SABOTAGE B18
+                totals.attempts(), totals.successful(), totals.collisions(),
                 totals.dangerousDecisions(), totals.otherMistakes(), completedJobs,
                 new StrategyCountsDto(count(strategies, TrainingStrategy.EXPLORER),
                         count(strategies, TrainingStrategy.CAUTIOUS), count(strategies, TrainingStrategy.REWARD_SEEKER)));

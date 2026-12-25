@@ -27,11 +27,38 @@ describe('participantView', () => {
     const scored = aRow('A', { stageScores: [{ stageNo: 1, attemptId: 'a', attemptNo: 1, quality: 1, speed: 1, combined: 70, simulatedTicks: 1 }], overallScore: 35 });
     expect(participantRowView(scored, null, adminInspectorPath).score).not.toBe(participantRowView(aRow('A'), null, adminInspectorPath).score);
     expect(stageLabel(0, 'x')).toBe(T.LOBBY);
-    expect(stageLabel(3, 'x')).toBe(T.FINAL_STAGE);
+    expect(stageLabel(3, 'x', true)).toBe(T.FINAL_STAGE);
+    expect(stageLabel(3, 'x')).toBe('x');
     expect(stageLabel(2, null)).toBe(T.STAGE(2));
     expect(stageLabel(1, 'Архітектор')).toBe('Архітектор');
     expect(activityLabel(aRow('A', { activeAttemptId: 'a', activeTrainingJobId: 'j' }))).toBe(`${T.ATTEMPT_RUNNING} · ${T.TRAINING}`);
     expect(activityLabel(aRow('A', { activeTrainingJobId: 'j' }))).toBe(T.TRAINING);
+  });
+
+  // Red when a stage number from 3 reads as final again.
+  it('U02 stageLabel: over gives the final label at 2, 3 and 6; otherwise the name, the numbered stage or the lobby', () => {
+    for (const stage of [2, 3, 6]) expect(stageLabel(stage, 'x', true)).toBe(T.FINAL_STAGE);
+    expect(stageLabel(3, 'x')).toBe('x');
+    expect(stageLabel(4, null)).toBe(T.STAGE(4));
+    expect(stageLabel(0, 'x')).toBe(T.LOBBY);
+  });
+
+  // Red when a version or an attempt of a high stage is labelled final.
+  it('U03 versionRowView and attemptRowView at stage 5 give the level name, and the numbered stage without one', () => {
+    const version = aVersion('v5', 5, { stageNo: 5 });
+    const attempt = anAttempt('a5', { stageNo: 5 });
+    expect(versionRowView(version, 'Traveller').stage).toBe('Traveller');
+    expect(versionRowView(version, null).stage).toBe(T.STAGE(5));
+    expect(attemptRowView(attempt, 'Traveller').stage).toBe('Traveller');
+    expect(attemptRowView(attempt, null).stage).toBe(T.STAGE(5));
+  });
+
+  // Red when a finished session still reads the attempts of the stage the row stands on (`over ?` dropped).
+  it('U07 participantRowView over: a never opened stage after the finish gives the dash for attempts', () => {
+    const stages = [1, 2, 3, 4, 5].map((n) => aStageProgress(n, n < 3 ? {} : { status: 'LOCKED' }));
+    const row = aRow('Anna', { stage: 3, stages });
+
+    expect(participantRowView(row, 'Navigator', adminInspectorPath, true).attempts).toBe(T.NONE);
   });
 
   it('T16c versionRowView and attemptRowView give texts only', () => {

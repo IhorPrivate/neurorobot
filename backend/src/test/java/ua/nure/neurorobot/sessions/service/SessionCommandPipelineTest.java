@@ -279,6 +279,7 @@ class SessionCommandPipelineTest {
             ApiException refused = thrown(() -> wrongStage.run(SessionCommand.UNLOCK, commandId, 2L, request, null, stage));
 
             assertThat(refused.code()).as("unlock of stage " + stage + " at stage 1").isEqualTo(ProblemCode.ILLEGAL_TRANSITION);
+            assertThat(refused.getMessage()).isEqualTo("Only the next stage can be unlocked.");
             wrongStage.assertUntouched();
         }
 
@@ -560,6 +561,7 @@ class SessionCommandPipelineTest {
             ApiException refused = thrown(() -> rig.run(SessionCommand.UNLOCK, commandId, 4L, request, null, last + 1));
 
             assertThat(refused.code()).as("world of " + last + " levels").isEqualTo(ProblemCode.ILLEGAL_TRANSITION);
+            assertThat(refused.getMessage()).isEqualTo("The last level of the world is already open.");
             rig.assertUntouched();
         }
     }

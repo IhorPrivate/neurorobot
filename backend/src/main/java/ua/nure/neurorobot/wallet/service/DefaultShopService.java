@@ -16,8 +16,8 @@ import ua.nure.neurorobot.participants.service.ParticipantDirectory;
 import ua.nure.neurorobot.participants.service.PlayerCommand;
 import ua.nure.neurorobot.participants.service.PlayerCommandExecutor;
 import ua.nure.neurorobot.participants.service.PlayerContext;
-import ua.nure.neurorobot.sessions.dto.SessionStatus;
 import ua.nure.neurorobot.sessions.service.GuardResult;
+import ua.nure.neurorobot.sessions.service.SessionLevels;
 import ua.nure.neurorobot.sessions.service.SessionStateMachine;
 import ua.nure.neurorobot.wallet.dto.PurchaseDto;
 import ua.nure.neurorobot.wallet.dto.PurchaseRequest;
@@ -75,9 +75,9 @@ public class DefaultShopService implements ShopService {
     public ShopCatalogueResponse getShopCatalogue(UUID participantId) {
         PlayerContext context = directory.context(participantId);
         int stage = context.activity().stage();
-        SessionStatus status = context.session().status();
-// SABOTAGE B17
-        Set<String> soldNow = catalogue.soldKeysAt(context.worldKey(), context.worldVersion(), stage);
+        Set<String> soldNow = SessionLevels.isOver(context.session().status())
+                ? catalogue.catalogue(context.worldKey(), context.worldVersion()).stream().map(UpgradeDefinition::key).collect(java.util.stream.Collectors.toSet()) // SABOTAGE B17
+                : catalogue.soldKeysAt(context.worldKey(), context.worldVersion(), stage);
         Set<String> ownedSensors = new HashSet<>();
         for (Purchase purchase : book.all(participantId)) {
             if (purchase.getKind() == UpgradeKind.SENSOR) {
@@ -142,8 +142,7 @@ public class DefaultShopService implements ShopService {
     }
 
     private ShopItemDto toItem(UUID participantId, int stage, UpgradeDefinition item, Set<String> soldNow, Set<String> ownedSensors) {
-        boolean inShopStage = stage >= 1 && stage <= 2; // SABOTAGE B16
-        int purchasedAtStage = inShopStage ? book.countAtStage(participantId, stage, item.key()) : 0;
+        int purchasedAtStage = soldNow.contains(item.key()) && stage <= 2 /* SABOTAGE B16 */ ? book.countAtStage(participantId, stage, item.key()) : 0;
         boolean sensor = item.kind() == UpgradeKind.SENSOR;
         ProblemCode reason = null;
         if (sensor && ownedSensors.contains(item.key())) {

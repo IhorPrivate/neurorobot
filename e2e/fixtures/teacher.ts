@@ -50,20 +50,20 @@ export class TeacherApi {
   }
 
   /**
-   * A session command with a fresh `commandId` and the version just read; `unlock` opens stage 2.
+   * A session command with a fresh `commandId` and the version just read; `unlock` opens `opts.stage` (default 2).
    * The problem body of a refusal is returned, not thrown.
    */
   async command(
     sessionId: string,
     kind: SessionCommandKind,
-    opts: { message?: string; commandId?: string; expectedStateVersion?: number } = {},
+    opts: { message?: string; commandId?: string; expectedStateVersion?: number; stage?: number } = {},
   ): Promise<ApiResult<SessionSnapshot>> {
     const body: Record<string, unknown> = {
       commandId: opts.commandId ?? newCommandId(),
       expectedStateVersion: opts.expectedStateVersion ?? (await this.version(sessionId)),
     };
     if (kind === 'pause' && opts.message !== undefined) body.message = opts.message;
-    if (kind === 'unlock') body.stage = 2;
+    if (kind === 'unlock') body.stage = opts.stage ?? 2;
     return send<SessionSnapshot>(this.api, 'POST', `/admin/sessions/${sessionId}/${kind}`, { body });
   }
 

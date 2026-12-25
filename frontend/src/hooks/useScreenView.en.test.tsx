@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScreenProvider } from '@/context/ScreenContext';
 import { getLeaderboard, getScreenSession, openScreenAccess } from '@/services/screenService';
 import { fakeClients, lastFakeClient, resetFakeRealtime } from '@/test/fakes/fakeRealtime';
+import { SCREEN_TEXTS } from '@/constants/screenTexts';
 import { aLongBoard, aScreenSession, SESSION_ID, TOKEN } from '@/test/screenBuilders';
 
 import { useScreenView } from './useScreenView';
@@ -44,5 +45,18 @@ describe('useScreenView in English', () => {
     await waitFor(() => { expect(result.current.phase).not.toBe('connecting'); });
 
     expect(result.current.joinUrl).toBe(`${aScreenSession('LOBBY').joinUrl}&lang=en`);
+  });
+
+  // Red when the English header of stage 5 is the Ukrainian text or another stage.
+  it('C09a the header at stage 5 reads the English label', async () => {
+    vi.mocked(getScreenSession).mockResolvedValue(aScreenSession('ACTIVE', { session: { stage: 5 } }));
+    vi.mocked(getLeaderboard).mockResolvedValue(aLongBoard(3, { final: false, preliminary: true }));
+    const { result } = renderHook(useScreenView, { wrapper });
+    await waitFor(() => { expect(fakeClients).toHaveLength(1); });
+    act(() => { lastFakeClient().setStatus('online'); });
+    await waitFor(() => { expect(result.current.phase).not.toBe('connecting'); });
+
+    expect(result.current.stageLabel).toBe(SCREEN_TEXTS.STAGES[5]);
+    expect(result.current.stageLabel).not.toMatch(/[а-яіїєґ]/i);
   });
 });

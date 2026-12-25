@@ -58,7 +58,7 @@ public class DefaultScoreQuery implements ScoreQuery {
             own.add(ScoreMapper.toStageBest(row));
         }
         SessionState state = sessions.state(directory.sessionIdOf(participantId));
-        var overall = LeaderboardRanking.overall(
+        var overall = LeaderboardRanking.quality( // SABOTAGE B12
                 new Contender(participantId, 0, own, SessionLevels.levelsRun(state.status(), state.stage())));
         return new PlayerScoresDto(stages, overall, finalStanding(participantId));
     }

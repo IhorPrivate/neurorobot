@@ -57,7 +57,7 @@ import ua.nure.neurorobot.worlds.service.WorldRegistry;
  * mocked so that all wallet ITs share one extra application context. The mocks are wired to behave like the real ports
  * where the wallet depends on it: {@code adjustBalance} is real SQL on {@code participant_state}; {@code execute} runs the
  * handler in a transaction with a context read from the database and, on purpose, takes no row lock; the world is the
- * robotics 1.0.0 economy and shop. Every test gets a fresh fixture (session, participant, two models), deleted afterwards.
+ * robotics 1.1.0 economy and shop. Every test gets a fresh fixture (session, participant, two models), deleted afterwards.
  */
 @Import(QuietLeaderboardConfig.class)
 public abstract class AbstractWalletIT extends AbstractIT {

@@ -111,6 +111,17 @@ export class AdminHomePage {
     return this.controls().getByRole('button', { name: 'Відкрити етап 2' });
   }
 
+  /** Every button «Відкрити етап…» of the controls; none at the last level. */
+  unlockButtons(): Locator {
+    this.ukOnly('unlockButtons');
+    return this.controls().getByRole('button', { name: /^Відкрити етап/ });
+  }
+
+  /** All the buttons of the controls. */
+  controlButtons(): Locator {
+    return this.controls().getByRole('button');
+  }
+
   /** The button «Завершити заняття». */
   finish(): Locator {
     this.ukOnly('finish');

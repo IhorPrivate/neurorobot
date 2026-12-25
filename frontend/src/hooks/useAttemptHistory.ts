@@ -27,10 +27,10 @@ interface Loaded {
 /**
  * Own scored attempts; fetched again whenever the participant state version changes.
  *
- * @param stage - one stage; both stages when omitted
+ * @param stage - one stage; every stage when omitted
  * @returns the attempts and their loading state
  */
-export function useAttemptHistory(stage?: 1 | 2): UseAttemptHistoryResult {
+export function useAttemptHistory(stage?: number): UseAttemptHistoryResult {
   const { snapshot } = usePlayerContext();
   const version = snapshot?.version ?? null;
   const stageKey = stage === undefined ? 'all' : String(stage);
@@ -58,10 +58,10 @@ export function useAttemptHistory(stage?: 1 | 2): UseAttemptHistoryResult {
 /**
  * The attempt list as rows ready to render.
  *
- * @param stage - one stage; both stages when omitted (rows then name their stage)
+ * @param stage - one stage; every stage when omitted (rows then name their stage)
  * @returns the rows and the loading flag
  */
-export function useAttemptHistoryView(stage?: 1 | 2): AttemptHistoryView {
+export function useAttemptHistoryView(stage?: number): AttemptHistoryView {
   const { attempts, loading } = useAttemptHistory(stage);
   return { loading, rows: attemptRowViews(attempts, STAGE_TITLES, stage === undefined, playerReplayPath) };
 }

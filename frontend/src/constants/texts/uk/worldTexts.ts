@@ -40,7 +40,7 @@ export const WORLD_TEXTS: Readonly<Record<string, WorldTexts>> = {
       MOVE_LEFT: { title: 'Ліворуч', description: 'Повернути ліворуч і проїхати одну клітинку.' },
       MOVE_RIGHT: { title: 'Праворуч', description: 'Повернути праворуч і проїхати одну клітинку.' },
     },
-    levels: { 1: 'Архітектор', 2: 'Тренер' },
+    levels: { 1: 'Архітектор', 2: 'Тренер', 3: 'Навігатор', 4: 'Слідопит', 5: 'Мандрівник' },
     strategyDescriptions: {
       EXPLORER: 'Частіше й довше пробує випадкові кроки. Бачить більше ситуацій, але під час навчання робить більше помилок.',
       CAUTIOUS:
@@ -52,6 +52,10 @@ export const WORLD_TEXTS: Readonly<Record<string, WorldTexts>> = {
       'train.demo': {
         title: 'Демонстраційне навчання',
         description: '30 безкоштовних тренувальних епізодів. Результат не обов’язково буде кращим.',
+      },
+      'train.starter': {
+        title: 'Стартове навчання',
+        description: '60 безкоштовних тренувальних епізодів, один раз на рівень. Результат не обов’язково буде кращим.',
       },
       'train.small': {
         title: 'Коротке навчання',

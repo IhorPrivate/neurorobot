@@ -1,17 +1,35 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { LEVELS } from '@/test/worldContract';
+
 import { GUIDE_LESSON_TEXTS } from './guideLessonTexts';
 import { CURRENCY, STAGE_TITLES } from './playerTexts';
 import { STRATEGY_NAMES } from './trainerTexts';
 import * as en from './texts/en/guideLessonTexts';
+import * as enNotes from './texts/en/guideNotesTexts';
+import * as enPupil from './texts/en/guidePupilTexts';
 import * as enPlayer from './texts/en/playerTexts';
 import * as enUi from './texts/en/uiTexts';
 import * as enTrainer from './texts/en/trainerTexts';
 import * as uk from './texts/uk/guideLessonTexts';
+import * as ukNotes from './texts/uk/guideNotesTexts';
+import * as ukPupil from './texts/uk/guidePupilTexts';
 import * as ukUi from './texts/uk/uiTexts';
 
 /** Longest texts of a slide and of the deck, in characters (plan of feature 23, section 5). */
 const LIMITS = { TITLE: 32, LEAD: 90, POINT: 34, HINT: 40, DECK_LABEL: 40, EXIT: 12 } as const;
+/** The wordings of the claim that the game has exactly two levels, in both languages. */
+const TWO_LEVELS_CLAIMS: readonly RegExp[] = [
+  // the heading or lead of a list of the levels
+  /(два рівні|two levels)\s*:/i,
+  // a list of exactly two quoted level names
+  /(рівні|levels):\s*[«“][^»”]+[»”]\s*(і|та|and)\s*[«“][^»”]+[»”]/i,
+  // a sentence about the game itself
+  /((у|в) грі|гра має)( є)?( лише| тільки| всього)? два рівні|гра складається з( лише| тільки)? двох рівнів/i,
+  /(there are|(the )?game (has|consists of))( only| just)? two levels/i,
+  // level 2 as the one the teacher opens for everyone
+  /рівень 2 для всіх|opens level 2/i,
+];
 const SLIDE_IDS = Object.keys(uk.GUIDE_LESSON_TEXTS.SLIDES) as ReadonlyArray<keyof typeof uk.GUIDE_LESSON_TEXTS.SLIDES>;
 
 /** Every leaf of a dictionary as `path -> text`; arrays are walked by index. */
@@ -89,5 +107,36 @@ describe('guide lesson dictionaries', () => {
     expect(en.GUIDE_LESSON_TEXTS.SLIDES.score.TITLE).not.toMatch(/points/i);
     expect(uk.GUIDE_LESSON_TEXTS.SLIDES.rating.POINTS[0]).toBe(ukUi.UI_TEXTS.BOARD.OVERALL);
     expect(en.GUIDE_LESSON_TEXTS.SLIDES.rating.POINTS[0]).toBe(enUi.UI_TEXTS.BOARD.OVERALL);
+  });
+
+  // Red when the first point of slide `loop` says two levels again («Два рівні», "Two levels"), loses the number or the word for level, a point is added or removed, or passes 34.
+  it('G01 the first point of the class deck\'s loop slide names the number of levels of the contract, in uk and en', () => {
+    for (const [language, dictionary, word, two] of [['uk', uk.GUIDE_LESSON_TEXTS, 'рівн', 'два'], ['en', en.GUIDE_LESSON_TEXTS, 'level', 'two']] as const) {
+      const points = dictionary.SLIDES.loop.POINTS;
+      expect(points, language).toHaveLength(3);
+      for (const point of points) expect(point.length, `${language} "${point}"`).toBeLessThanOrEqual(LIMITS.POINT);
+      expect(points[0], language).toContain(String(LEVELS.length));
+      expect(points[0].toLowerCase(), language).toContain(word);
+      expect(points[0].toLowerCase(), language).not.toContain(two);
+    }
+  });
+
+  // Red when a guide text says the game has two levels: «Два рівні:» or a two-name «Рівні:» list as a heading, "the game has two levels", or level 2 as the one opened for
+  // everyone (any of the three reworded strings put back). Lesson time («два рівні займають 30 хвилин») is not that claim.
+  it('G08 no text of the three guide dictionaries, in uk or en, says the game has exactly two levels', () => {
+    const dictionaries = {
+      'uk deck': uk.GUIDE_LESSON_TEXTS,
+      'en deck': en.GUIDE_LESSON_TEXTS,
+      'uk pupil': ukPupil.GUIDE_PUPIL_TEXTS,
+      'en pupil': enPupil.GUIDE_PUPIL_TEXTS,
+      'uk notes': ukNotes.GUIDE_NOTES_TEXTS,
+      'en notes': enNotes.GUIDE_NOTES_TEXTS,
+    };
+    const found = Object.entries(dictionaries).flatMap(([name, dictionary]) =>
+      leaves(dictionary)
+        .filter(([, text]) => TWO_LEVELS_CLAIMS.some((claim) => claim.test(text)))
+        .map(([path, text]) => `${name} ${path}: ${text}`),
+    );
+    expect(found).toEqual([]);
   });
 });

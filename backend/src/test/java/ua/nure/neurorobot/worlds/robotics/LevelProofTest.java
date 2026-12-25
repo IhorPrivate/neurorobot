@@ -19,6 +19,7 @@ class LevelProofTest {
     void levelThree_isHarderAndLearnable() {
         int before = ProofPupils.arrivingGoals(3);
         int after = ProofPupils.goalsAfterPack(3, TrainingStrategy.REWARD_SEEKER, STARTER_EPISODES);
+        System.out.printf("N03 level 3: arriving %d, trained %d of 20%n", before, after);
 
         assertThat(before).as("arriving %d, trained %d", before, after).isLessThanOrEqualTo(8);
         assertThat(after).as("arriving %d, trained %d", before, after).isGreaterThanOrEqualTo(15);
@@ -31,6 +32,7 @@ class LevelProofTest {
     void levelFour_isHardByTheRangeAndLearnable() {
         int before = ProofPupils.arrivingGoals(4);
         int after = ProofPupils.goalsAfterPack(4, TrainingStrategy.CAUTIOUS, STARTER_EPISODES);
+        System.out.printf("N04 level 4: arriving %d, trained %d of 20%n", before, after);
 
         assertThat(before).as("arriving %d, trained %d", before, after).isLessThanOrEqualTo(12);
         assertThat(after).as("arriving %d, trained %d", before, after).isGreaterThanOrEqualTo(14);
@@ -43,6 +45,7 @@ class LevelProofTest {
     void levelFive_learnsFromPracticeMaps() {
         int before = ProofPupils.arrivingGoals(5);
         int after = ProofPupils.goalsAfterPack(5, TrainingStrategy.EXPLORER, STARTER_EPISODES);
+        System.out.printf("N05 level 5: arriving %d, trained %d of 20%n", before, after);
 
         assertThat(before).as("arriving %d, trained %d", before, after).isLessThanOrEqualTo(4);
         assertThat(after).as("arriving %d, trained %d", before, after).isGreaterThanOrEqualTo(14);

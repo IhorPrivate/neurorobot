@@ -1,4 +1,5 @@
-# feature 26: the classes changed for levels 3 to 5
+# feature 26: every class here is also matched by 03-game-core-robotics.gate; one gate file per feature (levels plan)
+# the classes changed for levels 3 to 5
 ua.nure.neurorobot.worlds.robotics.RoboticsWorld
 ua.nure.neurorobot.worlds.robotics.RoboticsMaps
 ua.nure.neurorobot.worlds.robotics.RoboticsManifest

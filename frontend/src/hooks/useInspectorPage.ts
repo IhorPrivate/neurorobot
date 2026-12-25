@@ -23,6 +23,7 @@ import {
   versionRowView,
 } from '@/utils/participantView';
 import { stateAt } from '@/utils/replay';
+import { isSessionOver } from '@/utils/sessionLevels';
 
 const T = ADMIN_BOARD_TEXTS.INSPECTOR;
 
@@ -159,7 +160,7 @@ export function useInspectorPage(): UseInspectorPageResult {
     robotName: participant.robotName,
     avatar: participant.avatar,
     status: ADMIN_BOARD_TEXTS.STATUS[participant.status],
-    stage: stageLabel(row.stage, levelName(row.stage)),
+    stage: stageLabel(row.stage, levelName(row.stage), isSessionOver(dashboard.session.status)),
     model: {
       title: T.TITLE,
       graphTitle: T.GRAPH_TITLE,
