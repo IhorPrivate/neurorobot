@@ -18,12 +18,12 @@ export const GUIDE_NOTES_TEXTS = {
       SHOW: ['The “Joined: N” counter and the lesson code for those who type it in'],
     },
     loop: {
-      SAY: ['Say that nobody steers the robot: in a scored run you only watch.', 'Tell the class that the teacher opens each next level for everyone at once: up to 5 levels, as many as time allows.', 'Plan the time: two levels take 30 minutes, each further level about 8 to 9 minutes more.'],
+      SAY: ['Say that nobody steers the robot: in a scored run you only watch.', 'Tell the class that the teacher opens each next level for everyone at once: up to 5 levels, as many as time allows.', 'For yourself: a lesson with two levels takes 30 minutes; each further level adds about 8 to 9 minutes.'],
       ASK: ['How is this different from a usual game?'],
       SHOW: ['The tabs “Map”, “Brain” and “History” on a pupil’s phone'],
     },
     sensors: {
-      SAY: ['Name the four sensors at the start: “Wall ahead”, “Finish in front”, “Finish to the left” and “Finish to the right”.', 'The slide shows three of them. “Danger sensor” and “Bonus sensor” are bought at level 2; the bonus one reads −1 left, 1 right.'],
+      SAY: ['Name the four sensors at the start: “Wall ahead”, “Finish in front”, “Finish to the left” and “Finish to the right”.', 'The slide shows three of them. “Danger sensor” and “Bonus sensor” are bought from level 2 on; the bonus one reads −1 left, 1 right.'],
       ASK: ['A wall ahead and the finish to the left: what should the robot do?'],
       SHOW: ['Switch the sensors on the slide and show the class the answer'],
     },
@@ -58,7 +58,7 @@ export const GUIDE_NOTES_TEXTS = {
       SHOW: ['“Start training” and its chart; “What changed in the weights”'],
     },
     trainer: {
-      SAY: ['Say that everyone starts with 100 development points: packs cost 30, 50 and 80, sensors 40 and 30.', 'A strategy changes the training, never the scoring. Going back to an earlier version is free.', 'Level 3 “Navigator”: a brain trained for one map makes mistakes on a new one. Say: train it again; the first pack is free.', 'Level 4 “Pathfinder”: far from the finish the finish sensors are silent. Ask what the robot does with no signal: its network’s habit.'],
+      SAY: ['Say that everyone starts with 100 development points: packs cost 30, 50 and 80, sensors 40 and 30.', 'A strategy changes the training, never the scoring. Going back to an earlier version is free.', 'Level 3 “Navigator”: a brain trained for one map makes mistakes on a new one. Say: train it again; “Starter training” is free.', 'Level 4 “Pathfinder”: over 4 cells from the finish, finish sensors are silent. Ask what the robot does with no signal: its network’s habit.'],
       ASK: ['Which strategy would you take first, and why?'],
       SHOW: ['The sensor shop, the training strategies and “Model versions”'],
     },
