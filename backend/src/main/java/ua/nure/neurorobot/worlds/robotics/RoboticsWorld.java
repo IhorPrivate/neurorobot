@@ -26,7 +26,7 @@ import ua.nure.neurorobot.worlds.sdk.WorldManifest;
 import ua.nure.neurorobot.worlds.sdk.WorldRuleViolationException;
 
 /**
- * The robotics pilot world, version 1.0.0, as fixed by {@code docs/contracts/robotics-world-v1.md}.
+ * The robotics pilot world, version 1.1.0, as fixed by {@code docs/contracts/robotics-world-v1.md}.
  * Immutable, thread-safe and deterministic; depends on the JDK and {@code worlds.sdk} only.
  */
 public final class RoboticsWorld implements WorldAdapter {
@@ -36,15 +36,24 @@ public final class RoboticsWorld implements WorldAdapter {
 
     private final WorldManifest manifest;
     private final List<GridMap> maps;
+    private final List<List<GridMap>> practiceMaps;
     private final List<Integer> minTicks;
 
-    /** Creates the world; computes the theoretical minimum of both levels once. */
+    /** Creates the world; computes the theoretical minimum of every level of the manifest once. */
     public RoboticsWorld() {
         this.manifest = RoboticsManifest.create();
-        GridMap one = RoboticsMaps.forStage(1);
-        GridMap two = RoboticsMaps.forStage(2);
-        this.maps = List.of(one, two);
-        this.minTicks = List.of(ShortestPath.minTicks(one), ShortestPath.minTicks(two));
+        List<GridMap> scored = new ArrayList<>();
+        List<List<GridMap>> practice = new ArrayList<>();
+        List<Integer> minima = new ArrayList<>();
+        for (LevelDefinition level : manifest.levels()) {
+            GridMap map = RoboticsMaps.forStage(level.stageNo());
+            scored.add(map);
+            practice.add(RoboticsMaps.practiceMaps(level.stageNo()));
+            minima.add(ShortestPath.minTicks(map));
+        }
+        this.maps = List.copyOf(scored);
+        this.practiceMaps = List.copyOf(practice);
+        this.minTicks = List.copyOf(minima);
     }
 
     private GridMap map(int stage) {
@@ -71,7 +80,7 @@ public final class RoboticsWorld implements WorldAdapter {
      * <p>SCORED always starts at the level's start pose. TRAINING starts there too when {@code seed == 0}; any other
      * seed draws a random free cell and heading from a generator seeded with it.
      *
-     * @throws IllegalArgumentException for a stage outside 1..2 or a seed outside 0..2^53-1
+     * @throws IllegalArgumentException for a stage the manifest does not have or a seed outside 0..2^53-1
      */
     @Override
     public EnvironmentState initialState(long seed, int stage, RunMode mode) {
@@ -126,7 +135,7 @@ public final class RoboticsWorld implements WorldAdapter {
      *
      * <p>Every session and attempt of a level gets the level's challenge seed.
      *
-     * @throws IllegalArgumentException for a stage outside 1..2 or an attempt number outside 1..3
+     * @throws IllegalArgumentException for a stage the manifest does not have or an attempt number outside 1..3
      */
     @Override
     public long createChallengeSeed(long sessionSeed, int stage, int attemptNo) {
