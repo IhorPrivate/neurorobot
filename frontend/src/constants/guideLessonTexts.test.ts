@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { LEVELS } from '@/test/worldContract';
 
 import { GUIDE_LESSON_TEXTS } from './guideLessonTexts';
 import { CURRENCY, STAGE_TITLES } from './playerTexts';
@@ -42,16 +41,6 @@ function leaves(value: unknown, path = ''): Array<[string, string]> {
 
 /** The text of every slide of a dictionary, one string. */
 const textOf = (dictionary: typeof uk.GUIDE_LESSON_TEXTS | typeof en.GUIDE_LESSON_TEXTS): string => leaves(dictionary).map(([, text]) => text).join('\n');
-
-/** The levels of the world's manifest: the first `json` block of the contract, read as row X04 of `dictionaries.test.ts` does. */
-function manifestLevels(): Array<{ name: string }> {
-  const markdown = readFileSync(resolve(import.meta.dirname, '../../../docs/contracts/robotics-world-v1.md'), 'utf8');
-  const json = /```json\n([\s\S]*?)```/.exec(markdown)?.[1];
-  if (json === undefined) throw new Error('no JSON block in robotics-world-v1.md');
-  return (JSON.parse(json) as { levels: Array<{ name: string }> }).levels;
-}
-
-const LEVELS = manifestLevels().length;
 
 afterEach(() => {
   vi.doUnmock('@/utils/language');
@@ -126,7 +115,7 @@ describe('guide lesson dictionaries', () => {
       const points = dictionary.SLIDES.loop.POINTS;
       expect(points, language).toHaveLength(3);
       for (const point of points) expect(point.length, `${language} "${point}"`).toBeLessThanOrEqual(LIMITS.POINT);
-      expect(points[0], language).toContain(String(LEVELS));
+      expect(points[0], language).toContain(String(LEVELS.length));
       expect(points[0].toLowerCase(), language).toContain(word);
       expect(points[0].toLowerCase(), language).not.toContain(two);
     }
