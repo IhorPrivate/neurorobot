@@ -144,23 +144,27 @@ function worldId(world: WorldSummaryDto): string {
   return `${world.worldKey}@${world.worldVersion}`;
 }
 
-/** Status line of a live session: the stage name from the world, and the pause. */
-function statusLine(session: SessionSnapshot, dashboard: AdminDashboard): string {
+/**
+ * Status line of a live session: number and name of the stage, whether it is the last one, and the pause.
+ *
+ * @param session - the live session
+ * @param dashboard - gives the level names of the world
+ * @param hasNext - the world has a level after the open one
+ */
+function statusLine(session: SessionSnapshot, dashboard: AdminDashboard, hasNext: boolean): string {
   if (session.status === 'LOBBY') return P.STATUS_LOBBY;
   const level = dashboard.world.levels.find((item) => item.stageNo === session.stage);
   const stage = level?.name ?? ADMIN_BOARD_TEXTS.TABLE.STAGE(session.stage);
-  const line = P.STATUS_ACTIVE(stage);
+  const line = `${P.STATUS_ACTIVE(session.stage, stage)}${hasNext ? '' : P.STATUS_LAST}`;
   return session.paused ? `${line} · ${P.STATUS_PAUSED}` : line;
 }
 
-/** Label and tone of a command's button. */
-type ButtonView = Pick<ControlItemView, 'label' | 'variant'>;
-
-/** Buttons with a fixed label; the one of `unlock` names the next level and is made per render. */
-const BUTTONS: Record<Exclude<ControlKind, 'unlock'>, ButtonView> = {
+/** Label and tone of a command's button; a null label is made per render (`unlock` names the next level). */
+const BUTTONS: Record<ControlKind, { label: string | null; variant: ControlItemView['variant'] }> = {
   start: { label: C.START, variant: 'primary' },
   pause: { label: C.PAUSE, variant: 'secondary' },
   resume: { label: C.RESUME, variant: 'primary' },
+  unlock: { label: null, variant: 'secondary' },
   finish: { label: C.FINISH, variant: 'danger' },
   cancel: { label: C.CANCEL, variant: 'secondary' },
   rotate: { label: ADMIN_TEXTS.JOIN.ROTATE, variant: 'secondary' },
@@ -193,7 +197,7 @@ export function useSessionPanel(): UseSessionPanelResult {
   const timer = useLessonTimer();
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [pauseText, setPauseText] = useState('');
-  const [confirming, setConfirming] = useState<ControlKind | null>(null);
+  const [confirming, setConfirming] = useState<{ kind: ControlKind; askedAt: string } | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
 
@@ -246,7 +250,9 @@ export function useSessionPanel(): UseSessionPanelResult {
   const nextStage = session.stage + 1;
   const next = dashboard.world.levels.find((item) => item.stageNo === nextStage);
   const unlockLabel = next === undefined ? '' : C.UNLOCK(next.stageNo, next.name);
-  const buttons: Record<ControlKind, ButtonView> = { ...BUTTONS, unlock: { label: unlockLabel, variant: 'secondary' } };
+  // A question asked in another lesson or at another stage no longer stands: its dialog is closed.
+  const moment = `${session.id}/${String(session.stage)}`;
+  const asked = confirming?.askedAt === moment ? confirming.kind : null;
   const states = controlStates(session, status, control.pending);
   const run = (kind: ControlKind): void => {
     setConfirming(null);
@@ -264,11 +270,12 @@ export function useSessionPanel(): UseSessionPanelResult {
   };
   const request = (kind: ControlKind): void => {
     if (confirmTexts(kind, nextStage) === null) run(kind);
-    else setConfirming(kind);
+    else setConfirming({ kind, askedAt: moment });
   };
   const item = (kind: ControlKind): ControlItemView => ({
     id: kind,
-    ...buttons[kind],
+    label: BUTTONS[kind].label ?? unlockLabel,
+    variant: BUTTONS[kind].variant,
     disabledReason: states[kind].reason,
     onClick: () => {
       request(kind);
@@ -278,13 +285,13 @@ export function useSessionPanel(): UseSessionPanelResult {
   const kinds = shownKinds(session, next !== undefined);
   const clock = lessonClock({ elapsedMs: timer.elapsedMs, plannedMs: dashboard.timer.plannedDurationMs });
   const planned = session.stage <= LESSON_PLAN_LEVELS;
-  const dialog = confirmTexts(confirming, nextStage) ?? NO_CONFIRM;
+  const dialog = confirmTexts(asked, nextStage) ?? NO_CONFIRM;
   const pauseShown = kinds.includes('pause');
 
   return {
     view: {
       kind: 'live',
-      status: statusLine(session, dashboard),
+      status: statusLine(session, dashboard, next !== undefined),
       code: session.code,
       timer: {
         elapsed: formatClock(clock.elapsedMs),
@@ -312,12 +319,12 @@ export function useSessionPanel(): UseSessionPanelResult {
         rotate: item('rotate'),
       },
       confirm: {
-        open: confirming !== null,
+        open: asked !== null,
         title: dialog.title,
         text: dialog.text,
         pending: control.pending,
         onConfirm: () => {
-          if (confirming !== null) run(confirming);
+          if (asked !== null) run(asked);
         },
         onCancel: () => {
           setConfirming(null);
