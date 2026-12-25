@@ -1,0 +1,7 @@
+# feature 30 guide-levels: 90 % lines and branches per file (texts only: no production file is added or changed)
+src/constants/texts/uk/guideLessonTexts.ts
+src/constants/texts/en/guideLessonTexts.ts
+src/constants/texts/uk/guidePupilTexts.ts
+src/constants/texts/en/guidePupilTexts.ts
+src/constants/texts/uk/guideNotesTexts.ts
+src/constants/texts/en/guideNotesTexts.ts
