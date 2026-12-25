@@ -413,9 +413,20 @@ describe('AttemptPanel of levels 3 to 5', () => {
     emitFinished(participantId, server);
     await screen.findByRole('region', { name: T.ATTEMPT.NUMBER(1) });
     expect(caption(container)).toHaveTextContent(ROBOT_STATES.SUCCESS);
+    const stepLine = (): HTMLElement | null => screen.queryByText(new RegExp(`^${T.ATTEMPT.STEP(1)}`));
+    const lastAction = (): HTMLElement | null => screen.queryByText(new RegExp(T.ATTEMPT.LAST_ACTION('Хід 2')));
+    expect(stepLine()).toBeVisible();
+    expect(lastAction()).toBeVisible();
 
     await user.click(mapButton(MAP.PRACTICE_MAP(1)));
     expect(caption(container)).toHaveTextContent(ROBOT_STATES.IDLE);
+    expect(stepLine()).not.toBeInTheDocument();
+    expect(lastAction()).not.toBeInTheDocument();
+
+    await user.click(mapButton(MAP.SCORED_MAP));
+    expect(stepLine()).toBeVisible();
+    expect(lastAction()).toBeVisible();
+    await user.click(mapButton(MAP.PRACTICE_MAP(1)));
 
     const base = aLevelsSnapshot(5);
     const paused = renderWithPlayer(<AttemptPanel />, { snapshot: { ...base, session: { ...base.session, paused: true } } });
