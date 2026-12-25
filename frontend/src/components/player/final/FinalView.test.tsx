@@ -1,9 +1,10 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { SHELL_TEXTS } from '@/constants/playerTexts';
+import { SHELL_TEXTS, STAGE_TITLES } from '@/constants/playerTexts';
 import { playAbortedFinish } from '@/test/abortedFinish';
 import { resetFakeRealtime } from '@/test/fakes/fakeRealtime';
+import { aLevelsSnapshot } from '@/test/levelsFixtures';
 import { aPlayerSnapshot, aStageProgress, aTrainingJob, renderWithPlayer } from '@/test/playerBuilders';
 import { aSession } from '@/test/uiKitBuilders';
 
@@ -126,5 +127,27 @@ describe('FinalView', () => {
     await playAbortedFinish(<FinalView />);
 
     expect(placeOf(T.PERCENT_LABEL)).toHaveTextContent(T.PERCENT(null));
+  });
+
+  // Red when every row is titled as level 1, or the scores of a level land in another row.
+  it('C02 finished after five levels: five headings in order and the scores of level 5 in its own row', () => {
+    const base = aLevelsSnapshot(5);
+    renderWithPlayer(<FinalView />, {
+      snapshot: {
+        ...base,
+        stage: 6,
+        session: { ...base.session, status: 'FINISHED', stage: 6 },
+        scores: { stages: [{ stageNo: 5, attemptId: 'a5', attemptNo: 1, quality: 91, speed: 81, combined: 86, simulatedTicks: 16 }], overallScore: 17, finalStanding: null },
+      },
+    });
+
+    const titles = [STAGE_TITLES[1], STAGE_TITLES[2], STAGE_TITLES[3], STAGE_TITLES[4], STAGE_TITLES[5]].map((name) => T.STAGE_SCORE(name));
+    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent).filter((text) => titles.includes(text));
+    expect(headings).toEqual(titles);
+    const fifth = screen.getByRole('heading', { name: T.STAGE_SCORE(STAGE_TITLES[5]) }).closest('li');
+    if (fifth === null) throw new Error('no row of level 5');
+    expect(within(fifth).getByText('86,0')).toBeVisible();
+    expect(within(fifth).getByText('91,0')).toBeVisible();
+    expect(within(fifth).getByText('81,0')).toBeVisible();
   });
 });
