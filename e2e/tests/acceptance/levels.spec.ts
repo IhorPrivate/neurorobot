@@ -24,11 +24,11 @@ import { measure } from '../../support/timing';
 const soft = expect.configure({ soft: true });
 
 const OFFLINE_BANNER = 'Немає інтернету. Усе збережено — продовжимо, коли зв’язок повернеться.';
-const PRACTICE_NOTE = 'Робот тренується на цій карті. Заліковий запуск іде на залікову карту.';
+const PRACTICE_NOTE = 'Робот навчається на цій карті. Заліковий запуск — на заліковій карті.';
 /** `SHELL_TEXTS.LEVEL_HINTS` of the Ukrainian dictionary. */
 const HINTS = {
   3: 'Це нова карта: мозок, навчений на старій, тут помилятиметься. Навчи його знову; датчик може допомогти.',
-  4: 'Датчики фінішу працюють лише в підсвіченій зоні біля фінішу, далі показують 0. Навчи робота діяти в тиші.',
+  4: 'Датчики фінішу працюють лише в підсвіченій зоні біля фінішу, далі показують 0. Навчи робота діяти й без них.',
   5: 'Робот навчається на двох навчальних картах, заліковий запуск — на третій. Один маршрут напам’ять не допоможе.',
 } as const;
 /** The level names by number. */
@@ -486,7 +486,7 @@ test.describe('V5 a lesson of five levels', () => {
         await test.step('V5-02 the unlock dialog of level 2', async () => {
           await openLevel('V5-02', home, pupilApis, 2, async (dialog) => {
             await expect.soft(dialog, 'V5-02 closes').toContainText('Поточний етап закриється');
-            await expect.soft(dialog, 'V5-02 scores').toContainText('Бали в таблицях рейтингу зменшаться');
+            await expect.soft(dialog, 'V5-02 scores').toContainText('Бали в рейтингу зменшаться');
           });
         });
 

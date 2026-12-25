@@ -66,6 +66,7 @@ class OpenApiContractIT extends AbstractIT {
             assertBound(document, which, 2, "PlayerSnapshot", "stages", "minItems");
             assertBound(document, which, 5, "PlayerSnapshot", "stages", "maxItems");
             assertBound(document, which, 5, "LeaderboardRowDto", "stageScores", "maxItems");
+            assertBound(document, which, 15, "AttemptListResponse", "items", "maxItems");
             assertBound(document, which, 2, "DashboardAnalyticsDto", "stageSuccessCounts", "minItems");
             assertBound(document, which, 5, "DashboardAnalyticsDto", "stageSuccessCounts", "maxItems");
             List<?> required = (List<?>) at(document, "components", "schemas", "DashboardAnalyticsDto", "required");
