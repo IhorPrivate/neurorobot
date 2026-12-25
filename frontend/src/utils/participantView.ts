@@ -55,7 +55,7 @@ export function activityLabel(row: DashboardParticipantDto): string {
  * Attempts of the current stage as `used з max`.
  *
  * @param row - the dashboard row
- * @returns the text, or the dash when the stage has no progress entry (lobby, final)
+ * @returns the text, or the dash when the stage has no progress entry (lobby)
  */
 export function attemptsLabel(row: DashboardParticipantDto): string {
   const progress = row.stages.find((entry) => entry.stageNo === row.stage);
@@ -68,7 +68,7 @@ export function attemptsLabel(row: DashboardParticipantDto): string {
  * @param row - the dashboard row
  * @param levelName - name of the level of the row's current stage, or null
  * @param inspectorPath - route of the inspector page of a participant id
- * @param over - the session is over: the stage cell reads "final"
+ * @param over - the session is over: the stage cell reads "final", the attempts cell the dash (the row's stage is then the one after the last level run)
  */
 export function participantRowView(
   row: DashboardParticipantDto,
@@ -86,7 +86,7 @@ export function participantRowView(
     presence: participant.online ? T.ONLINE : T.OFFLINE,
     online: participant.online,
     stage: stageLabel(row.stage, levelName, over),
-    attempts: attemptsLabel(row),
+    attempts: over ? T.NONE : attemptsLabel(row),
     activity: activityLabel(row),
     score: row.stageScores.length === 0 ? formatScore(null) : formatScore(row.overallScore),
     inspectorPath: inspectorPath(participant.participantId),

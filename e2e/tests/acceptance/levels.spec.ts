@@ -24,11 +24,11 @@ import { measure } from '../../support/timing';
 const soft = expect.configure({ soft: true });
 
 const OFFLINE_BANNER = 'Немає інтернету. Усе збережено — продовжимо, коли зв’язок повернеться.';
-const PRACTICE_NOTE = 'Робот тренується на цій карті. Заліковий запуск іде на залікову карту.';
+const PRACTICE_NOTE = 'Робот навчається на цій карті. Заліковий запуск — на заліковій карті.';
 /** `SHELL_TEXTS.LEVEL_HINTS` of the Ukrainian dictionary. */
 const HINTS = {
   3: 'Це нова карта: мозок, навчений на старій, тут помилятиметься. Навчи його знову; датчик може допомогти.',
-  4: 'Датчики фінішу працюють лише в підсвіченій зоні біля фінішу, далі показують 0. Навчи робота діяти в тиші.',
+  4: 'Датчики фінішу працюють лише в підсвіченій зоні біля фінішу, далі показують 0. Навчи робота діяти й без них.',
   5: 'Робот навчається на двох навчальних картах, заліковий запуск — на третій. Один маршрут напам’ять не допоможе.',
 } as const;
 /** The level names by number. */
@@ -187,6 +187,15 @@ async function expectTeacherBoard(row: string, teacher: Page, home: AdminHomePag
   for (const [alias, value] of values) await expect.soft(board.score(board.overall(), alias), `${row} board ${alias}`).toHaveText(value);
 }
 
+/** A layout check of a row as a soft claim: the helpers of support/layout.ts are hard, and a red one would hide the rows after it. */
+async function softly(label: string, check: () => Promise<void>): Promise<void> {
+  const failure = await check().then(
+    () => '',
+    (error: unknown) => String(error),
+  );
+  expect.soft(failure, label).toBe('');
+}
+
 /** Three failed runs of a level and the refused fourth. */
 async function threeFailed(row: string, pupil: PupilApi, runs = 3): Promise<void> {
   for (let run = 0; run < runs; run += 1) expectRun(row, await pupil.runAttempt(), LEVEL_RUNS.STUCK[2]);
@@ -303,7 +312,7 @@ test.describe('V3 a lesson of three levels, finished from a pause', () => {
           await projector.goto(withLang(session.screenPath, 'en'));
           const header = new ScreenPage(projector, 'en').text('Stage 3 — Navigator');
           await expect.soft(header, 'V3-02 projector').toBeVisible({ timeout: WAIT.live * 3 });
-          if (await header.isVisible()) await expectInside(projector, header);
+          if (await header.isVisible()) await softly('V3-02 header inside', () => expectInside(projector, header));
         });
 
         const joiner = await test.step('V3-03 a pupil joins at level 3', async () => {
@@ -404,16 +413,17 @@ test.describe('V4 a pupil who joins at level 4, and a cancelled lesson', () => {
       });
 
       await test.step('V4-04 the teacher cancels', async () => {
-        expectStatus(await teacherApi.command(session.sessionId, 'cancel'), 200, 'cancel');
-        await waitSession(pupil, 'CANCELLED');
-        const snapshot = await pupil.snapshot();
-        expect.soft(snapshot.session.stage, 'V4-04 stage').toBe(4);
-        expect.soft(near(snapshot.scores.overallScore, only.overall), `V4-04 overall: got ${String(snapshot.scores.overallScore)}`).toBe(true);
-        expect.soft(snapshot.scores.finalStanding, 'V4-04 standing').toBeNull();
-        await expect.soft(page.getByRole('heading', { name: 'Заняття скасовано' }), 'V4-04 phone').toBeVisible({ timeout: 5000 });
+        // The cancel revokes the pupil cookies, so the next heartbeat (every 15 s) answers 401 and the phone leaves for the join form.
+        // A heartbeat that fails on the network does nothing: it is blocked for this page to keep the cancelled view on screen.
+        await page.route('**/api/v1/player/heartbeat', (route) => route.abort('failed'));
+        const cancelled = expectStatus(await teacherApi.command(session.sessionId, 'cancel'), 200, 'cancel');
+        await expect.soft(play.cancelled(), 'V4-04 phone').toBeVisible({ timeout: 5000 });
         await expect.soft(play.finalStages(), 'V4-04 no rows').toHaveCount(0);
         await expect.soft(screen.cancelled(), 'V4-04 projector').toBeVisible({ timeout: 5000 });
-        expect.soft((await pupil.startAttempt()).status, 'V4-04 start after the cancel').toBe(409);
+        expect.soft([cancelled.status, cancelled.stage], 'V4-04 session').toEqual(['CANCELLED', 4]);
+        await expectTables('V4-04', read, [only]);
+        expect.soft((await read()).final, 'V4-04 final').toBe(false);
+        expect.soft((await pupil.get('/player/me/snapshot')).status, 'V4-04 pupil request after the cancel').toBe(401);
       });
     },
   );
@@ -476,7 +486,7 @@ test.describe('V5 a lesson of five levels', () => {
         await test.step('V5-02 the unlock dialog of level 2', async () => {
           await openLevel('V5-02', home, pupilApis, 2, async (dialog) => {
             await expect.soft(dialog, 'V5-02 closes').toContainText('Поточний етап закриється');
-            await expect.soft(dialog, 'V5-02 scores').toContainText('Бали в таблицях рейтингу зменшаться');
+            await expect.soft(dialog, 'V5-02 scores').toContainText('Бали в рейтингу зменшаться');
           });
         });
 
@@ -509,7 +519,7 @@ test.describe('V5 a lesson of five levels', () => {
           await expect.soft(home.remaining(), 'V5-05 no remaining').toHaveCount(0);
           const header = screen.text('Етап 3 — Навігатор');
           await expect.soft(header, 'V5-05 projector').toBeVisible();
-          if (await header.isVisible()) await expectInside(projector, header);
+          if (await header.isVisible()) await softly('V5-05 header inside', () => expectInside(projector, header));
           await expect.soft(home.participant('Walker'), 'V5-05 teacher row').toContainText('Навігатор');
         });
 
@@ -558,7 +568,7 @@ test.describe('V5 a lesson of five levels', () => {
           await expect.soft(play.level('Слідопит'), 'V5-09 phone').toBeVisible();
           await expect.soft(play.levelHint(), 'V5-09 hint').toHaveText(HINTS[4]);
           await expect.soft(play.goalZone(), 'V5-09 zone').toBeVisible();
-          await expectNoSideScroll(phone);
+          await softly('V5-09 no sideways scroll', () => expectNoSideScroll(phone));
           await expect.soft(screen.text('Етап 4 — Слідопит'), 'V5-09 projector').toBeVisible({ timeout: WAIT.live * 3 });
           await expect.soft(home.controlButtons(), 'V5-09 controls').toHaveCount(4);
         });
@@ -586,6 +596,7 @@ test.describe('V5 a lesson of five levels', () => {
           await expect.poll(serverSteps, { intervals: [...POLL.intervals], timeout: WAIT.live, message: 'the run has stepped' }).toBeGreaterThanOrEqual(3);
           await home.pause().click();
           await waitPaused(walker, true);
+          expect.soft(await serverSteps(), 'V5-11 the run was still going when the pause landed').toBeGreaterThanOrEqual(3);
           const moved = await expectStable(serverSteps, 5 * started.tickIntervalMs).then(
             () => false,
             () => true,
@@ -652,26 +663,31 @@ test.describe('V5 a lesson of five levels', () => {
         });
 
         await test.step('V5-14 training on the practice maps, a run on the scored map, three attempts', async () => {
-          const bought = expectStatus(await stuck.train('train.starter', 'REWARD_SEEKER'), 202, 'Stuck trains at level 5');
-          const job = await stuck.waitJob(bought.job.id);
-          expect.soft(job.status, 'V5-14 job').toBe('COMPLETED');
-          expect.soft(job.stageNo, 'V5-14 job level').toBe(5);
-          const attempt = await stuck.runAttempt();
-          expect.soft(attempt.status, 'V5-14 the trained run settles').toMatch(/^(SUCCESS|FAILURE)$/);
-          if (attempt.status === 'SUCCESS') {
-            trained = {
-              ...LEVEL_RUNS.STUCK[5],
-              status: 'SUCCESS',
-              qualityScore: attempt.qualityScore,
-              speedScore: attempt.speedScore,
-              combinedScore: attempt.combinedScore ?? 0,
-            };
+          const bought = await stuck.train('train.starter', 'REWARD_SEEKER');
+          expect.soft(bought.status, 'V5-14 starter pack').toBe(202);
+          let runsLeft = 3;
+          if (bought.status === 202) {
+            const job = await stuck.waitJob(bought.body.job.id);
+            expect.soft(job.status, 'V5-14 job').toBe('COMPLETED');
+            expect.soft(job.stageNo, 'V5-14 job level').toBe(5);
+            const attempt = await stuck.runAttempt();
+            runsLeft = 2;
+            expect.soft(attempt.status, 'V5-14 the trained run settles').toMatch(/^(SUCCESS|FAILURE)$/);
+            if (attempt.status === 'SUCCESS') {
+              trained = {
+                ...LEVEL_RUNS.STUCK[5],
+                status: 'SUCCESS',
+                qualityScore: attempt.qualityScore,
+                speedScore: attempt.speedScore,
+                combinedScore: attempt.combinedScore ?? 0,
+              };
+            }
+            const replay = expectStatus(await stuck.get<AttemptReplay>(`/player/attempts/${attempt.id}/replay`), 200, 'replay');
+            expect.soft(replay.scene.practiceScenes, 'V5-14 practice scenes').toHaveLength(2);
+            expect.soft(replay.steps.filter((step) => (step.state.data.map ?? 0) !== 0), 'V5-14 steps off the scored map').toHaveLength(0);
           }
-          const replay = expectStatus(await stuck.get<AttemptReplay>(`/player/attempts/${attempt.id}/replay`), 200, 'replay');
-          expect.soft(replay.scene.practiceScenes, 'V5-14 practice scenes').toHaveLength(2);
-          expect.soft(replay.steps.filter((step) => (step.state.data.map ?? 0) !== 0), 'V5-14 steps off the scored map').toHaveLength(0);
           await stuck.prepare(STUCK);
-          await threeFailed('V5-14', stuck, 2);
+          await threeFailed('V5-14', stuck, runsLeft);
         });
 
         await test.step('V5-15 nothing to open after level 5', async () => {
@@ -718,7 +734,7 @@ test.describe('V5 a lesson of five levels', () => {
           await expect.soft(play.finalPlace('Місце в загальному рейтингу'), 'V5-18 place').toContainText('1 з 3');
           const header = screen.text('Фінал · етапів: 5');
           await expect.soft(header, 'V5-18 header').toBeVisible({ timeout: 5000 });
-          if (await header.isVisible()) await expectInside(projector, header);
+          if (await header.isVisible()) await softly('V5-18 header inside', () => expectInside(projector, header));
           await expect.soft(screen.winners(), 'V5-18 winners').toBeVisible();
           await expect.soft(screen.row(screen.overallTable(), 'Walker'), 'V5-18 projector Walker').toContainText(shown(at(final, 0).overall));
           await expect.soft(screen.row(screen.overallTable(), 'Direct'), 'V5-18 projector Direct').toContainText(shown(at(final, 1).overall));

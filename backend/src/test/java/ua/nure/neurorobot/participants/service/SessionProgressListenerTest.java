@@ -206,22 +206,23 @@ class SessionProgressListenerTest {
     }
 
     @Test
-    @DisplayName("U31 SessionFinished and SessionCancelled close OPEN and WAITING stages, keep LOCKED ones, finish the participant at the closed stage + 1")
+    @DisplayName("U31 SessionFinished and SessionCancelled close the OPEN or WAITING stage, keep CLOSED and LOCKED ones, finish the participant at the closed stage + 1")
     void u31_onFinishedAndCancelled_finishEveryone() throws NoSuchMethodException {
-        // red when LOCKED stages are closed too
+        // red when LOCKED stages are closed too, a WAITING stage is left open or an earlier closed stage is closed again
+        Instant earlier = NOW.minusSeconds(300);
         Member playing = member(StageStatus.CLOSED, StageStatus.OPEN, 2);
-        Member waiting = member(StageStatus.WAITING, StageStatus.LOCKED, 1);
+        Member waiting = member(StageStatus.CLOSED, StageStatus.WAITING, 2);
+        playing.stage1().setClosedAt(earlier);
+        waiting.stage1().setClosedAt(earlier);
         sessionHas(playing, waiting);
 
         listener.onFinished(new SessionFinished(sessionId, adminId, 6L, 2, NOW));
 
-        assertThat(playing.stage1().getStatus()).isEqualTo(StageStatus.CLOSED);
-        assertThat(playing.stage2().getStatus()).isEqualTo(StageStatus.CLOSED);
-        assertThat(playing.stage2().getClosedAt()).isEqualTo(NOW);
-        assertThat(waiting.stage1().getStatus()).isEqualTo(StageStatus.CLOSED);
-        assertThat(waiting.stage2().getStatus()).isEqualTo(StageStatus.LOCKED);
-        assertThat(waiting.stage2().getClosedAt()).isNull();
         for (Member member : List.of(playing, waiting)) {
+            assertThat(member.stage1().getStatus()).isEqualTo(StageStatus.CLOSED);
+            assertThat(member.stage1().getClosedAt()).isEqualTo(earlier);
+            assertThat(member.stage2().getStatus()).isEqualTo(StageStatus.CLOSED);
+            assertThat(member.stage2().getClosedAt()).isEqualTo(NOW);
             assertThat(member.state().getCurrentStage()).isEqualTo(3);
             verify(head).changeStatus(member.id(), ParticipantStatus.FINISHED);
         }

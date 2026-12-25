@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-
 import { describe, expect, it, vi } from 'vitest';
+
+import { LEVELS } from '@/test/worldContract';
 
 import { GUIDE_PUPIL_TEXTS } from './guidePupilTexts';
 import * as enArchitect from './texts/en/architectTexts';
@@ -66,16 +65,6 @@ function quotedTerms(language: 'uk' | 'en'): Array<[SlideId, string]> {
   ];
 }
 
-/** The levels of the world's manifest: the first `json` block of the contract, read as row X04 of `dictionaries.test.ts` does. */
-function manifestLevels(): Array<{ name: string }> {
-  const markdown = readFileSync(resolve(import.meta.dirname, '../../../docs/contracts/robotics-world-v1.md'), 'utf8');
-  const json = /```json\n([\s\S]*?)```/.exec(markdown)?.[1];
-  if (json === undefined) throw new Error('no JSON block in robotics-world-v1.md');
-  return (JSON.parse(json) as { levels: Array<{ name: string }> }).levels;
-}
-
-const LEVELS = manifestLevels().length;
-
 describe('GUIDE_PUPIL_TEXTS', () => {
   // Red when a title grows past a 360 px slide, a key is missing in one language, a name the slides quote is renamed in the game's dictionaries or a punishing word enters a lead.
   it('P02 same key paths in uk and en, no empty text, the length limits, the product terms, no punishing word; the selector is uk by default and en under the mock', async () => {
@@ -133,7 +122,7 @@ describe('GUIDE_PUPIL_TEXTS', () => {
       ['en', en.GUIDE_PUPIL_TEXTS, 'level', enPlayer.STAGE_TITLES[2]],
     ] as const) {
       const point = dictionary.SLIDES.goal.POINTS[0];
-      expect(point, language).toContain(String(LEVELS));
+      expect(point, language).toContain(String(LEVELS.length));
       expect(point.toLowerCase(), language).toContain(word);
       expect(point, language).not.toContain(second);
     }

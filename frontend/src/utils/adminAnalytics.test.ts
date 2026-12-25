@@ -21,8 +21,6 @@ describe('liveAnalytics', () => {
       onlineCount: 2,
       readyCount: 1,
       waitingCount: 1,
-      stage1SuccessCount: 2,
-      stage2SuccessCount: 1,
       attemptsTotal: 17,
       collisionsTotal: 4,
     });

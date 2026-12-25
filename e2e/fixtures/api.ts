@@ -68,7 +68,7 @@ export interface CreateSessionOptions {
   /** World to play; the default is the first world of `GET /admin/worlds`. */
   worldKey?: string;
   worldVersion?: string;
-  /** Start the session (stage 1) after creating it; the default leaves it in the lobby. Implied by `stage` 1 or 2. */
+  /** Start the session (stage 1) after creating it; the default leaves it in the lobby. Implied by `stage` 1 to 5. */
   start?: boolean;
   /** Stage to bring the session to: 0 lobby (default), 1 started, 2 to 5 started and unlocked up to that level. */
   stage?: 0 | 1 | 2 | 3 | 4 | 5;

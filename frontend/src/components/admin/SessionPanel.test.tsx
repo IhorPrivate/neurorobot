@@ -1,10 +1,14 @@
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LESSON_PLAN_LEVELS, LESSON_WARNING_MS } from '@/constants/admin';
 import { ADMIN_BOARD_TEXTS } from '@/constants/adminBoardTexts';
 import { ADMIN_TEXTS } from '@/constants/adminTexts';
+import { AdminContext } from '@/context/AdminContext';
+import { AdminScopeContext } from '@/context/AdminScopeContext';
+import { ConnectionProvider } from '@/context/ConnectionContext';
 import { getAdminMe } from '@/services/authService';
 import {
   cancelSession,
@@ -20,10 +24,11 @@ import {
 import { listWorlds } from '@/services/worldService';
 import { aDashboard, aLevelsWorld, aMe, anAnalytics, aProblem, aSessionOf, aSummary, aWorldSummary } from '@/test/adminBuilders';
 import { lastFakeClient, resetFakeRealtime } from '@/test/fakes/fakeRealtime';
-import { deferred, renderAdmin } from '@/test/renderAdmin';
+import { aConnection, anAdminContext, aScope, deferred, renderAdmin } from '@/test/renderAdmin';
 import { anEvent, aWorld } from '@/test/uiKitBuilders';
 import { formatClock } from '@/utils/lessonClock';
 import { qrMatrix, qrPath } from '@/utils/qrMatrix';
+import { SessionPanel } from './SessionPanel';
 
 vi.mock('@/services/realtimeClient', async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>();
@@ -233,7 +238,7 @@ describe('SessionPanel live', () => {
     await openSession(LOBBY);
     await user.click(button(ADMIN_TEXTS.CONTROLS.START));
 
-    expect(await screen.findByText(ADMIN_TEXTS.PANEL.STATUS_ACTIVE('Level 1'))).toBeInTheDocument();
+    expect(await screen.findByText(ADMIN_TEXTS.PANEL.STATUS_ACTIVE(1, 'Level 1'))).toBeInTheDocument();
     expect(startSession).toHaveBeenCalledWith('s1', expect.objectContaining({ expectedStateVersion: 5 }));
   });
 
@@ -532,20 +537,88 @@ describe('SessionPanel five stages', () => {
     expect(controlButtons().map((item) => item.textContent)).toEqual([ADMIN_TEXTS.CONTROLS.PAUSE, ADMIN_TEXTS.CONTROLS.FINISH, ADMIN_TEXTS.CONTROLS.CANCEL]);
   });
 
-  // Red when the stage of the dialog is kept from the moment it opened.
-  it('X06 a stage opened elsewhere renames the open dialog; confirming sends that stage once', async () => {
-    const user = userEvent.setup();
-    vi.mocked(unlockStage).mockResolvedValue(aSessionOf(7, { stage: 5 }));
+  // Red when the suffix of the last stage is missing, or follows the pause text.
+  it('C10 the status line of the last stage says it is the last one, before the pause text', async () => {
+    const { STATUS_ACTIVE, STATUS_LAST, STATUS_PAUSED } = ADMIN_TEXTS.PANEL;
+    const line = `${STATUS_ACTIVE(5, 'Traveller')}${STATUS_LAST}`;
+
+    await openLevels(aSessionOf(5, { stage: 5 }));
+    expect(screen.getByRole('heading', { name: line })).toBeInTheDocument();
+
+    await openLevels(aSessionOf(5, { stage: 5, paused: true }));
+    expect(screen.getByRole('heading', { name: `${line} · ${STATUS_PAUSED}` })).toBeInTheDocument();
+  });
+
+  // Red when the suffix is added at every stage.
+  it('C11 the status line of a middle stage has its number and name and no suffix', async () => {
     await openLevels(aSessionOf(5, { stage: 3 }));
-    await user.click(button(unlockLabel(4)));
-    expect(await screen.findByRole('dialog', { name: ADMIN_TEXTS.CONFIRM.UNLOCK_TITLE(4) })).toBeInTheDocument();
 
-    server = aSessionOf(6, { stage: 4 });
-    act(() => { lastFakeClient().emit('/topic/session.s1', anEvent('session.updated', 6, { session: server, change: 'STAGE_UNLOCKED' })); });
-    const dialog = await screen.findByRole('dialog', { name: ADMIN_TEXTS.CONFIRM.UNLOCK_TITLE(5) });
-    await user.click(within(dialog).getByRole('button', { name: ADMIN_TEXTS.CONFIRM.YES }));
+    expect(screen.getByRole('heading', { name: ADMIN_TEXTS.PANEL.STATUS_ACTIVE(3, 'Navigator') })).toBeInTheDocument();
+  });
 
-    await waitFor(() => { expect(unlockStage).toHaveBeenCalledTimes(1); });
-    expect(unlockStage).toHaveBeenCalledWith('s1', expect.objectContaining({ stage: 5 }));
+  /** Delivers `session` as the lesson's next state, as when the teacher acts on another device. */
+  function changedElsewhere(session: ReturnType<typeof aSessionOf>): void {
+    server = session;
+    act(() => { lastFakeClient().emit('/topic/session.s1', anEvent('session.updated', session.version, { session, change: 'STAGE_UNLOCKED' })); });
+  }
+
+  // Red when a question stays open after the stage changed under it (`asked = confirming?.kind ?? null`).
+  it.each([
+    ['X06', 3],
+    ['X07', 4],
+  ] as const)('%s the unlock asked at stage %i is closed when that stage is opened elsewhere; nothing is sent', async (_id, stage) => {
+    const user = userEvent.setup();
+    await openLevels(aSessionOf(5, { stage }));
+    await user.click(button(unlockLabel(stage + 1)));
+    expect(await screen.findByRole('dialog', { name: ADMIN_TEXTS.CONFIRM.UNLOCK_TITLE(stage + 1) })).toBeInTheDocument();
+
+    changedElsewhere(aSessionOf(6, { stage: stage + 1 }));
+
+    // The status line shows that the new stage has arrived.
+    await screen.findByRole('heading', { name: new RegExp(ADMIN_TEXTS.PANEL.STATUS_ACTIVE(stage + 1, aLevelsWorld().levels[stage]?.name ?? '')) });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(unlockStage).not.toHaveBeenCalled();
+  });
+
+  // Red when only the unlock question is dropped on a stage change.
+  it('X08 a finish asked at stage 3 is closed when the stage moves to 4; no finish is sent', async () => {
+    const user = userEvent.setup();
+    await openLevels(aSessionOf(5, { stage: 3 }));
+    await user.click(button(ADMIN_TEXTS.CONTROLS.FINISH));
+    expect(await screen.findByRole('dialog', { name: ADMIN_TEXTS.CONFIRM.FINISH_TITLE })).toBeInTheDocument();
+
+    changedElsewhere(aSessionOf(6, { stage: 4 }));
+
+    await screen.findByRole('button', { name: unlockLabel(5) });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(finishSession).not.toHaveBeenCalled();
+  });
+
+  // Red when the question remembers the stage only, not the lesson.
+  it('X09 a finish asked in one lesson shows no dialog in another lesson at the same stage', async () => {
+    const user = userEvent.setup();
+    const scope = aScope().value;
+    const connection = aConnection();
+    // The same panel is given another lesson's dashboard: the tree keeps its shape, so the panel keeps its state.
+    const panel = (session: ReturnType<typeof aSessionOf>) => (
+      <MemoryRouter>
+        <AdminContext value={anAdminContext({ dashboard: aDashboard({ session, world: aLevelsWorld() }) })}>
+          <AdminScopeContext value={scope}>
+            <ConnectionProvider value={connection}>
+              <SessionPanel />
+            </ConnectionProvider>
+          </AdminScopeContext>
+        </AdminContext>
+      </MemoryRouter>
+    );
+    const { rerender } = render(panel(aSessionOf(5, { stage: 3 })));
+    await user.click(button(ADMIN_TEXTS.CONTROLS.FINISH));
+    expect(await screen.findByRole('dialog', { name: ADMIN_TEXTS.CONFIRM.FINISH_TITLE })).toBeInTheDocument();
+
+    rerender(panel(aSessionOf(5, { id: 's2', code: 'XYZ789', stage: 3 })));
+
+    expect(screen.getByText('XYZ789')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(finishSession).not.toHaveBeenCalled();
   });
 });

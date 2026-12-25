@@ -14,19 +14,19 @@ export function AttemptPanel(): ReactElement {
   const view = useAttemptPanel();
   return (
     <section className={styles.panel} aria-label={T.ATTEMPT.TITLE}>
-      {view.rules === null ? null : <ScoringRules {...view.rules} />}
       {view.hint === null ? null : (
         <p className={styles.hint} data-testid="level-hint">
           {view.hint}
         </p>
       )}
+      {view.rules === null ? null : <ScoringRules {...view.rules} />}
       {view.map === null ? (
         <p className={styles.note}>{T.ATTEMPT.NO_LEVEL}</p>
       ) : (
         <>
           {view.map.maps === null ? null : <MapSwitcher {...view.map.maps} />}
-          {view.map.note === null ? null : (
-            <p className={styles.note} data-testid="map-note">
+          {view.map.maps === null ? null : (
+            <p className={styles.note} role="status" data-testid="map-note">
               {view.map.note}
             </p>
           )}

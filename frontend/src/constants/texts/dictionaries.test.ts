@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
+
+import { worldManifest } from '@/test/worldContract';
 
 import * as enAdmin from './en/adminTexts';
 import * as enAdminBoard from './en/adminBoardTexts';
@@ -69,7 +69,7 @@ const SIGNATURES: Readonly<Record<string, Kind>> = {
   'SCREEN_TEXTS.FINAL': 'n',
   'UI_TEXTS.MAP.PRACTICE_MAP': 'n',
   'ADMIN_TEXTS.PANEL.LEVELS': 'strs',
-  'ADMIN_TEXTS.PANEL.STATUS_ACTIVE': 's',
+  'ADMIN_TEXTS.PANEL.STATUS_ACTIVE': 'ns',
   'ADMIN_TEXTS.PROBLEM.RATE_LIMITED': 'n',
   'ARCHITECT_TEXTS.ATTEMPT.START_LEFT': 'n',
   'ARCHITECT_TEXTS.ATTEMPT.STEP': 'n',
@@ -247,17 +247,7 @@ describe('dictionaries', () => {
 
   // Red when a key of the manifest has no Ukrainian text (for example `bonus_side` deleted): the pupil would read the English server text.
   it('X04 uk WORLD_TEXTS.robotics has every observation, action, level, strategy and item key of robotics-world-v1.md, and serverTitle equals its title', () => {
-    const markdown = readFileSync(resolve(import.meta.dirname, '../../../../docs/contracts/robotics-world-v1.md'), 'utf8');
-    const json = /```json\n([\s\S]*?)```/.exec(markdown)?.[1];
-    if (json === undefined) throw new Error('no JSON block in robotics-world-v1.md');
-    const manifest = JSON.parse(json) as {
-      title: string;
-      observations: Array<{ key: string }>;
-      actions: Array<{ key: string }>;
-      levels: Array<{ stageNo: number }>;
-      strategies: Array<{ strategy: string }>;
-      upgrades: Array<{ key: string }>;
-    };
+    const manifest = worldManifest();
     const robotics = WORLD_TEXTS.robotics;
     if (robotics === undefined) throw new Error('no robotics texts');
 

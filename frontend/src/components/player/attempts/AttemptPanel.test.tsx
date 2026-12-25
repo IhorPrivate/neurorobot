@@ -338,13 +338,14 @@ describe('AttemptPanel of levels 3 to 5', () => {
   });
 
   // Red when the panel gives no switcher, or a practice map keeps the scored one's hazards or has no note.
-  it('C11 level 5 offers the scored and two practice maps; practice 1 draws 4 hazards, the robot at the start and the note; the scored map brings 3 back; level 4 has no switcher', async () => {
+  it('C11 level 5 offers the scored and two practice maps; practice 1 draws 4 hazards, the robot at the start and the note; the scored map brings 3 back; level 4 has no switcher and no note', async () => {
     const user = userEvent.setup();
     const first = renderWithPlayer(<Both />, { snapshot: aLevelsSnapshot(5) });
     const switcher = screen.getByTestId('map-switcher');
     expect([...switcher.querySelectorAll('button')].map((b) => b.textContent)).toEqual([MAP.SCORED_MAP, MAP.PRACTICE_MAP(1), MAP.PRACTICE_MAP(2)]);
     expect(hazards()).toBe(3);
-    expect(screen.queryByTestId('map-note')).not.toBeInTheDocument();
+    expect(screen.getByTestId('map-note')).toBeEmptyDOMElement();
+    expect(screen.getByTestId('map-note')).toHaveAttribute('role', 'status');
 
     await user.click(mapButton(MAP.PRACTICE_MAP(1)));
     expect(hazards()).toBe(4);
@@ -354,11 +355,12 @@ describe('AttemptPanel of levels 3 to 5', () => {
 
     await user.click(mapButton(MAP.SCORED_MAP));
     expect(hazards()).toBe(3);
-    expect(screen.queryByTestId('map-note')).not.toBeInTheDocument();
+    expect(screen.getByTestId('map-note')).toBeEmptyDOMElement();
     first.unmount();
 
     renderWithPlayer(<Both />, { snapshot: aLevelsSnapshot(4) });
     expect(screen.queryByTestId('map-switcher')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('map-note')).not.toBeInTheDocument();
   });
 
   // Red when the pick does not carry the attempt id: the practice map would come back after the run.
@@ -391,7 +393,10 @@ describe('AttemptPanel of levels 3 to 5', () => {
   it('C13 levels 3, 4 and 5 show their own hint; levels 1 and 2 have none', () => {
     for (const stageNo of [3, 4, 5] as const) {
       const view = renderWithPlayer(<Both />, { snapshot: aLevelsSnapshot(stageNo) });
-      expect(screen.getByTestId('level-hint').textContent).toBe(SHELL_TEXTS.LEVEL_HINTS[stageNo]);
+      const hint = screen.getByTestId('level-hint');
+      expect(hint.textContent).toBe(SHELL_TEXTS.LEVEL_HINTS[stageNo]);
+      const rules = screen.getByText(T.RULES.TITLE).closest('details');
+      expect(rules === null ? 0 : hint.compareDocumentPosition(rules)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
       view.unmount();
     }
     for (const stageNo of [1, 2]) {
@@ -410,9 +415,20 @@ describe('AttemptPanel of levels 3 to 5', () => {
     emitFinished(participantId, server);
     await screen.findByRole('region', { name: T.ATTEMPT.NUMBER(1) });
     expect(caption(container)).toHaveTextContent(ROBOT_STATES.SUCCESS);
+    const stepLine = (): HTMLElement | null => screen.queryByText(new RegExp(`^${T.ATTEMPT.STEP(1)}`));
+    const lastAction = (): HTMLElement | null => screen.queryByText(new RegExp(T.ATTEMPT.LAST_ACTION('Хід 2')));
+    expect(stepLine()).toBeVisible();
+    expect(lastAction()).toBeVisible();
 
     await user.click(mapButton(MAP.PRACTICE_MAP(1)));
     expect(caption(container)).toHaveTextContent(ROBOT_STATES.IDLE);
+    expect(stepLine()).not.toBeInTheDocument();
+    expect(lastAction()).not.toBeInTheDocument();
+
+    await user.click(mapButton(MAP.SCORED_MAP));
+    expect(stepLine()).toBeVisible();
+    expect(lastAction()).toBeVisible();
+    await user.click(mapButton(MAP.PRACTICE_MAP(1)));
 
     const base = aLevelsSnapshot(5);
     const paused = renderWithPlayer(<AttemptPanel />, { snapshot: { ...base, session: { ...base.session, paused: true } } });

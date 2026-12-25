@@ -10,7 +10,7 @@ import { StrategyPicker } from './StrategyPicker';
 import { TrainingSummary } from './TrainingSummary';
 import styles from './TrainingPanel.module.scss';
 
-/** Training at stages 1 and 2: pack, strategy, start, progress with the reward chart, honest result. */
+/** Training at every stage: pack, strategy, start, progress with the reward chart, honest result. */
 export function TrainingPanel(): ReactElement {
   const vm = useTrainingPanel();
 

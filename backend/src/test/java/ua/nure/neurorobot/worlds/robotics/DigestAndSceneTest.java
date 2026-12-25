@@ -48,7 +48,7 @@ class DigestAndSceneTest {
     @DisplayName("W06 T30 environmentDigest of the five levels equals the SHA-256 of the contract strings of version 1.1.0")
     void environmentDigest_matchesContractFormat() throws NoSuchAlgorithmException {
         for (int stage = 1; stage <= 5; stage++) {
-            String digest = world.environmentDigest(1001L * stage, stage);
+            String digest = world.environmentDigest(Play.challengeSeed(stage), stage);
             assertThat(digest).as("level %d", stage).isEqualTo(sha256(CANONICAL.get(stage - 1)));
             assertThat(digest).as("level %d", stage).isEqualTo(DIGESTS.get(stage - 1));
         }
@@ -59,7 +59,7 @@ class DigestAndSceneTest {
     @DisplayName("W07 scene keys: levels 1 to 3 the eight of 1.0.0, level 4 adds goalSensorRange 4, level 5 adds two practiceScenes")
     void scene_keysPerLevel() {
         for (int stage = 1; stage <= 3; stage++) {
-            assertThat(new ArrayList<>(world.scene(1001L * stage, stage).keySet())).as("level %d", stage)
+            assertThat(new ArrayList<>(world.scene(Play.challengeSeed(stage), stage).keySet())).as("level %d", stage)
                     .containsExactly(SCENE_KEYS.toArray(new String[0]));
         }
         List<String> four = new ArrayList<>(SCENE_KEYS);

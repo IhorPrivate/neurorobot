@@ -6,7 +6,7 @@ import { WalletHistoryList } from './WalletHistoryList';
 import { WeightLab } from './WeightLab';
 import styles from './TrainerPanel.module.scss';
 
-/** Level 2 "Trainer": weight lab, sensor shop, model versions and the wallet history. */
+/** Levels 2 and up: weight lab, sensor shop, model versions and the wallet history. */
 export function TrainerPanel(): ReactElement {
   return (
     <div className={styles.panel}>

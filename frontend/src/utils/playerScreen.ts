@@ -35,9 +35,9 @@ export function selectPlayerScreen(snapshot: PlayerSnapshot | null): UsePlayerSc
   const { session, stage } = snapshot;
   if (isSessionOver(session.status)) return { screen: 'final', paused };
   if (session.status === 'LOBBY' || stage === 0) return { screen: 'lobby', paused };
-  if (snapshot.stages[stage - 1] === undefined) return { screen: 'lobby', paused };
-  const progress = snapshot.stages[stage - 1]?.status;
-  if (progress === 'WAITING' || progress === 'CLOSED' || snapshot.participant.status === 'WAITING') {
+  const row = snapshot.stages[stage - 1];
+  if (row === undefined) return { screen: 'lobby', paused };
+  if (row.status === 'WAITING' || row.status === 'CLOSED' || snapshot.participant.status === 'WAITING') {
     return { screen: 'waiting', paused };
   }
   return { screen: stage === 1 ? 'architect' : 'trainer', paused };

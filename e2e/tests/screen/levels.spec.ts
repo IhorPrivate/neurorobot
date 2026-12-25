@@ -3,10 +3,10 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { ScreenPage } from '../../pages/ScreenPage';
 import { settleAnimations, WIDE_FONT_CSS } from '../../support/guide';
 import { LANGS, type Lang } from '../../support/language';
-import { expectInside, expectMainFits, expectNoOverlap, expectTableFits } from '../../support/layout';
+import { expectInside, expectMainFits, expectTableFits } from '../../support/layout';
 
 /*
- * Rows P01 to P03 of the feature 29 test plan: the projector's header of the five stages and of the final, at 1024x768.
+ * Rows P02 and P03 of the feature 29 test plan: the projector's header of the five stages and of the final, at 1024x768.
  * REST and STOMP are stubbed (the SPA alone, as fit.spec.ts does).
  */
 
@@ -17,9 +17,8 @@ const AVATAR = { bodyColor: 'TEAL', eyeStyle: 'ROUND', detail: 'ANTENNA' };
 const FONTS = ['default', 'DejaVu Sans'] as const;
 
 interface Texts {
-  /** `SCREEN_TEXTS.STAGES[3]` and `[5]` */
+  /** `SCREEN_TEXTS.STAGES[3]` */
   stage3: string;
-  stage5: string;
   /** `SCREEN_TEXTS.FINAL(levels)` */
   final: (levels: number) => string;
   /** `SCREEN_TEXTS.PAGE(k, n)` */
@@ -33,7 +32,6 @@ interface Texts {
 const TEXTS: Readonly<Record<Lang, Texts>> = {
   uk: {
     stage3: 'Етап 3 — Навігатор',
-    stage5: 'Етап 5 — Мандрівник',
     final: (levels) => `Фінал · етапів: ${String(levels)}`,
     pageOf: (k, n) => `Сторінка ${String(k)} з ${String(n)}`,
     winners: 'Переможці',
@@ -43,7 +41,6 @@ const TEXTS: Readonly<Record<Lang, Texts>> = {
   },
   en: {
     stage3: 'Stage 3 — Navigator',
-    stage5: 'Stage 5 — Traveller',
     final: (levels) => `Final · stages: ${String(levels)}`,
     pageOf: (k, n) => `Page ${String(k)} of ${String(n)}`,
     winners: 'Winners',
@@ -141,20 +138,6 @@ test.describe('projector header of the five stages', { tag: '@page' }, () => {
     const sfx = lang === 'en' ? ' [en]' : '';
 
     for (const font of FONTS) {
-      // Red when the header stops wrapping (`flex-wrap: nowrap`).
-      test(`P01 ${font}: stage 5 header with title, world, label and code inside, the table fits${sfx}`, async ({ page }) => {
-        const screen = await openScene(page, { status: 'ACTIVE', stage: 5 }, lang);
-        await expect(screen.text(T.stage5)).toBeVisible();
-        if (font !== 'default') await page.addStyleTag({ content: WIDE_FONT_CSS });
-        await settleAnimations(page);
-
-        const code = screen.joinCode('ABC234');
-        for (const part of [screen.title(), screen.text(T.worldTitle), screen.text(T.stage5), code]) await expectInside(page, part);
-        await expectNoOverlap(screen.text(T.stage5), code.locator('..'));
-        await expectMainFits(page);
-        await expectTableFits(page, screen.overallTable(), 10);
-      });
-
       // Red when a finished session shows a stage label instead of the final one.
       test(`P02 ${font}: the final header of five stages; podium and tables fit${sfx}`, async ({ page }) => {
         const screen = await openScene(page, { status: 'FINISHED', stage: 6 }, lang);

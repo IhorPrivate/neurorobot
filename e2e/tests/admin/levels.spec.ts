@@ -183,7 +183,7 @@ test.describe('admin panel of the five stages', { tag: '@page' }, () => {
       const sfx = lang === 'en' ? ' [en]' : '';
 
       for (const font of FONTS) {
-        // Red when the buttons stop wrapping (`flex-wrap: nowrap`), or the plan is still shown above stage 2.
+        // Red when the buttons stop wrapping (`flex-wrap: nowrap`: their labels break inside them), or the plan is still shown above stage 2.
         test(`P04 ${font}: at stage 4 the four buttons fit uncut, no remaining time, four stage rows${sfx}`, async ({ page }) => {
           await openHome(page, { stage: 4, elapsedMs: ELAPSED_MS, pupils: PUPILS }, lang);
           const group = controls(page, lang);
@@ -198,8 +198,12 @@ test.describe('admin panel of the five stages', { tag: '@page' }, () => {
             for (const [i, button] of buttons.entries()) {
               await expectInside(page, button);
               for (const other of buttons.slice(i + 1)) await expectNoOverlap(button, other);
-              const fits = await button.evaluate((node) => ({ x: node.scrollWidth <= node.clientWidth, y: node.scrollHeight <= node.clientHeight }));
-              expect(fits).toEqual({ x: true, y: true });
+              const fits = await button.evaluate((node) => {
+                const style = getComputedStyle(node);
+                const oneLine = node.clientHeight < 2 * parseFloat(style.lineHeight) + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+                return { x: node.scrollWidth <= node.clientWidth, y: node.scrollHeight <= node.clientHeight, oneLine };
+              });
+              expect(fits).toEqual({ x: true, y: true, oneLine: true });
             }
           });
 

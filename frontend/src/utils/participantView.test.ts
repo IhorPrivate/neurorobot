@@ -53,6 +53,14 @@ describe('participantView', () => {
     expect(attemptRowView(attempt, null).stage).toBe(T.STAGE(5));
   });
 
+  // Red when a finished session still reads the attempts of the stage the row stands on (`over ?` dropped).
+  it('U07 participantRowView over: a never opened stage after the finish gives the dash for attempts', () => {
+    const stages = [1, 2, 3, 4, 5].map((n) => aStageProgress(n, n < 3 ? {} : { status: 'LOCKED' }));
+    const row = aRow('Anna', { stage: 3, stages });
+
+    expect(participantRowView(row, 'Navigator', adminInspectorPath, true).attempts).toBe(T.NONE);
+  });
+
   it('T16c versionRowView and attemptRowView give texts only', () => {
     const version = versionRowView(aVersion('v1', 2, { origin: 'TRAINED', hiddenLayerSizes: [] , current: true}), 'Архітектор');
     expect(version).toMatchObject({ id: 'v1', label: ADMIN_BOARD_TEXTS.INSPECTOR.REVISION(2), origin: ADMIN_BOARD_TEXTS.ORIGIN.TRAINED, stage: 'Архітектор', hidden: ADMIN_BOARD_TEXTS.INSPECTOR.HIDDEN([]), current: true });
