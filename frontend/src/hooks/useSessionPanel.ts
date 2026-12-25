@@ -159,14 +159,12 @@ function statusLine(session: SessionSnapshot, dashboard: AdminDashboard, hasNext
   return session.paused ? `${line} · ${P.STATUS_PAUSED}` : line;
 }
 
-/** Label and tone of a command's button. */
-type ButtonView = Pick<ControlItemView, 'label' | 'variant'>;
-
-/** Buttons with a fixed label; the one of `unlock` names the next level and is made per render. */
-const BUTTONS: Record<Exclude<ControlKind, 'unlock'>, ButtonView> = {
+/** Label and tone of a command's button; a null label is made per render (`unlock` names the next level). */
+const BUTTONS: Record<ControlKind, { label: string | null; variant: ControlItemView['variant'] }> = {
   start: { label: C.START, variant: 'primary' },
   pause: { label: C.PAUSE, variant: 'secondary' },
   resume: { label: C.RESUME, variant: 'primary' },
+  unlock: { label: null, variant: 'secondary' },
   finish: { label: C.FINISH, variant: 'danger' },
   cancel: { label: C.CANCEL, variant: 'secondary' },
   rotate: { label: ADMIN_TEXTS.JOIN.ROTATE, variant: 'secondary' },
@@ -252,7 +250,6 @@ export function useSessionPanel(): UseSessionPanelResult {
   const nextStage = session.stage + 1;
   const next = dashboard.world.levels.find((item) => item.stageNo === nextStage);
   const unlockLabel = next === undefined ? '' : C.UNLOCK(next.stageNo, next.name);
-  const buttons: Record<ControlKind, ButtonView> = { ...BUTTONS, unlock: { label: unlockLabel, variant: 'secondary' } };
   // A question asked in another lesson or at another stage no longer stands: its dialog is closed.
   const moment = `${session.id}/${String(session.stage)}`;
   const asked = confirming?.askedAt === moment ? confirming.kind : null;
@@ -277,7 +274,8 @@ export function useSessionPanel(): UseSessionPanelResult {
   };
   const item = (kind: ControlKind): ControlItemView => ({
     id: kind,
-    ...buttons[kind],
+    label: BUTTONS[kind].label ?? unlockLabel,
+    variant: BUTTONS[kind].variant,
     disabledReason: states[kind].reason,
     onClick: () => {
       request(kind);
