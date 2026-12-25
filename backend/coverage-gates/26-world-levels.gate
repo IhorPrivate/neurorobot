@@ -1,0 +1,8 @@
+# feature 26: the classes changed for levels 3 to 5
+ua.nure.neurorobot.worlds.robotics.RoboticsWorld
+ua.nure.neurorobot.worlds.robotics.RoboticsMaps
+ua.nure.neurorobot.worlds.robotics.RoboticsManifest
+ua.nure.neurorobot.worlds.robotics.Sensors
+ua.nure.neurorobot.worlds.robotics.GridState
+ua.nure.neurorobot.worlds.robotics.StepEngine
+ua.nure.neurorobot.worlds.service.ManifestValidator

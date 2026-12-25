@@ -17,19 +17,16 @@ class DefaultWorldCatalogServiceTest {
     private final RoboticsWorld world = new RoboticsWorld();
 
     @Test
-    @DisplayName("T56 worldSummary has the levels [1 Architect, 2 Trainer]; listWorlds keeps the order of listActive and lists at most 50")
+    @DisplayName("V07 T56 worldSummary has the levels [1 Architect, 2 Trainer, 3 Navigator, 4 Pathfinder, 5 Traveller]; listWorlds keeps the order of listActive and lists at most 50")
     void summaryAndList() {
         WorldSummaryDto summary =
                 new DefaultWorldConfigService(new WorldTestSupport.FixedRegistry(world, List.of(world.manifest())))
-                        .worldSummary("robotics", "1.0.0");
+                        .worldSummary("robotics", "1.1.0");
 
         assertThat(summary.worldKey()).isEqualTo("robotics");
         assertThat(summary.title()).isEqualTo("Robotics");
-        assertThat(summary.levels()).hasSize(2);
-        assertThat(summary.levels().get(0).stageNo()).isEqualTo(1);
-        assertThat(summary.levels().get(0).name()).isEqualTo("Architect");
-        assertThat(summary.levels().get(1).stageNo()).isEqualTo(2);
-        assertThat(summary.levels().get(1).name()).isEqualTo("Trainer");
+        assertThat(summary.levels().stream().map(l -> l.stageNo() + " " + l.name()).toList())
+                .containsExactly("1 Architect", "2 Trainer", "3 Navigator", "4 Pathfinder", "5 Traveller");
 
         // the catalog keeps the order the registry gives (the registry sorts), it does not sort again
         WorldManifest zeta = ManifestBuilder.from(world.manifest()).build();

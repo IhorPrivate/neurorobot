@@ -45,20 +45,20 @@ class DefaultWorldRegistryTest {
     }
 
     @Test
-    @DisplayName("T48 register of a new version inserts the canonical JSON with the hash and the clock time, then serves the adapter")
+    @DisplayName("V09 T48 register of a new version inserts the canonical JSON with the hash and the clock time, then serves the adapter")
     void register_newVersion_insertsAndServes() {
         RoboticsWorld world = new RoboticsWorld();
         String sha = ManifestFingerprint.sha256(world);
-        when(repository.insertIfAbsent("robotics", "1.0.0", ManifestFingerprint.canonicalJson(world.manifest()), sha,
+        when(repository.insertIfAbsent("robotics", "1.1.0", ManifestFingerprint.canonicalJson(world.manifest()), sha,
                 WorldTestSupport.NOW)).thenReturn(1);
         rowExists(world, sha, true);
 
         registry.register(world);
 
-        verify(repository).insertIfAbsent("robotics", "1.0.0", ManifestFingerprint.canonicalJson(world.manifest()), sha,
+        verify(repository).insertIfAbsent("robotics", "1.1.0", ManifestFingerprint.canonicalJson(world.manifest()), sha,
                 WorldTestSupport.NOW);
-        verify(repository).findStamp("robotics", "1.0.0");
-        assertThat(registry.get("robotics", "1.0.0")).isSameAs(world);
+        verify(repository).findStamp("robotics", "1.1.0");
+        assertThat(registry.get("robotics", "1.1.0")).isSameAs(world);
         assertThat(registry.listActive()).containsExactly(world.manifest());
 
         // a version whose stored hash differs is not served after the refusal
@@ -77,7 +77,7 @@ class DefaultWorldRegistryTest {
 
         registry.register(world);
 
-        assertThat(registry.get("robotics", "1.0.0")).isSameAs(world);
+        assertThat(registry.get("robotics", "1.1.0")).isSameAs(world);
         // red when an existing row is treated as an error
     }
 
@@ -90,11 +90,11 @@ class DefaultWorldRegistryTest {
         assertThatThrownBy(() -> registry.register(world))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("robotics")
-                .hasMessageContaining("1.0.0")
+                .hasMessageContaining("1.1.0")
                 .hasMessageContaining("stored content_sha256 " + "a".repeat(64))
                 .hasMessageContaining("computed " + ManifestFingerprint.sha256(world))
                 .hasMessageContaining("release the change as a new version");
-        assertThat(apiFailure(() -> registry.get("robotics", "1.0.0")).code()).isEqualTo(ProblemCode.WORLD_NOT_FOUND);
+        assertThat(apiFailure(() -> registry.get("robotics", "1.1.0")).code()).isEqualTo(ProblemCode.WORLD_NOT_FOUND);
 
         // a row that cannot be read back after the insert is refused as well
         WorldAdapter lost = WorldTestSupport.variant("lost-world", "1.0.0", "Lost");
@@ -111,17 +111,17 @@ class DefaultWorldRegistryTest {
         assertThat(apiFailure(() -> registry.get("x", "1.0.0")).code()).isEqualTo(ProblemCode.WORLD_NOT_FOUND);
 
         WorldAdapter robotics = new RoboticsWorld();
-        WorldAdapter robotics11 = WorldTestSupport.variant("robotics", "1.1.0", "Robotics");
+        WorldAdapter robotics12 = WorldTestSupport.variant("robotics", "1.2.0", "Robotics");
         WorldAdapter sameTitle = WorldTestSupport.variant("abc-world", "1.0.0", "Robotics");
         WorldAdapter first = WorldTestSupport.variant("zzz", "1.0.0", "Alpha");
         WorldAdapter inactive = WorldTestSupport.variant("off-world", "1.0.0", "Aardvark");
         WorldAdapter vanished = WorldTestSupport.variant("gone-world", "1.0.0", "Aaa");
-        for (WorldAdapter adapter : List.of(robotics, robotics11, sameTitle, first)) {
+        for (WorldAdapter adapter : List.of(robotics, robotics12, sameTitle, first)) {
             rowExists(adapter, ManifestFingerprint.sha256(adapter), true);
         }
         rowExists(inactive, ManifestFingerprint.sha256(inactive), false);
         rowExists(vanished, ManifestFingerprint.sha256(vanished), true);
-        for (WorldAdapter adapter : List.of(robotics11, sameTitle, first, inactive, robotics, vanished)) {
+        for (WorldAdapter adapter : List.of(robotics12, sameTitle, first, inactive, robotics, vanished)) {
             registry.register(adapter);
         }
         // the row of one world disappears after the start-up
@@ -129,7 +129,7 @@ class DefaultWorldRegistryTest {
 
         assertThat(registry.get("off-world", "1.0.0")).isSameAs(inactive);
         List<String> listed = registry.listActive().stream().map(m -> m.key() + "@" + m.version()).toList();
-        assertThat(listed).containsExactly("zzz@1.0.0", "abc-world@1.0.0", "robotics@1.0.0", "robotics@1.1.0");
+        assertThat(listed).containsExactly("zzz@1.0.0", "abc-world@1.0.0", "robotics@1.1.0", "robotics@1.2.0");
         // red when listActive ignores the active flag (off-world would be listed)
     }
 }

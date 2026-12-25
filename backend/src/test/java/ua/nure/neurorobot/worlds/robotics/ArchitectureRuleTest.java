@@ -66,4 +66,19 @@ class ArchitectureRuleTest {
         assertRejected(keys("bonus_side", "hazard_ahead"), List.of(), 2);
         // red when the key-order check is removed (a reordered or duplicated list would pass)
     }
+
+    @Test
+    @DisplayName("W22 levels 3 to 5 accept [], [2], [3] with and without the sensors; [4] and a reordered sensor pair are refused")
+    void validateArchitecture_onTheNewLevels() {
+        for (int stage = 3; stage <= 5; stage++) {
+            for (List<Integer> hidden : List.of(List.<Integer>of(), List.of(2), List.of(3))) {
+                assertAccepted(BASE, hidden, stage);
+                assertAccepted(keys("hazard_ahead"), hidden, stage);
+                assertAccepted(keys("hazard_ahead", "bonus_side"), hidden, stage);
+            }
+            assertRejected(BASE, List.of(4), stage);
+            assertRejected(keys("bonus_side", "hazard_ahead"), List.of(), stage);
+        }
+        // red when level 4 allows only []
+    }
 }

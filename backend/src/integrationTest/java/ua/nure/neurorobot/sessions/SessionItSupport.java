@@ -245,7 +245,7 @@ public abstract class SessionItSupport extends AbstractIT {
     }
 
     protected Created newSession(Admin who) throws IOException, InterruptedException {
-        HttpResponse<String> response = adminPost(who, SESSIONS, createBody(UUID.randomUUID(), "robotics", "1.0.0"));
+        HttpResponse<String> response = adminPost(who, SESSIONS, createBody(UUID.randomUUID(), "robotics", "1.1.0"));
         assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
         Json body = json(response.body());
         Json session = body.get("session");
