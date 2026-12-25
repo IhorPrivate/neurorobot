@@ -1,0 +1,11 @@
+# feature 29 admin-screen-levels: 90 % lines and branches per file; the dictionaries and constants/admin.ts are gated by 19-languages.gate
+src/utils/sessionControls.ts
+src/utils/participantView.ts
+src/utils/screenView.ts
+src/utils/adminAnalytics.ts
+src/hooks/useSessionPanel.ts
+src/hooks/useAdminAnalytics.ts
+src/hooks/useParticipantTable.ts
+src/hooks/useInspectorPage.ts
+src/hooks/useScreenView.ts
+src/components/admin/LessonTimer.tsx
