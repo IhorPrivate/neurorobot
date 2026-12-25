@@ -391,7 +391,10 @@ describe('AttemptPanel of levels 3 to 5', () => {
   it('C13 levels 3, 4 and 5 show their own hint; levels 1 and 2 have none', () => {
     for (const stageNo of [3, 4, 5] as const) {
       const view = renderWithPlayer(<Both />, { snapshot: aLevelsSnapshot(stageNo) });
-      expect(screen.getByTestId('level-hint').textContent).toBe(SHELL_TEXTS.LEVEL_HINTS[stageNo]);
+      const hint = screen.getByTestId('level-hint');
+      expect(hint.textContent).toBe(SHELL_TEXTS.LEVEL_HINTS[stageNo]);
+      const rules = screen.getByText(T.RULES.TITLE).closest('details');
+      expect(rules === null ? 0 : hint.compareDocumentPosition(rules)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
       view.unmount();
     }
     for (const stageNo of [1, 2]) {
