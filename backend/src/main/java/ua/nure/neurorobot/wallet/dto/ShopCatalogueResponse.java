@@ -18,7 +18,7 @@ import java.util.List;
 @Schema(description = "Schema `ShopCatalogueResponse` of the REST contract.")
 public record ShopCatalogueResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Min(0L) @Max(3L)
+        @NotNull @Min(0L) @Max(6L)
         Integer stage,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @Min(0L) @Max(1000000L)

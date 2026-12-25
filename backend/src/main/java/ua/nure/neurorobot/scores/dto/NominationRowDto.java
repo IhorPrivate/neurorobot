@@ -20,7 +20,8 @@ import ua.nure.neurorobot.participants.dto.AvatarDto;
  * @param alias required
  * @param robotName required
  * @param avatar required
- * @param value (stage 1 value + stage 2 value) / 2 of the best attempts; a stage without success counts as 0
+ * @param value Sum of the value over the best attempts of the levels run divided by their number L (see
+ *              {@code LeaderboardView.stage}); a level without success counts as 0
  */
 @Schema(description = "Schema `NominationRowDto` of the REST contract.")
 public record NominationRowDto(
@@ -39,7 +40,8 @@ public record NominationRowDto(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @Valid
         AvatarDto avatar,
-        @Schema(description = "(stage 1 value + stage 2 value) / 2 of the best attempts; a stage without success counts as 0.", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "Sum of the value over the best attempts of the levels run divided by their number L (see `LeaderboardView.stage`); a level without success counts as 0.",
+                requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @DecimalMin("0") @DecimalMax("100")
         BigDecimal value) {
 }

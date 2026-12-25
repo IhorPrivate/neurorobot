@@ -15,7 +15,7 @@ import jakarta.validation.constraints.Size;
 @Schema(description = "Schema `WorldLevelSummaryDto` of the REST contract.")
 public record WorldLevelSummaryDto(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Min(1L) @Max(2L)
+        @NotNull @Min(1L) @Max(5L)
         Integer stageNo,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @Size(max = 60)

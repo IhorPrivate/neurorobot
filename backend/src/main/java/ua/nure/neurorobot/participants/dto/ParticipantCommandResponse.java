@@ -23,6 +23,6 @@ public record ParticipantCommandResponse(
         @NotNull @Valid
         ParticipantDto participant,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Size(min = 2, max = 2)
+        @NotNull @Size(min = 2, max = 5)
         List<@Valid StageProgressDto> stages) {
 }

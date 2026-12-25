@@ -15,7 +15,8 @@ import java.util.UUID;
  * @param id required
  * @param code Join code shown on the projector. Upper-case letters and digits without 0, 1, I, O
  * @param status required
- * @param stage 0 lobby, 1 Architect, 2 Trainer, 3 final
+ * @param stage 0 lobby; ACTIVE: the open level, 1 to 5; FINISHED: the last level run plus one, 2 to 6; CANCELLED:
+ *              unchanged. Whether the session is over is told by {@code status}, never by this number
  * @param paused required
  * @param pauseMessage Teacher's message for the pause overlay; may be null
  * @param version Monotonic version of a mutable state (session or participant)
@@ -39,8 +40,8 @@ public record SessionSnapshot(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull
         SessionStatus status,
-        @Schema(description = "0 lobby, 1 Architect, 2 Trainer, 3 final.", requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Min(0L) @Max(3L)
+        @Schema(description = "0 lobby; ACTIVE: the open level, 1 to 5; FINISHED: the last level run plus one, 2 to 6; CANCELLED: unchanged. Whether the session is over is told by `status`, never by this number.", requiredMode = Schema.RequiredMode.REQUIRED)
+        @NotNull @Min(0L) @Max(6L)
         Integer stage,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull

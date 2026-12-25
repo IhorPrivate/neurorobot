@@ -59,7 +59,7 @@ public class AttemptInspectorController {
             @Parameter(hidden = true) @AuthenticationPrincipal AdminPrincipal admin,
             @PathVariable("sessionId") UUID sessionId,
             @PathVariable("participantId") UUID participantId,
-            @Parameter(description = "Only attempts of this stage.") @RequestParam(name = "stage", required = false) @Min(1L) @Max(2L) Integer stage) {
+            @Parameter(description = "Only attempts of this stage.") @RequestParam(name = "stage", required = false) @Min(1L) @Max(5L) Integer stage) {
         return ResponseEntity.status(200).body(attemptService.inspectAttempts(admin.adminId(), sessionId, participantId, stage));
     }
 
