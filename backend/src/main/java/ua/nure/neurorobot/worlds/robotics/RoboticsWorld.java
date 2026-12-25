@@ -233,10 +233,30 @@ public final class RoboticsWorld implements WorldAdapter {
         return minTicks.get(stage - 1);
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     *
+     * <p>A level with a goal-sensor range adds {@code goalSensorRange}; a level with practice maps adds
+     * {@code practiceScenes}, the scenes of those maps in order.
+     */
     @Override
     public Map<String, Object> scene(long seed, int stage) {
-        GridMap map = map(stage);
+        Map<String, Object> scene = sceneOf(map(stage));
+        int range = RoboticsMaps.goalSensorRange(stage);
+        if (range > 0) {
+            scene.put("goalSensorRange", range);
+        }
+        List<GridMap> practice = practiceMaps.get(stage - 1);
+        if (!practice.isEmpty()) {
+            List<Map<String, Object>> practiceScenes = new ArrayList<>();
+            practice.forEach(p -> practiceScenes.add(Collections.unmodifiableMap(sceneOf(p))));
+            scene.put("practiceScenes", List.copyOf(practiceScenes));
+        }
+        return Collections.unmodifiableMap(scene);
+    }
+
+    /** The eight scene keys of one map, in a mutable map. */
+    private static Map<String, Object> sceneOf(GridMap map) {
         Map<String, Object> scene = new LinkedHashMap<>();
         scene.put("width", map.width());
         scene.put("height", map.height());
@@ -258,7 +278,7 @@ public final class RoboticsWorld implements WorldAdapter {
             bonuses.add(Collections.unmodifiableMap(bonus));
         }
         scene.put("bonuses", List.copyOf(bonuses));
-        return Collections.unmodifiableMap(scene);
+        return scene;
     }
 
     private static Map<String, Object> cell(Cell cell) {
@@ -274,7 +294,11 @@ public final class RoboticsWorld implements WorldAdapter {
         return List.copyOf(list);
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The goal-sensor range and the practice maps of a level are part of the digest when the level has them.
+     */
     @Override
     public String environmentDigest(long seed, int stage) {
         GridMap map = map(stage);
@@ -282,6 +306,16 @@ public final class RoboticsWorld implements WorldAdapter {
         String canonical = "robotics|" + manifest.version() + "|" + stage + "|" + variant + "|"
                 + String.join("/", map.rows()) + "|" + map.startHeading().name() + "|"
                 + level(stage).tickLimit() + "|" + RULES;
+        int range = RoboticsMaps.goalSensorRange(stage);
+        if (range > 0) {
+            canonical += "|range-" + range;
+        }
+        List<GridMap> practice = practiceMaps.get(stage - 1);
+        if (!practice.isEmpty()) {
+            List<String> practiceRows = new ArrayList<>();
+            practice.forEach(p -> practiceRows.add(String.join("/", p.rows())));
+            canonical += "|practice-" + String.join("~", practiceRows);
+        }
         try {
             byte[] hash = MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(hash);
