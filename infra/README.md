@@ -33,6 +33,13 @@ The current expiry is the tag `ttl` of the cluster `neurorobot-demo` (every reso
 ## 4. Migrations rule
 Flyway runs when the backend starts, while the old task still serves. Keep every migration backward compatible with the previous release (expand, then contract): the old code runs on the new schema during the rollout and after a rollback. A failed migration rolls back (PostgreSQL DDL is transactional), the circuit breaker reverts the service and `cd` ends red. A non-transactional statement that failed half-way needs `flyway repair` by the db-engineer.
 
+`V3__levels.sql` (world `robotics` 1.1.0, five levels) is the exception to this rule: it deletes every session of `robotics` 1.0.0 with all its rows, and the `world_modules` row of that version. Release it when no session is LOBBY or ACTIVE: a lesson in progress would disappear under the class, and during the rollout the old task cannot create sessions (its world row is gone, so "create session" answers `WORLD_NOT_ACTIVE`). After a rollback of this release, run the two DELETE statements of V3 by hand before the next roll-out, in their order (db-engineer role, port forward as in section 7):
+```
+DELETE FROM game_sessions WHERE world_key = 'robotics' AND world_version = '1.0.0';
+DELETE FROM world_modules WHERE world_key = 'robotics' AND world_version = '1.0.0';
+```
+Why: Flyway runs V3 once, and the old code registers `robotics` 1.0.0 again when it starts and creates sessions of it. The 1.1.0 code has no adapter for them (their dashboard and snapshot answer `404 WORLD_NOT_FOUND`), and a LOBBY or ACTIVE one blocks its teacher's next session until it is cancelled or expires, which takes up to 4 h.
+
 ## 5. Down
 ```
 gh workflow run infra-down -f confirm=demo            # add -f force=true to skip a failed dump
