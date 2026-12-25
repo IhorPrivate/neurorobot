@@ -430,11 +430,13 @@ limit of a job, plus the sensor range and the practice maps. It reproduces the d
 of the tables above exactly and the trained rows within the noise of 20 seeds. The tables of this
 section are the prototype's figures, not results of the Java engine. Feature 26 repeated the
 measurement on the Java engine: the deterministic figures are equal and the totals of the trained
-cells agree, single cells differ by up to 6 pupils of 20, and the cells without training differ
-most. The Java figures are in "Java engine" at the end of this section and are the ones to quote.
-The exact search named below assigns an action to every combination of inputs a run meets and
-backtracks: it gives the best score any model with those inputs can reach on a map, whatever its
-weights.
+cells agree. Of the 270 cells, 218 differ by at most 2 pupils of 20 and seven by 5 or more; the
+largest difference is 7 (level 5, 6 inputs, `[]`, `EXPLORER` 120: 17 on the prototype, 10 on Java),
+and a cell without training differs by up to 5 (level 4, 5 inputs, `[]`: 7 and 12). The Java
+figures are in "Java engine (feature 26)", the last subsection of this section, and are the ones
+to quote. The exact search named below assigns an action to every combination of inputs a run meets
+and backtracks: it gives the best score any model with those inputs can reach on a map, whatever
+its weights.
 
 Set-up of every cell: 20 pupils (seeds 101 to 120). Each has a fresh model of the architecture,
 30 demo episodes on level 1, the sensors of the column bought on level 2, 60 `EXPLORER` episodes
@@ -444,7 +446,7 @@ Budgets as real packs: 60 = the free starter pack; 120 = starter + `train.medium
 240 = starter + `train.large` + `train.medium` (130 coins). A cell is "goal reached of 20, mean
 score with a failure counted as 0". EXP, CAU, REW are the three strategies.
 One cell has a noise of about 10 points from one set of seeds to another and differs between the
-prototype and the Java engine by up to 6 pupils of 20; read rows and columns, not single cells.
+prototype and the Java engine by up to 7 pupils of 20; read rows and columns, not single cells.
 
 #### Level 3 "Navigator" (section 18)
 
@@ -595,6 +597,17 @@ with 4 inputs, 94.4 with 5 and 6; on practice map 1: 88.4 / 83.1 / 69.9; on prac
 | Free pack only | | 90 %, 77.3 | 78 %, 69.9 | 71 %, 64.4 |
 | Lowest and highest mean of a trained cell | 93.5 to 100 | 43.1 to 96.1 | 55.5 to 100 | 0 to 91.0 |
 
+Observations for tuning, not acted on in version 1.1.0:
+
+- `EXPLORER` is the weakest strategy on all three levels (83, 78, 58 %; Java engine: 79, 73,
+  57 %): with epsilon from 1.00 falling over 80 % of a job, a 60-episode job is mostly random moves.
+  On levels 1 and 2 this did not show. Changing the profile changes levels 1 and 2 as well, so it
+  is left for the pilot.
+- More episodes are not always better (EXP 240 below EXP 120 in several rows): each pack starts
+  its epsilon schedule again. That is the existing rule "the outcome is not guaranteed to be
+  better", now visible.
+- The bonus sensor does not help to reach the finish on any of the three maps.
+
 #### Java engine (feature 26)
 
 The same set-up with the real trainer on the real world (`DqnTrainer`, `RoboticsWorld` 1.1.0, the
@@ -634,16 +647,6 @@ level 3 0 / 20, level 4 8 / 18, level 5 0 / 19.
 Training on level 4 can break a model that passes it untrained: of the 33 direct models, the free
 pack loses 10 with `EXPLORER`, 1 with `CAUTIOUS` and 4 with `REWARD_SEEKER`. The earlier version can
 be restored for free (section 14).
-
-Observations for tuning, not acted on in version 1.1.0:
-
-- `EXPLORER` is the weakest strategy on all three levels (83, 78, 58 %): with epsilon from 1.00
-  falling over 80 % of a job, a 60-episode job is mostly random moves. On levels 1 and 2 this did
-  not show. Changing the profile changes levels 1 and 2 as well, so it is left for the pilot.
-- More episodes are not always better (EXP 240 below EXP 120 in several rows): each pack starts
-  its epsilon schedule again. That is the existing rule "the outcome is not guaranteed to be
-  better", now visible.
-- The bonus sensor does not help to reach the finish on any of the three maps.
 
 ## 13. Scoring
 
