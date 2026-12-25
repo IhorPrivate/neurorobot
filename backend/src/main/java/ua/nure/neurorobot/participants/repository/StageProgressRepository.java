@@ -12,6 +12,6 @@ import ua.nure.neurorobot.participants.model.StageProgressId;
  */
 public interface StageProgressRepository extends JpaRepository<StageProgress, StageProgressId> {
 
-    /** Both stage rows of a participant, stage 1 first. */
+    /** The stage rows of a participant, one per level, stage 1 first. */
     List<StageProgress> findByIdParticipantIdOrderByIdStageNo(UUID participantId);
 }

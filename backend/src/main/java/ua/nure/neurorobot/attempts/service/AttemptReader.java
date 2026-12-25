@@ -65,7 +65,7 @@ public class AttemptReader {
      * Attempts of a participant ordered by stage and attempt number.
      *
      * @param participantId the owner
-     * @param stage         1 or 2, or null for both
+     * @param stage         1 to 5, or null for all
      * @return at most 6 attempts
      */
     @Transactional(readOnly = true)

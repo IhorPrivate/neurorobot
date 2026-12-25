@@ -27,7 +27,7 @@ public interface AttemptService {
      * The caller's attempts ordered by stage and attempt number.
      *
      * @param participantId the caller
-     * @param stage         1 or 2, or null for both
+     * @param stage         1 to 5, or null for all
      * @return at most 6 attempts
      */
     AttemptListResponse listAttempts(UUID participantId, Integer stage);
@@ -48,7 +48,7 @@ public interface AttemptService {
      * @param adminId       the caller; must own the session
      * @param sessionId     the session
      * @param participantId a participant of the session
-     * @param stage         1 or 2, or null for both
+     * @param stage         1 to 5, or null for all
      * @return at most 6 attempts
      * @throws ua.nure.neurorobot.infra.error.ApiException SESSION_NOT_FOUND, FORBIDDEN, PARTICIPANT_NOT_FOUND
      */
