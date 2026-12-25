@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.IntStream;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -42,9 +44,13 @@ import ua.nure.neurorobot.participants.service.ParticipantDirectory;
 import ua.nure.neurorobot.participants.service.PlayerCommand;
 import ua.nure.neurorobot.participants.service.PlayerCommandExecutor;
 import ua.nure.neurorobot.participants.service.PlayerContext;
+import ua.nure.neurorobot.sessions.dto.SessionStatus;
+import ua.nure.neurorobot.sessions.dto.StageStatus;
 import ua.nure.neurorobot.sessions.service.DenialReason;
 import ua.nure.neurorobot.sessions.service.GuardResult;
+import ua.nure.neurorobot.sessions.service.ParticipantActivity;
 import ua.nure.neurorobot.sessions.service.SessionQuery;
+import ua.nure.neurorobot.sessions.service.SessionState;
 import ua.nure.neurorobot.sessions.service.SessionStateMachine;
 import ua.nure.neurorobot.wallet.RoboticsShop;
 import ua.nure.neurorobot.wallet.dto.PurchaseRequest;
@@ -57,9 +63,13 @@ import ua.nure.neurorobot.wallet.dto.WalletSourceType;
 import ua.nure.neurorobot.wallet.dto.WalletTransactionDto;
 import ua.nure.neurorobot.wallet.model.Purchase;
 import ua.nure.neurorobot.wallet.repository.PurchaseRepository;
+import ua.nure.neurorobot.worlds.dto.WorldLevelSummaryDto;
+import ua.nure.neurorobot.worlds.dto.WorldSummaryDto;
 import ua.nure.neurorobot.worlds.sdk.UpgradeDefinition;
 import ua.nure.neurorobot.worlds.sdk.UpgradeKind;
 import ua.nure.neurorobot.worlds.sdk.WorldAdapter;
+import ua.nure.neurorobot.worlds.sdk.WorldManifest;
+import ua.nure.neurorobot.worlds.sdk.WorldType;
 import ua.nure.neurorobot.worlds.service.WorldConfigService;
 import ua.nure.neurorobot.worlds.service.WorldRegistry;
 
@@ -81,7 +91,16 @@ class DefaultShopServiceTest {
     private ApplicationEventPublisher events;
     private WorldConfigService worldConfig;
     private DefaultShopService shop;
+    private WorldRegistry registry;
     private PlayerContext handlerContext;
+
+    private static WorldSummaryDto world(int levels) {
+        return new WorldSummaryDto(RoboticsShop.WORLD_KEY, RoboticsShop.WORLD_VERSION, "Robotics", "d", WorldType.GRID_NAVIGATION,
+                IntStream.rangeClosed(1, levels).mapToObj(i -> new WorldLevelSummaryDto(i, "Level " + i)).toList());
+    }
+
+    private static final UpgradeDefinition STARTER = new UpgradeDefinition("train.starter", UpgradeKind.TRAINING_PACK,
+            "Starter training", "60 free training episodes.", 0, List.of(3, 4, 5), 60, null, 1);
 
     @BeforeEach
     void setUp() {
@@ -94,11 +113,12 @@ class DefaultShopServiceTest {
         events = mock(ApplicationEventPublisher.class);
         worldConfig = mock(WorldConfigService.class);
         PurchaseBook book = new PurchaseBook(purchases, events, Clock.fixed(NOW, ZoneOffset.UTC), JsonMapper.builder().build());
-        WorldRegistry registry = mock(WorldRegistry.class);
+        registry = mock(WorldRegistry.class);
         WorldAdapter adapter = RoboticsShop.adapter(RoboticsShop.ECONOMY);
         when(registry.get(anyString(), anyString())).thenReturn(adapter);
         WalletCatalogue catalogue = new WalletCatalogue(registry, worldConfig, mock(SessionQuery.class));
         shop = new DefaultShopService(executor, directory, stateMachine, catalogue, book, ledger, modelCommands);
+        when(worldConfig.worldSummary(anyString(), anyString())).thenReturn(world(2));
         when(worldConfig.getAllowedUpgrades(anyString(), anyString(), anyInt())).thenAnswer(invocation -> {
             Integer stage = invocation.getArgument(2);
             return RoboticsShop.soldAt(stage);
@@ -382,5 +402,72 @@ class DefaultShopServiceTest {
         WalletHistoryResponse response = shop.getWalletHistory(participantId);
 
         assertThat(response).isEqualTo(new WalletHistoryResponse(100, List.of(row)));
+    }
+
+    /** A five-level world that sells {@code sold} at the stages 3 to 5. */
+    private void fiveLevels(List<UpgradeDefinition> sold) {
+        when(worldConfig.worldSummary(anyString(), anyString())).thenReturn(world(5));
+        doAnswer(invocation -> {
+            Integer stage = invocation.getArgument(2);
+            return stage >= 3 ? sold : RoboticsShop.soldAt(stage);
+        }).when(worldConfig).getAllowedUpgrades(anyString(), anyString(), anyInt());
+    }
+
+    /** The registry answers a manifest whose shop catalogue is {@code upgrades}. */
+    private void catalogueOf(List<UpgradeDefinition> upgrades) {
+        WorldManifest base = RoboticsShop.manifest(RoboticsShop.ECONOMY);
+        WorldManifest manifest = new WorldManifest(base.key(), base.version(), base.title(), base.description(), base.type(),
+                base.observations(), base.actions(), base.levels(), base.rewardPolicy(), base.scoringPolicy(),
+                base.strategies(), base.economy(), upgrades, base.trainingDefaults(), base.trainingLimits(), base.weightStep(),
+                base.presenterNotes(), base.cta(), base.assets());
+        WorldAdapter adapter = mock(WorldAdapter.class);
+        when(adapter.manifest()).thenReturn(manifest);
+        when(registry.get(anyString(), anyString())).thenReturn(adapter);
+    }
+
+    // red when: an item is in the shop only at the stages 1 and 2
+    @Test
+    @DisplayName("B16 U32b at stage 4 of five levels the items of the level are offered and the limit of the starter pack counts")
+    void B16_getShopCatalogue_atLevelFour() {
+        UpgradeDefinition paid = new UpgradeDefinition("train.medium", UpgradeKind.TRAINING_PACK, "Training",
+                "60 training episodes.", 50, List.of(4), 60, null, null);
+        catalogueOf(List.of(STARTER, paid, RoboticsShop.SMALL));
+        fiveLevels(List.of(STARTER, paid));
+        when(directory.context(participantId)).thenReturn(context(4, 70));
+        when(purchases.countByParticipantIdAndStageNoAndUpgradeKey(participantId, 4, "train.starter")).thenReturn(1L);
+
+        ShopCatalogueResponse response = shop.getShopCatalogue(participantId);
+
+        assertThat(response.stage()).isEqualTo(4);
+        assertThat(response.items()).containsExactly(
+                expected(STARTER, 1, false, ProblemCode.PACK_LIMIT_REACHED),
+                expected(paid, 0, true, null),
+                expected(RoboticsShop.SMALL, 0, false, ProblemCode.PACK_NOT_AVAILABLE));
+    }
+
+    // red when: the items sold now are asked whatever the status of the session
+    @Test
+    @DisplayName("B17 U32c a finished or cancelled session offers nothing and asks no upgrades")
+    void B17_getShopCatalogue_afterTheEnd_nothingIsOffered() {
+        fiveLevels(List.of(RoboticsShop.SMALL, RoboticsShop.HAZARD));
+        when(purchases.countByParticipantIdAndStageNoAndUpgradeKey(any(), anyInt(), any())).thenReturn(1L);
+
+        for (SessionStatus status : List.of(SessionStatus.FINISHED, SessionStatus.CANCELLED)) {
+            when(directory.context(participantId)).thenReturn(new PlayerContext(participantId, sessionId,
+                    new SessionState(status, 3, false, 5),
+                    new ParticipantActivity(3, StageStatus.OPEN, 0, 3, false, false, true, true), RoboticsShop.WORLD_KEY,
+                    RoboticsShop.WORLD_VERSION, UUID.randomUUID(), 70, 7L, 8L));
+
+            ShopCatalogueResponse response = shop.getShopCatalogue(participantId);
+
+            assertThat(response.items()).as(status.name()).containsExactly(
+                    expected(RoboticsShop.DEMO, 0, false, ProblemCode.PACK_NOT_AVAILABLE),
+                    expected(RoboticsShop.SMALL, 0, false, ProblemCode.PACK_NOT_AVAILABLE),
+                    expected(RoboticsShop.MEDIUM, 0, false, ProblemCode.PACK_NOT_AVAILABLE),
+                    expected(RoboticsShop.LARGE, 0, false, ProblemCode.PACK_NOT_AVAILABLE),
+                    expected(RoboticsShop.HAZARD, 0, false, ProblemCode.UPGRADE_NOT_AVAILABLE),
+                    expected(RoboticsShop.BONUS, 0, false, ProblemCode.UPGRADE_NOT_AVAILABLE));
+        }
+        verify(worldConfig, never()).getAllowedUpgrades(anyString(), anyString(), anyInt());
     }
 }

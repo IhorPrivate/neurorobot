@@ -102,6 +102,7 @@ class BestScoreIT extends ScoresItSupport {
             pupils.add(join(session, String.format("Pupil%02d", i)));
         }
         start(session);
+        unlock(session.id(), versionInDb(session.id()));
         Feed screen = screenFeed(session);
         quiet(screen);
         long before = leaderboardVersionInDb(session.id());

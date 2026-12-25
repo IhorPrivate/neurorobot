@@ -47,7 +47,7 @@ public class GameSession {
     @Column(name = "status", nullable = false, length = 16)
     private SessionStatus status = SessionStatus.LOBBY;
 
-    /** 0 lobby, 1 and 2 levels, 3 final. */
+    /** 0 lobby; ACTIVE: the open level; FINISHED: the last level run plus one; CANCELLED: unchanged. */
     @Column(name = "current_stage", nullable = false)
     private int currentStage;
 
