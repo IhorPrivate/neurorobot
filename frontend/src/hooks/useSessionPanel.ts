@@ -144,12 +144,18 @@ function worldId(world: WorldSummaryDto): string {
   return `${world.worldKey}@${world.worldVersion}`;
 }
 
-/** Status line of a live session: the stage name from the world, and the pause. */
-function statusLine(session: SessionSnapshot, dashboard: AdminDashboard): string {
+/**
+ * Status line of a live session: number and name of the stage, whether it is the last one, and the pause.
+ *
+ * @param session - the live session
+ * @param dashboard - gives the level names of the world
+ * @param hasNext - the world has a level after the open one
+ */
+function statusLine(session: SessionSnapshot, dashboard: AdminDashboard, hasNext: boolean): string {
   if (session.status === 'LOBBY') return P.STATUS_LOBBY;
   const level = dashboard.world.levels.find((item) => item.stageNo === session.stage);
   const stage = level?.name ?? ADMIN_BOARD_TEXTS.TABLE.STAGE(session.stage);
-  const line = P.STATUS_ACTIVE(stage);
+  const line = `${P.STATUS_ACTIVE(session.stage, stage)}${hasNext ? '' : P.STATUS_LAST}`;
   return session.paused ? `${line} · ${P.STATUS_PAUSED}` : line;
 }
 
@@ -287,7 +293,7 @@ export function useSessionPanel(): UseSessionPanelResult {
   return {
     view: {
       kind: 'live',
-      status: statusLine(session, dashboard),
+      status: statusLine(session, dashboard, next !== undefined),
       code: session.code,
       timer: {
         elapsed: formatClock(clock.elapsedMs),
