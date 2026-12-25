@@ -276,7 +276,7 @@ Plain Java, no Spring, no database, no JSON library. A world is trusted code com
 application; nothing here executes participant-supplied code.
 
 A manifest holds 2 to 5 levels (`ManifestValidator`), and every module reads the number of levels
-of a session's world from its manifest (`WorldConfigService.worldSummary(worldKey,
+of a session's world from its manifest (for example `WorldConfigService.worldSummary(worldKey,
 worldVersion).levels().size()`), never from a literal. No record of this package changed for world
 version 1.1.0 of `robotics`: the range of its goal sensors and its practice maps are adapter data
 like its maps, covered by `environmentDigest` and shown through `scene`
@@ -1572,7 +1572,7 @@ public interface ParticipantDirectory {
     /** Ids of the participants of a session, for listeners of session events. */
     List<UUID> idsBySession(UUID sessionId);
 
-    /** Both stage rows of a participant. */
+    /** The stage rows of a participant, one per level. */
     List<StageProgressDto> stages(UUID participantId);
 
     /** Unlocked read of the state a handler would see; {@code nextStateVersion} equals {@code stateVersion}. */
@@ -2076,7 +2076,7 @@ this `event_type` (names of specification section 24.1) and actor:
 | Record | `event_type` | `actor` |
 |---|---|---|
 | `SessionCreated`, `SessionStarted`, `SessionPaused`, `SessionResumed`, `SessionFinished` | `session_created`, `session_started`, `session_paused`, `session_resumed`, `session_finished` | `ADMIN` |
-| `StageUnlocked` | `stage1_completed` when `closedStage = 1`, `stage2_completed` when 2 | `ADMIN` |
+| `StageUnlocked` | `stage<n>_completed`, n = the closed stage | `ADMIN` |
 | `SessionCancelled` | `session_cancelled` | `ADMIN`, or `SYSTEM` when `adminId` is null |
 | `ParticipantJoined`, `ParticipantRecovered` | `participant_joined`, `participant_reconnected` | `PLAYER` |
 | `ParticipantConnectionChanged` | `participant_online`, `participant_offline` | `SYSTEM` |
