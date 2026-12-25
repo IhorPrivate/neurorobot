@@ -5,7 +5,7 @@ import type { WorldLevelViewDto, WorldViewDto } from '@/types';
 /** The world of the current session and its lookup helpers (docs/architecture.md f.2). */
 export interface WorldContextValue {
   world: WorldViewDto | null;
-  /** Level of a stage, or null outside stages 1 and 2. */
+  /** Level of a stage, or null for a stage the world has no level for. */
   level: (stageNo: number) => WorldLevelViewDto | null;
   observationTitle: (key: string) => string;
   actionTitle: (key: string) => string;

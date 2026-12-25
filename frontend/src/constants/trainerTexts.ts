@@ -15,5 +15,5 @@ export const WALLET_REASON_TEXTS: TextShape<typeof uk.WALLET_REASON_TEXTS> = D.W
 /** Status line of a training job, one text per `TrainingJobStatus`. */
 export const TRAINING_STATUS_TEXTS: TextShape<typeof uk.TRAINING_STATUS_TEXTS> = D.TRAINING_STATUS_TEXTS;
 
-/** Texts of the trainer level (stage 2) and of the training panel (stages 1 and 2). */
+/** Texts of the trainer level (stages 2 and up) and of the training panel (every stage). */
 export const TRAINER_TEXTS: TextShape<typeof uk.TRAINER_TEXTS> = D.TRAINER_TEXTS;

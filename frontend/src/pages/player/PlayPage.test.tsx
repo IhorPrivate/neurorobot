@@ -556,4 +556,40 @@ describe('PlayPage of levels 3 to 5', () => {
     expect(start).toBeDisabled();
     expect(start).toHaveAccessibleDescription(PROBLEM_TEXTS.ATTEMPT_LIMIT_REACHED);
   });
+
+  // Red when a stage without a row counts as the lobby before the status is read: stage 6 of a finished session would leave the level for the lobby.
+  it('X06 a session finished while a practice map is shown gives the final view with five rows, no switcher and no note', async () => {
+    const user = userEvent.setup();
+    server = aLevelsSnapshot(5);
+    renderPlayerApp('/player/play');
+    await screen.findByRole('button', { name: START });
+    const client = await goOnline();
+    await user.click(screen.getByRole('button', { name: UI_TEXTS.MAP.PRACTICE_MAP(1) }));
+    expect(screen.getByTestId('map-note')).toBeVisible();
+
+    server = { ...server, version: 9, stage: 6, session: sessionWith({ status: 'FINISHED', stage: 6 }, 6) };
+    act(() => {
+      client.emit(`/topic/session.${server.sessionId}`, anEvent('session.finished', 6, { session: server.session, outcome: 'FINISHED' }));
+    });
+
+    expect(await screen.findByRole('heading', { name: SHELL_TEXTS.FINAL.HEADING })).toBeVisible();
+    for (const stageNo of [1, 2, 3, 4, 5] as const) {
+      expect(screen.getByRole('heading', { name: SHELL_TEXTS.FINAL.STAGE_SCORE(STAGE_TITLES[stageNo]) })).toBeVisible();
+    }
+    expect(screen.queryByTestId('map-switcher')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('map-note')).not.toBeInTheDocument();
+  });
+
+  // Red when the panel asks for every stage's attempts, or a late joiner gets no hint or zone.
+  it('X07 a late joiner at level 4 gets its hint and zone and asks for the attempts of stage 4 only', async () => {
+    server = aLevelsSnapshot(4);
+    renderPlayerApp('/player/play');
+
+    expect(await screen.findByTestId('level-hint')).toHaveTextContent(SHELL_TEXTS.LEVEL_HINTS[4]);
+    expect(screen.getByLabelText(UI_TEXTS.MAP.GOAL_ZONE)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(listAttempts).toHaveBeenCalled();
+    });
+    expect(vi.mocked(listAttempts).mock.calls.filter(([stage]) => stage !== 4)).toEqual([]);
+  });
 });

@@ -281,6 +281,12 @@ for (const size of SIZES) {
             for (let i = 0; i < 3; i += 1) {
               await expectInside(page, buttons.nth(i));
               expect((await buttons.nth(i).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+              const lines = await buttons.nth(i).evaluate((button) => {
+                const range = document.createRange();
+                range.selectNodeContents(button);
+                return range.getClientRects().length;
+              });
+              expect(lines, `lines of the label of button ${String(i)}`).toBe(1);
               for (let j = i + 1; j < 3; j += 1) await expectNoOverlap(buttons.nth(i), buttons.nth(j));
             }
             await expectNothingSideways(page);
@@ -315,7 +321,7 @@ test.describe('the final screen after five levels at 360x640', { tag: '@page' },
         await expectInside(page, last);
         await expectNothingSideways(page);
         for (const heading of headings) {
-          const badges = heading.locator('xpath=following-sibling::div[1]/span');
+          const badges = page.getByRole('listitem').filter({ has: heading }).locator('div > span');
           await expect(badges).toHaveCount(3);
           await expectNoOverlap(badges.nth(0), badges.nth(1));
           await expectNoOverlap(badges.nth(1), badges.nth(2));
