@@ -97,4 +97,29 @@ class SessionLifecycleIT extends SessionItSupport {
                 String.class, id);
         assertThat(actors).hasSize(6).containsOnly("ADMIN");
     }
+
+    // red when: UNLOCK stores the constant 2, or the last level of the manifest is not the bound of the unlock
+    @Test
+    void I03_C03_realWorld_unlockUpToTheLastLevel_thenFinish() throws Exception {
+        Created session = newSession();
+        UUID id = session.id();
+        String unlockPath = SESSIONS + "/" + id + "/unlock";
+        run(id, "start", versionInDb(id));
+        for (int level = 2; level <= 5; level++) {
+            Json unlocked = ok(adminPost(unlockPath, unlockBody(UUID.randomUUID(), versionInDb(id), level)));
+            assertThat(unlocked.get("stage").number()).isEqualTo(level);
+        }
+
+        Json aboveTheBound = problem(adminPost(unlockPath, unlockBody(UUID.randomUUID(), versionInDb(id), 6)), 400,
+                "VALIDATION_FAILED");
+        assertThat(aboveTheBound.get("errors").items()).extracting(error -> error.get("field").text()).contains("stage");
+        problem(adminPost(unlockPath, unlockBody(UUID.randomUUID(), versionInDb(id), 5)), 409, "ILLEGAL_TRANSITION");
+
+        Json finished = run(id, "finish", versionInDb(id));
+
+        assertThat(finished.get("stage").number()).isEqualTo(6);
+        assertThat(journalTypes(id).stream().filter(t -> t.startsWith("session_") || t.startsWith("stage")).toList())
+                .containsExactly("session_created", "session_started", "stage1_completed", "stage2_completed",
+                        "stage3_completed", "stage4_completed", "session_finished");
+    }
 }
