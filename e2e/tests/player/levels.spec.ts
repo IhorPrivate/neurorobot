@@ -296,7 +296,7 @@ for (const size of SIZES) {
             await expect(page.getByTestId('map-note')).toBeVisible();
             await page.getByRole('button', { name: t.scored, exact: true }).tap();
             await expect(hazards).toHaveCount(3);
-            await expect(page.getByTestId('map-note')).toHaveCount(0);
+            await expect(page.getByTestId('map-note')).toBeEmpty();
           });
         }
       }
