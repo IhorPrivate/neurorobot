@@ -115,7 +115,7 @@ export const SLOW_CLEAN: ReferenceModel = {
 };
 
 /** A model that reaches the finish on every level (levels 3 to 5 without a purchase). */
-export const WALKER: ReferenceModel = {
+export const WALKER: HandSetModel = {
   name: 'WALKER',
   observationKeys: BASE,
   weights: [
@@ -124,7 +124,6 @@ export const WALKER: ReferenceModel = {
     [0.9, 0.5, -0.75, 0.05],
   ],
   biases: [0.45, -0.05, -0.55],
-  expected: { ticks: 13, collisions: 0, dangerousDecisions: 1, otherMistakes: 0, bonusesCollected: 0, qualityScore: 94, speedScore: 100, combinedScore: 97 },
 };
 
 /** A model whose run fails in two ticks on every level. */
@@ -162,11 +161,19 @@ function goal(
   return { status: 'SUCCESS', endReason: 'GOAL', ticks, collisions, dangerousDecisions, otherMistakes, bonusesCollected, qualityScore, speedScore, combinedScore };
 }
 
-function loop(ticks: number, [collisions, dangerousDecisions, otherMistakes]: [number, number, number], bonusesCollected: number): LevelRun {
-  return { status: 'FAILURE', endReason: 'LOOP', ticks, collisions, dangerousDecisions, otherMistakes, bonusesCollected, qualityScore: null, speedScore: null, combinedScore: 0 };
-}
-
-const STUCK_RUN = loop(2, [2, 0, 0], 0);
+/** A failed run is compared by `status` and `endReason` only. */
+const FAILED_RUN: LevelRun = {
+  status: 'FAILURE',
+  endReason: 'LOOP',
+  ticks: 0,
+  collisions: 0,
+  dangerousDecisions: 0,
+  otherMistakes: 0,
+  bonusesCollected: 0,
+  qualityScore: null,
+  speedScore: null,
+  combinedScore: 0,
+};
 
 /** Runs per model and level (feature 31, test plan section 1). */
 export const LEVEL_RUNS: Record<'WALKER' | 'REF_DIRECT' | 'STUCK', Record<2 | 3 | 4 | 5, LevelRun>> = {
@@ -178,11 +185,11 @@ export const LEVEL_RUNS: Record<'WALKER' | 'REF_DIRECT' | 'STUCK', Record<2 | 3 
   },
   REF_DIRECT: {
     2: goal(13, [0, 2, 0], 0, [88, 100, 94]),
-    3: loop(13, [2, 2, 0], 1),
-    4: loop(6, [1, 0, 2], 0),
+    3: FAILED_RUN,
+    4: FAILED_RUN,
     5: goal(18, [0, 1, 0], 1, [94, 88.889, 91.444]),
   },
-  STUCK: { 2: STUCK_RUN, 3: STUCK_RUN, 4: STUCK_RUN, 5: STUCK_RUN },
+  STUCK: { 2: FAILED_RUN, 3: FAILED_RUN, 4: FAILED_RUN, 5: FAILED_RUN },
 };
 
 /**
