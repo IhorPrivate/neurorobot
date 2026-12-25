@@ -19,6 +19,7 @@ export function liveAnalytics(dashboard: Pick<AdminDashboard, 'participants' | '
     waitingCount: participants.filter((row) => row.stages.some((s) => s.stageNo === row.stage && s.status === 'WAITING')).length,
     stage1SuccessCount: withScore(1),
     stage2SuccessCount: withScore(2),
+    stageSuccessCounts: analytics.stageSuccessCounts.map((_, i) => withScore(i + 1)),
   };
 }
 

@@ -73,7 +73,7 @@ export function useScreenView(): ScreenViewModel {
     phase,
     notice,
     worldTitle: shown === null ? null : shown.worldTitle,
-    stageLabel: shown === null ? null : stageLabel(shown.session.stage),
+    stageLabel: shown === null ? null : stageLabel(shown.session.status, shown.session.stage),
     joinCode: shown !== null && (phase === 'lobby' || phase === 'live') ? shown.session.code : null,
     headerJoinCode: shown !== null && phase === 'live' ? shown.session.code : null,
     joinUrl: shown !== null && phase === 'lobby' ? pupilJoinUrl(shown.joinUrl) : null,

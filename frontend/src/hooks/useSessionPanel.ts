@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { PAUSE_MESSAGE_MAX } from '@/constants/admin';
+import { LESSON_PLAN_LEVELS, PAUSE_MESSAGE_MAX } from '@/constants/admin';
 import { ADMIN_BOARD_TEXTS } from '@/constants/adminBoardTexts';
 import { ADMIN_TEXTS } from '@/constants/adminTexts';
 import { ROUTES } from '@/constants/routes';
@@ -44,7 +44,8 @@ export interface CreateFormView {
 /** Props of the lesson timer. */
 export interface TimerView {
   elapsed: string;
-  remaining: string;
+  /** Null: no total is shown (above the planned levels). */
+  remaining: string | null;
   overtime: boolean;
   warning: boolean;
   phase: string | null;
@@ -114,15 +115,20 @@ export interface UseSessionPanelResult {
 
 const NO_CONFIRM = { title: '', text: '' } as const;
 
-/** Title and text of the confirm dialog of a command, or null when the command needs none. */
-function confirmTexts(kind: ControlKind | null): { title: string; text: string } | null {
+/**
+ * Title and text of the confirm dialog of a command, or null when the command needs none.
+ *
+ * @param kind - the command, or null when none is being confirmed
+ * @param nextStage - number of the stage that `unlock` opens
+ */
+function confirmTexts(kind: ControlKind | null, nextStage: number): { title: string; text: string } | null {
   switch (kind) {
     case 'finish':
       return { title: K.FINISH_TITLE, text: K.FINISH_TEXT };
     case 'cancel':
       return { title: K.CANCEL_TITLE, text: K.CANCEL_TEXT };
     case 'unlock':
-      return { title: K.UNLOCK_TITLE, text: K.UNLOCK_TEXT };
+      return { title: K.UNLOCK_TITLE(nextStage), text: K.UNLOCK_TEXT };
     case 'rotate':
       return { title: K.ROTATE_TITLE, text: K.ROTATE_TEXT };
     case 'start':
@@ -147,21 +153,28 @@ function statusLine(session: SessionSnapshot, dashboard: AdminDashboard): string
   return session.paused ? `${line} · ${P.STATUS_PAUSED}` : line;
 }
 
-/** Button of a command: label, tone and the reason it is off. */
-const BUTTONS: Record<ControlKind, { label: string; variant: ControlItemView['variant'] }> = {
+/** Label and tone of a command's button. */
+type ButtonView = Pick<ControlItemView, 'label' | 'variant'>;
+
+/** Buttons with a fixed label; the one of `unlock` names the next level and is made per render. */
+const BUTTONS: Record<Exclude<ControlKind, 'unlock'>, ButtonView> = {
   start: { label: C.START, variant: 'primary' },
   pause: { label: C.PAUSE, variant: 'secondary' },
   resume: { label: C.RESUME, variant: 'primary' },
-  unlock: { label: C.UNLOCK, variant: 'secondary' },
   finish: { label: C.FINISH, variant: 'danger' },
   cancel: { label: C.CANCEL, variant: 'secondary' },
   rotate: { label: ADMIN_TEXTS.JOIN.ROTATE, variant: 'secondary' },
 };
 
-/** Commands shown for a session, in order. */
-function shownKinds(session: SessionSnapshot): readonly ControlKind[] {
+/**
+ * Commands shown for a session, in order.
+ *
+ * @param session - the live session
+ * @param hasNext - the world has a level after the open one; without it `unlock` is not shown
+ */
+function shownKinds(session: SessionSnapshot, hasNext: boolean): readonly ControlKind[] {
   if (session.status === 'LOBBY') return ['start', 'cancel'];
-  return [session.paused ? 'resume' : 'pause', 'unlock', 'finish', 'cancel'];
+  return [session.paused ? 'resume' : 'pause', ...(hasNext ? (['unlock'] as const) : []), 'finish', 'cancel'];
 }
 
 /**
@@ -230,6 +243,10 @@ export function useSessionPanel(): UseSessionPanelResult {
   }
   if (session.status === 'CANCELLED') return { view: { kind: 'none', form, notice: P.STATUS_CANCELLED } };
 
+  const nextStage = session.stage + 1;
+  const next = dashboard.world.levels.find((item) => item.stageNo === nextStage);
+  const unlockLabel = next === undefined ? '' : C.UNLOCK(next.stageNo, next.name);
+  const buttons: Record<ControlKind, ButtonView> = { ...BUTTONS, unlock: { label: unlockLabel, variant: 'secondary' } };
   const states = controlStates(session, status, control.pending);
   const run = (kind: ControlKind): void => {
     setConfirming(null);
@@ -246,21 +263,22 @@ export function useSessionPanel(): UseSessionPanelResult {
     });
   };
   const request = (kind: ControlKind): void => {
-    if (confirmTexts(kind) === null) run(kind);
+    if (confirmTexts(kind, nextStage) === null) run(kind);
     else setConfirming(kind);
   };
   const item = (kind: ControlKind): ControlItemView => ({
     id: kind,
-    ...BUTTONS[kind],
+    ...buttons[kind],
     disabledReason: states[kind].reason,
     onClick: () => {
       request(kind);
     },
   });
 
-  const kinds = shownKinds(session);
+  const kinds = shownKinds(session, next !== undefined);
   const clock = lessonClock({ elapsedMs: timer.elapsedMs, plannedMs: dashboard.timer.plannedDurationMs });
-  const dialog = confirmTexts(confirming) ?? NO_CONFIRM;
+  const planned = session.stage <= LESSON_PLAN_LEVELS;
+  const dialog = confirmTexts(confirming, nextStage) ?? NO_CONFIRM;
   const pauseShown = kinds.includes('pause');
 
   return {
@@ -270,10 +288,10 @@ export function useSessionPanel(): UseSessionPanelResult {
       code: session.code,
       timer: {
         elapsed: formatClock(clock.elapsedMs),
-        remaining: formatClock(clock.remainingMs),
-        overtime: clock.overtime && session.status === 'ACTIVE',
-        warning: clock.warning,
-        phase: session.status === 'ACTIVE' ? (clock.phase?.title ?? null) : null,
+        remaining: planned ? formatClock(clock.remainingMs) : null,
+        overtime: planned && clock.overtime && session.status === 'ACTIVE',
+        warning: planned && clock.warning,
+        phase: planned && session.status === 'ACTIVE' ? (clock.phase?.title ?? null) : null,
         paused: timer.paused,
       },
       controls: {

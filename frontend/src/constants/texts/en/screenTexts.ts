@@ -11,7 +11,9 @@ export const SCREEN_TEXTS = {
   JOIN_CODE: 'Lesson code',
   QR_LABEL: 'QR code to join the game',
   HEAD_COUNT: (n: number): string => `Joined: ${String(n)}`,
-  STAGES: { 1: 'Stage 1 — Architect', 2: 'Stage 2 — Trainer', 3: 'Final' },
+  STAGES: { 1: 'Stage 1 — Architect', 2: 'Stage 2 — Trainer', 3: 'Stage 3 — Navigator', 4: 'Stage 4 — Pathfinder', 5: 'Stage 5 — Traveller' },
+  /** `Final · stages: {n}`: the lesson is over, n stages were run. */
+  FINAL: (levels: number): string => `Final · stages: ${String(levels)}`,
   PAUSED: 'Paused',
   PAGE: (k: number, n: number): string => `Page ${String(k)} of ${String(n)}`,
   WINNERS: 'Winners',

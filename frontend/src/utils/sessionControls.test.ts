@@ -9,13 +9,13 @@ const KINDS: ControlKind[] = ['start', 'pause', 'resume', 'unlock', 'finish', 'c
 const enabledOf = (states: ReturnType<typeof controlStates>): ControlKind[] => KINDS.filter((k) => states[k].enabled);
 
 describe('controlStates', () => {
-  // Red when unlock is allowed at stage 2 (or any cell of the matrix changes).
+  // Red when unlock is off again at stage 2 (or any cell of the matrix changes).
   it.each([
     ['LOBBY', { status: 'LOBBY', stage: 0 }, ['start', 'cancel', 'rotate']],
     ['STAGE_1', { status: 'ACTIVE', stage: 1 }, ['pause', 'unlock', 'finish', 'cancel', 'rotate']],
     ['STAGE_1_PAUSED', { status: 'ACTIVE', stage: 1, paused: true }, ['resume', 'unlock', 'finish', 'cancel', 'rotate']],
-    ['STAGE_2', { status: 'ACTIVE', stage: 2 }, ['pause', 'finish', 'cancel', 'rotate']],
-    ['STAGE_2_PAUSED', { status: 'ACTIVE', stage: 2, paused: true }, ['resume', 'finish', 'cancel', 'rotate']],
+    ['STAGE_2', { status: 'ACTIVE', stage: 2 }, ['pause', 'unlock', 'finish', 'cancel', 'rotate']],
+    ['STAGE_2_PAUSED', { status: 'ACTIVE', stage: 2, paused: true }, ['resume', 'unlock', 'finish', 'cancel', 'rotate']],
     ['FINISHED', { status: 'FINISHED', stage: 3 }, []],
     ['CANCELLED', { status: 'CANCELLED', stage: 1 }, []],
   ] as const)('T14 %s enables exactly the commands of the matrix', (_name, fields, enabled) => {
@@ -34,11 +34,22 @@ describe('controlStates', () => {
     expect(paused.pause.reason).toBe(ADMIN_TEXTS.CONTROLS.ALREADY_PAUSED);
     const running = controlStates(aSessionOf(1, { stage: 2 }), 'online', false);
     expect(running.resume.reason).toBe(ADMIN_TEXTS.CONTROLS.NOT_PAUSED);
-    expect(running.unlock.reason).toBe(ADMIN_TEXTS.CONTROLS.ONLY_STAGE_1);
     expect(running.start.reason).toBe(ADMIN_TEXTS.CONTROLS.ONLY_LOBBY);
     expect(controlStates(aSessionOf(1, { status: 'FINISHED' }), 'online', false).cancel.reason).toBe(ADMIN_TEXTS.CONTROLS.ONLY_LIVE);
     expect(controlStates(aSessionOf(1, { status: 'FINISHED' }), 'online', false).finish.reason).toBe(ADMIN_TEXTS.CONTROLS.ONLY_ACTIVE);
     expect(controlStates(aSessionOf(1, { status: 'FINISHED' }), 'online', false).unlock.reason).toBe(ADMIN_TEXTS.CONTROLS.ONLY_ACTIVE);
+  });
+
+  // Red when unlock depends on the stage number again (`session.stage === 1 ? null : ...`).
+  it('U01 unlock is enabled at ACTIVE stage 2 and 5, paused or not; LOBBY, FINISHED and CANCELLED give ONLY_ACTIVE', () => {
+    for (const stage of [2, 5]) {
+      for (const paused of [false, true]) {
+        expect(controlStates(aSessionOf(1, { stage, paused }), 'online', false).unlock).toEqual({ enabled: true, reason: null });
+      }
+    }
+    for (const status of ['LOBBY', 'FINISHED', 'CANCELLED'] as const) {
+      expect(controlStates(aSessionOf(1, { status }), 'online', false).unlock).toEqual({ enabled: false, reason: ADMIN_TEXTS.CONTROLS.ONLY_ACTIVE });
+    }
   });
 
   // Red when a lost connection or a running command leaves a button enabled.

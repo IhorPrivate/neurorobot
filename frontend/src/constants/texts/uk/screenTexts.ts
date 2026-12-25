@@ -11,7 +11,9 @@ export const SCREEN_TEXTS = {
   JOIN_CODE: 'Код заняття',
   QR_LABEL: 'QR-код для входу в гру',
   HEAD_COUNT: (n: number): string => `Підключилися: ${String(n)}`,
-  STAGES: { 1: 'Етап 1 — Архітектор', 2: 'Етап 2 — Тренер', 3: 'Фінал' },
+  STAGES: { 1: 'Етап 1 — Архітектор', 2: 'Етап 2 — Тренер', 3: 'Етап 3 — Навігатор', 4: 'Етап 4 — Слідопит', 5: 'Етап 5 — Мандрівник' },
+  /** `Фінал · етапів: {n}`: the lesson is over, n stages were run. */
+  FINAL: (levels: number): string => `Фінал · етапів: ${String(levels)}`,
   PAUSED: 'Пауза',
   PAGE: (k: number, n: number): string => `Сторінка ${String(k)} з ${String(n)}`,
   WINNERS: 'Переможці',

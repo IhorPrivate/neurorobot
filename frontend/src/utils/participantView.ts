@@ -26,14 +26,15 @@ export interface ParticipantRowView {
 }
 
 /**
- * Text of a stage number: lobby, the level name, `Етап N` without a name, or the final stage.
+ * Text of a stage number: the final stage, lobby, the level name, or `Етап N` without a name.
  *
- * @param stageNo - 0 lobby, 1 and 2 levels, 3 final
+ * @param stageNo - 0 lobby, from 1 the level
  * @param levelName - name of the level of that stage, or null when the world is not loaded
+ * @param over - the session is over (`isSessionOver`): the stage reads "final" whatever its number
  */
-export function stageLabel(stageNo: number, levelName: string | null): string {
+export function stageLabel(stageNo: number, levelName: string | null, over = false): string {
+  if (over) return T.FINAL_STAGE;
   if (stageNo <= 0) return T.LOBBY;
-  if (stageNo >= 3) return T.FINAL_STAGE;
   return levelName ?? T.STAGE(stageNo);
 }
 
@@ -67,11 +68,13 @@ export function attemptsLabel(row: DashboardParticipantDto): string {
  * @param row - the dashboard row
  * @param levelName - name of the level of the row's current stage, or null
  * @param inspectorPath - route of the inspector page of a participant id
+ * @param over - the session is over: the stage cell reads "final"
  */
 export function participantRowView(
   row: DashboardParticipantDto,
   levelName: string | null,
   inspectorPath: (participantId: string) => string,
+  over = false,
 ): ParticipantRowView {
   const { participant } = row;
   return {
@@ -82,7 +85,7 @@ export function participantRowView(
     status: ADMIN_BOARD_TEXTS.STATUS[participant.status],
     presence: participant.online ? T.ONLINE : T.OFFLINE,
     online: participant.online,
-    stage: stageLabel(row.stage, levelName),
+    stage: stageLabel(row.stage, levelName, over),
     attempts: attemptsLabel(row),
     activity: activityLabel(row),
     score: row.stageScores.length === 0 ? formatScore(null) : formatScore(row.overallScore),
