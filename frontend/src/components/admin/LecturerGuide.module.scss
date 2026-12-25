@@ -122,10 +122,10 @@
 }
 
 // The longest reading («Усього 10:00 / 15:00») is about 9.4 em of the value's type in the default font and 10.4 em in
-// DejaVu Sans: the type is the readings' width / 11.5 (room for a font 15 % wider than the default), 12 to 16 px.
+// DejaVu Sans: the type is the readings' width / 11.5 (room for a font 15 % wider than the default), from `xs` to `m`.
 .reading {
   margin: 0;
-  font-size: clamp(0.75rem, 100cqi / 11.5, 1rem);
+  font-size: clamp(var(--font-size-xs), 100cqi / 11.5, var(--font-size-m));
   font-variant-numeric: tabular-nums;
   overflow: hidden;
   line-height: var(--line-height-tight);

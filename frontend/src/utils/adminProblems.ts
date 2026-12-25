@@ -19,7 +19,7 @@ function asProblemLike(error: unknown): ProblemLike | null {
 const DEFAULT_RETRY_SECONDS = 60;
 
 /**
- * Russian text of a failed call. Decides on the problem code, never on the server text; a network
+ * Text of a failed call. Decides on the problem code, never on the server text; a network
  * error (no answer, status 0) and anything unknown gets the matching generic text.
  *
  * @param error - a caught value

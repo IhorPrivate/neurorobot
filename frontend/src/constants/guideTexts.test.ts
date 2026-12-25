@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { GUIDE_TEXTS as SELECTED } from './guideTexts';
 import { GUIDE_TEXTS as EN } from './texts/en/guideTexts';
+import { SHELL_TEXTS as EN_SHELL } from './texts/en/playerTexts';
 import { GUIDE_TEXTS as UK } from './texts/uk/guideTexts';
+import { SHELL_TEXTS as UK_SHELL } from './texts/uk/playerTexts';
 import { WORLD_TEXTS } from './texts/uk/worldTexts';
 
 type Dictionary = Record<string, unknown>;
@@ -28,6 +30,8 @@ function allTexts(dictionary: typeof UK | typeof EN): string[] {
     DECK.POSITION(2, 6),
     dictionary.ART_WORDS.ATTEMPT(1),
     SENSORS.CHOSEN('x'),
+    SENSORS.WEIGHT_OF('x', true),
+    SENSORS.WEIGHT_OF('x', false),
     TRAINING.EPISODES(30),
     TRAINING.SUCCESS(35),
   ];
@@ -59,6 +63,17 @@ describe('guide texts', () => {
       left: robotics.actions.MOVE_LEFT?.title,
       right: robotics.actions.MOVE_RIGHT?.title,
     });
+  });
+
+  // Red when a word of `WEIGHT_OF` drifts from the one the game shows for a sensor (the guide keeps its own copy, so that it does not load the player's dictionary).
+  it('D28 WEIGHT_OF names the sensor and its state with the words of the game, in both languages', () => {
+    for (const [guide, shell] of [
+      [UK, UK_SHELL],
+      [EN, EN_SHELL],
+    ] as const) {
+      expect(guide.SENSORS.WEIGHT_OF('x', true)).toBe(`x (${shell.STATIC_CHECK.SENSOR_ON}):`);
+      expect(guide.SENSORS.WEIGHT_OF('x', false)).toBe(`x (${shell.STATIC_CHECK.SENSOR_OFF}):`);
+    }
   });
 
   it('D28 every label is within the limits of the texts brief; no punishing word', () => {

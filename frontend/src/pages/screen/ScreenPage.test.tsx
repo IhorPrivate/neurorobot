@@ -20,10 +20,10 @@ vi.mock('@/services/realtimeClient', async (importOriginal) => {
   return { ...original, createRealtimeClient: fakes.createFakeRealtimeClient };
 });
 
-/** What the backend answers; a test changes it before it emits the event that goes with the change. */
 /** The deck's length, for the position text `n / N`. */
 const DECK_LENGTH = String(LESSON_GUIDE_SLIDES.length);
 
+/** What the backend answers; a test changes it before it emits the event that goes with the change. */
 const server: { screen: ScreenSessionResponse; board: LeaderboardView | null } = { screen: aScreenSession('LOBBY'), board: null };
 
 /** Opens the page as the teacher's link does and brings the socket online. */

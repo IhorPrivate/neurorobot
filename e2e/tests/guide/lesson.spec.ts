@@ -1,12 +1,13 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { GuidePage } from '../../pages/GuidePage';
+import { GuideRemotePanel } from '../../pages/GuideRemotePanel';
 import { FIRST_NOTE_UK, LECTURER_TEXTS, LecturerGuidePage } from '../../pages/LecturerGuidePage';
-import { expectDeckFits, expectTargets, touchSwipe } from '../../support/guide';
+import { expectDeckFits, expectTargets, touchSwipe, WIDE_FONT_CSS } from '../../support/guide';
 import { LANGS, withLang, type Lang } from '../../support/language';
 
 /*
- * Rows L17 to L23 and L31 to L36 of the feature 23 test plan: the class deck `/guide/lesson` at projector and phone sizes, its keys and widgets, the lecturer's
+ * Rows L17 to L23 and L31 to L37 of the feature 23 test plan: the class deck `/guide/lesson` at projector and phone sizes, its keys and widgets, the lecturer's
  * phone view `/admin/guide` with the teacher stubbed, the guard, the chunk that holds the notes and the two links of the teacher's panel.
  * Layout needs a real browser. The teacher's API and socket are stubbed as e2e/tests/admin/fit.spec.ts does. Texts are copied from the dictionaries.
  */
@@ -48,8 +49,11 @@ const POSITION: Readonly<Record<Lang, (slide: number, count: number) => string>>
   en: (slide, count) => `Slide ${String(slide)} of ${String(count)}`,
 };
 
-/** A font wider than the ones of this machine and of the CI runner: every text of the page is set in it (L36). */
-const WIDE_FONT_CSS = '* { font-family: "DejaVu Sans" !important }';
+/**
+ * The font a title is measured in for a cut: about as wide as a phone's own. Pinned, because the default font of a machine (the CI runner's) may be as wide
+ * as "DejaVu Sans", in which a cut title is accepted. Playwright installs it with the browser.
+ */
+const TITLE_FONT = '"Liberation Sans", Roboto, Arial, sans-serif';
 
 const SESSION_EXPIRES = '2030-01-01T18:00:00Z';
 const PROBLEM_401 = { type: 'urn:neurorobot:problem:unauthenticated', title: 'UNAUTHENTICATED', status: 401, code: 'UNAUTHENTICATED' };
@@ -75,6 +79,38 @@ async function stubStack(page: Page, loggedIn = true): Promise<void> {
   });
 }
 
+/** The live session of {@link stubLiveSession}. */
+const SESSION = {
+  id: '0b6f6b8e-9f0c-4f0e-8a51-2f3a5c1d7e91',
+  code: 'ABC234',
+  status: 'LOBBY',
+  stage: 1,
+  paused: false,
+  pauseMessage: null,
+  version: 1,
+  worldKey: 'robotics',
+  worldVersion: '1.0.0',
+  startedAt: null,
+  endedAt: null,
+  expiresAt: '2030-01-01T12:00:00Z',
+  elapsedMs: 0,
+  effectiveElapsedMs: 0,
+  serverTime: '2030-01-01T09:00:00Z',
+};
+const PROBLEM_500 = { type: 'urn:neurorobot:problem:internal-error', title: 'INTERNAL_ERROR', status: 500, code: 'INTERNAL_ERROR' };
+
+/** On top of {@link stubStack}: the teacher has a session in the lobby, its projector shows no deck and every command to it answers 500. */
+async function stubLiveSession(page: Page): Promise<void> {
+  await page.route('**/api/v1/admin/sessions', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [{ session: SESSION, worldTitle: 'NeuroRobot', createdAt: '2030-01-01T08:00:00Z' }] }) }),
+  );
+  await page.route('**/api/v1/**/presentation', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ slideIndex: null, version: 1 }) })
+      : route.fulfill({ status: 500, contentType: 'application/problem+json', body: JSON.stringify(PROBLEM_500) }),
+  );
+}
+
 /** Waits for the slide of the deck by its id. */
 async function expectSlide(page: Page, id: string): Promise<void> {
   await expect(page.getByTestId('guide-slide')).toHaveAttribute('data-slide-id', id);
@@ -83,6 +119,8 @@ async function expectSlide(page: Page, id: string): Promise<void> {
 /** The top row of the lecturer's view is 44 px (the exit's target) and at most 56 px; the title takes two lines at most; a target is 44 px. */
 const MAX_HEAD_PX = 56;
 const MAX_TITLE_LINES = 2;
+/** Rounding of a title's height; one more line would hide 20 px. */
+const MAX_TITLE_CUT_PX = 1;
 const MIN_TARGET_PX = 44;
 const FIVE_SECONDS_MS = 5000;
 const TEN_MINUTES_MS = 600_000;
@@ -276,10 +314,11 @@ type Rect = Box | null;
 /** What one `evaluate` reads from the lecturer's view on one slide. */
 interface LecturerFacts {
   layer: { y: number; x: number; pageY: number };
-  title: { lines: number; head: number };
+  /** `cut`: what the two-line clamp hides of the title, in px, in the pinned font. */
+  title: { lines: number; head: number; cut: number };
   overflowY: string;
   readings: Rect;
-  inside: Record<'timer' | 'tabs' | 'prev' | 'next' | 'exit', Rect>;
+  inside: Record<'timer' | 'tabs', Rect>;
   targets: Record<'start' | 'reset' | 'tabNotes' | 'tabSlide' | 'prev' | 'next' | 'exit', Rect>;
 }
 
@@ -287,7 +326,7 @@ interface LecturerFacts {
 async function lecturerFacts(page: Page, lang: Lang): Promise<LecturerFacts> {
   const t = LECTURER_TEXTS[lang];
   const names = { start: t.start, reset: t.reset, tabNotes: t.tabNotes, tabSlide: t.tabSlide, prev: t.prev, next: t.next, exit: t.exit };
-  return page.evaluate((labels) => {
+  return page.evaluate(({ labels, titleFont }) => {
     const rect = (element: Element | null): Box | null => {
       if (element === null) return null;
       const { x, y, width, height } = element.getBoundingClientRect();
@@ -303,6 +342,13 @@ async function lecturerFacts(page: Page, lang: Lang): Promise<LecturerFacts> {
     const panel = document.querySelector('[role="tabpanel"]');
     const root = document.documentElement;
     const lineHeight = h1 === null ? Number.NaN : Number.parseFloat(getComputedStyle(h1).lineHeight);
+    // read and put back inside this one call: nothing of the pinned font is ever painted
+    let cut = Number.NaN;
+    if (h1 !== null) {
+      h1.style.fontFamily = titleFont;
+      cut = h1.scrollHeight - h1.clientHeight;
+      h1.style.removeProperty('font-family');
+    }
     return {
       layer: {
         y: view === null ? -1 : view.scrollHeight - view.clientHeight,
@@ -312,15 +358,13 @@ async function lecturerFacts(page: Page, lang: Lang): Promise<LecturerFacts> {
       title: {
         lines: h1 === null ? Number.NaN : h1.getBoundingClientRect().height / lineHeight,
         head: h1?.parentElement?.getBoundingClientRect().height ?? Number.NaN,
+        cut,
       },
       overflowY: panel === null ? '' : getComputedStyle(panel).overflowY,
       readings: rect(document.querySelector('[data-testid="guide-timer-elapsed"]')),
       inside: {
         timer: rect(document.querySelector('[role="timer"]')),
         tabs: rect(document.querySelector('[role="tablist"]')),
-        prev: control(labels.prev, 'button'),
-        next: control(labels.next, 'button'),
-        exit: control(labels.exit, 'a'),
       },
       targets: {
         start: control(labels.start, 'button'),
@@ -332,7 +376,7 @@ async function lecturerFacts(page: Page, lang: Lang): Promise<LecturerFacts> {
         exit: control(labels.exit, 'a'),
       },
     };
-  }, names);
+  }, { labels: names, titleFont: TITLE_FONT });
 }
 
 /** A box lies inside the viewport (the check of `expectInside`, on a box that is already read). */
@@ -343,8 +387,11 @@ function expectBoxInside(box: Box, viewport: { width: number; height: number }, 
   expect(box.y + box.height, `${what}: bottom`).toBeLessThanOrEqual(viewport.height + 0.5);
 }
 
-/** Walks the 13 slides of the lecturer's view with «Далі»: the layer fits, the title and the top row, the timer row, every control inside the viewport and at least 44 px. */
-async function walkLecturer(page: Page, lecturer: LecturerGuidePage, lang: Lang, viewport: { width: number; height: number }): Promise<void> {
+/**
+ * Walks the 13 slides of the lecturer's view with «Далі»: the layer fits, the title and the top row, the timer row, every control inside the viewport and at least 44 px.
+ * With `wholeTitle` no title is cut by its two-line clamp.
+ */
+async function walkLecturer(page: Page, lecturer: LecturerGuidePage, lang: Lang, viewport: { width: number; height: number }, wholeTitle: boolean): Promise<void> {
       for (let slide = 1; slide <= COUNT; slide += 1) {
         await expect(lecturer.position()).toHaveText(`${String(slide)} / ${String(COUNT)}`);
         await expect(lecturer.notes()).toBeVisible();
@@ -352,6 +399,7 @@ async function walkLecturer(page: Page, lecturer: LecturerGuidePage, lang: Lang,
         const at = `slide ${String(slide)}`;
         expect(facts.layer, `${at}: the layer scrolls or clips`).toEqual({ y: 0, x: 0, pageY: 0 });
         expect(Math.round(facts.title.lines), `${at}: the title takes two lines at most`).toBeLessThanOrEqual(MAX_TITLE_LINES);
+        if (wholeTitle) expect(facts.title.cut, `${at}: the title is not cut`).toBeLessThanOrEqual(MAX_TITLE_CUT_PX);
         expect(facts.title.head, `${at}: the top row is at most 56 px`).toBeLessThanOrEqual(MAX_HEAD_PX + 0.5);
         expect(['auto', 'scroll'], `${at}: only the panel scrolls`).toContain(facts.overflowY);
         const { readings, targets } = facts;
@@ -368,6 +416,7 @@ async function walkLecturer(page: Page, lecturer: LecturerGuidePage, lang: Lang,
         for (const [name, box] of Object.entries(targets)) {
           expect(box, `${at}: control ${name} is found once`).not.toBeNull();
           if (box === null) continue;
+          expectBoxInside(box, viewport, `${at}: ${name}`);
           expect(box.width, `${at}: ${name} width`).toBeGreaterThanOrEqual(MIN_TARGET_PX);
           expect(box.height, `${at}: ${name} height`).toBeGreaterThanOrEqual(MIN_TARGET_PX);
         }
@@ -383,7 +432,7 @@ test.describe('L20 the lecturer view on a phone', { tag: '@page' }, () => {
         test.use({ viewport: { width: size.width, height: size.height }, hasTouch: true, isMobile: true });
 
         // Red when the tab panel gets `overflow: visible` (main would scroll or clip, the panel would not scroll by itself), `gestures` leave the root (the drag does nothing),
-        // the slide tab loses the accent background, the title takes three lines or the top row passes 56 px, a control (the reset too) falls under 44 px, the timer does not
+        // the slide tab loses the accent background, a title is cut by its clamp or the top row passes 56 px, a control (the reset too) falls under 44 px, the timer does not
         // count the (paused) page clock, or the real remote block passes the 125 px the notes budget counts on.
         test(`L20 all 13 slides: layer fits, title in two lines at most and top row of 56 px, timer row, controls inside the viewport and 44 px, drag, tab Слайд, timer, room beside a remote block [${lang}]`, async ({ page }) => {
           test.setTimeout(WALK_TIMEOUT_MS);
@@ -400,7 +449,7 @@ test.describe('L20 the lecturer view on a phone', { tag: '@page' }, () => {
           await lecturer.prev().click();
           await expect(lecturer.position()).toHaveText(`1 / ${String(COUNT)}`);
 
-          await walkLecturer(page, lecturer, lang, viewport);
+          await walkLecturer(page, lecturer, lang, viewport, true);
 
           await lecturer.open('#1');
           await expect(lecturer.position()).toHaveText(`1 / ${String(COUNT)}`);
@@ -459,6 +508,36 @@ test.describe('L20 the lecturer view on a phone', { tag: '@page' }, () => {
       });
     }
   }
+
+  test.describe('360x640 with a failed command', () => {
+    const [size] = PHONES;
+    test.use({ viewport: { width: size.width, height: size.height }, hasTouch: true, isMobile: true });
+
+    for (const lang of LANGS) {
+      // Red when the remote block in its tallest state (a live session, a failed command: status, button, error line, retry) leaves the notes less than their minimum,
+      // for example with a taller error row or button. Nothing is forced: the block is the page's own.
+      test(`L20 beside the real remote block after a failed command the notes keep their room [${lang}]`, async ({ page }) => {
+        await stubStack(page);
+        await stubLiveSession(page);
+        const lecturer = new LecturerGuidePage(page, lang);
+        const remote = new GuideRemotePanel(page);
+
+        await lecturer.open();
+        await expect(remote.panel()).toHaveAttribute('data-state', 'off');
+        await remote.toggle().click();
+
+        await expect(remote.panel().getByRole('alert')).toBeVisible();
+        await expect(remote.panel().getByTestId('guide-remote-retry')).toBeVisible();
+        await expect(remote.status()).toBeVisible();
+        await expect(remote.toggle()).toBeVisible();
+        await expect(lecturer.notes()).toBeVisible();
+        const panel = await lecturer.panel().boundingBox();
+        expect(panel?.height ?? 0, 'the notes panel beside the failed remote block').toBeGreaterThanOrEqual(size.notesMin);
+        const { layer } = await lecturerFacts(page, lang);
+        expect(layer, 'the layer scrolls or clips').toEqual({ y: 0, x: 0, pageY: 0 });
+      });
+    }
+  });
 });
 
 test.describe('L21 the guard in a browser', { tag: '@page' }, () => {
@@ -538,37 +617,30 @@ test.describe('L23 the two links of the teacher panel', { tag: '@page' }, () => 
 });
 
 test.describe('L31 the timer readings at ten minutes', { tag: '@page' }, () => {
+  test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
 
-  for (const size of PHONES) {
-    for (const lang of LANGS) {
-      for (const wide of size.width === PHONES[0].width ? [false, true] : [false]) {
-      test.describe(`${String(size.width)}x${String(size.height)}${wide ? ' wide font' : ''}`, () => {
-        test.use({ viewport: { width: size.width, height: size.height }, hasTouch: true, isMobile: true });
+  for (const lang of LANGS) {
+    // Red when a reading is cut by its ellipsis from `10:00` because its type stops scaling with the room and is a fixed 1rem: `scrollWidth` passes `clientWidth`.
+    // Only the narrow phone with the wide font: a narrower font or a wider phone has room even for the fixed size, so a case there could not fail.
+    test(`L31 at 10:00 neither reading is cut with every text in a wide font [${lang}]`, async ({ page }) => {
+      await stubStack(page);
+      await page.clock.install();
+      const lecturer = new LecturerGuidePage(page, lang);
 
-        // Red when a reading is cut by its ellipsis from `10:00` (the toggle gets its `min-width` back, the readings lose their tabular figures or their type stops scaling with the room
-        // and is a fixed 1rem): `scrollWidth` passes `clientWidth`; with the wide font at 360x640 a reading that fits only in this machine's font is red too.
-        test(`L31 at 10:00 neither reading is cut [${lang}]`, async ({ page }) => {
-          await stubStack(page);
-          await page.clock.install();
-          const lecturer = new LecturerGuidePage(page, lang);
+      await lecturer.open();
+      await forceWideFont(page);
+      await expect(lecturer.notes()).toBeVisible();
+      await pauseClock(page);
+      await lecturer.start().click();
+      await page.clock.fastForward(TEN_MINUTES_MS);
 
-          await lecturer.open();
-          if (wide) await forceWideFont(page);
-          await expect(lecturer.notes()).toBeVisible();
-          await pauseClock(page);
-          await lecturer.start().click();
-          await page.clock.fastForward(TEN_MINUTES_MS);
-
-          await expect(lecturer.elapsed()).toContainText('10:00');
-          await expect(lecturer.slideTime()).toContainText('10:00');
-          for (const reading of [lecturer.elapsed(), lecturer.slideTime()]) {
-            const over = await reading.evaluate((element) => ({ x: element.scrollWidth - element.clientWidth }));
-            expect(over, 'a reading is cut').toEqual({ x: 0 });
-          }
-        });
-      });
+      await expect(lecturer.elapsed()).toContainText('10:00');
+      await expect(lecturer.slideTime()).toContainText('10:00');
+      for (const reading of [lecturer.elapsed(), lecturer.slideTime()]) {
+        const over = await reading.evaluate((element) => ({ x: element.scrollWidth - element.clientWidth }));
+        expect(over, 'a reading is cut').toEqual({ x: 0 });
       }
-    }
+    });
   }
 });
 
@@ -576,8 +648,9 @@ test.describe('L37 the lecturer view with a wider font', { tag: '@page' }, () =>
   test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
 
   for (const lang of LANGS) {
-    // Red when a control, the timer row or the top row fits only in this machine's font: with every text in a wide font a slide's title takes a third line, the top row passes 56 px,
-    // a reading leaves its row or a control leaves the viewport.
+    // Red when a control, the timer row or the top row fits only in this machine's font: with every text in a wide font the top row passes 56 px,
+    // the timer is no longer one row or a control leaves the viewport. A title that needs a third line is cut with an ellipsis here, by decision (the whole title is on
+    // the tab «Слайд»), so this row does not look for it.
     test(`L37 all 13 slides: layer, top row, timer row and controls hold with every text in a wide font [${lang}]`, async ({ page }) => {
       test.setTimeout(WALK_TIMEOUT_MS);
       await stubStack(page);
@@ -585,7 +658,7 @@ test.describe('L37 the lecturer view with a wider font', { tag: '@page' }, () =>
 
       await lecturer.open();
       await forceWideFont(page);
-      await walkLecturer(page, lecturer, lang, { width: 360, height: 640 });
+      await walkLecturer(page, lecturer, lang, { width: 360, height: 640 }, false);
 
       await expect(lecturer.position()).toHaveText(`${String(COUNT)} / ${String(COUNT)}`);
     });
@@ -637,8 +710,8 @@ test.describe('L33 the panel starts at its top', { tag: '@page' }, () => {
 test.describe('L34 the keys of the tablist', { tag: '@page' }, () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  // Red when ArrowLeft / ArrowRight in the tablist also turn the deck (the hash changes), do not wrap, do not move the focus, or when elsewhere they stop stepping the deck.
-  test('L34 in the tablist ArrowLeft and ArrowRight switch the tabs with wrap and keep the hash; elsewhere they step the deck', async ({ page }) => {
+  // Red when ArrowLeft / ArrowRight, Home or End in the tablist also turn the deck (the hash changes), when the arrows do not wrap, do not move the focus, or when elsewhere they stop stepping the deck.
+  test('L34 in the tablist ArrowLeft and ArrowRight switch the tabs with wrap, Home and End take the first and the last, and the hash stays; elsewhere they step the deck', async ({ page }) => {
     await stubStack(page);
     const lecturer = new LecturerGuidePage(page);
 
@@ -657,6 +730,16 @@ test.describe('L34 the keys of the tablist', { tag: '@page' }, () => {
     await expect(lecturer.tab('slide')).toBeFocused();
     await expect(lecturer.position(), 'the tab keys never turn the deck').toHaveText(`3 / ${String(COUNT)}`);
     await expect(page).toHaveURL(/#3$/);
+
+    await page.keyboard.press('Home');
+    await expect(lecturer.tab('notes'), 'Home selects the first tab').toHaveAttribute('aria-selected', 'true');
+    await expect(lecturer.tab('notes')).toBeFocused();
+    await expect(page, 'Home of the tablist keeps the hash').toHaveURL(/#3$/);
+    await page.keyboard.press('End');
+    await expect(lecturer.tab('slide'), 'End selects the last tab').toHaveAttribute('aria-selected', 'true');
+    await expect(lecturer.tab('slide')).toBeFocused();
+    await expect(page, 'End of the tablist keeps the hash').toHaveURL(/#3$/);
+    await expect(lecturer.position()).toHaveText(`3 / ${String(COUNT)}`);
 
     await lecturer.exit().focus();
     await page.keyboard.press('ArrowRight');

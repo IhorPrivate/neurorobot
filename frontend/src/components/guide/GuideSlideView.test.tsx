@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GUIDE_JOIN_CODE_DEMO } from '@/constants/guide';
 import { GUIDE_TEXTS } from '@/constants/guideTexts';
+import { UI_TEXTS } from '@/constants/uiTexts';
 import type { GuideArtId, GuideSlide, GuideVisual } from '@/types/guide';
 
 import { GuideSlideView } from './GuideSlideView';
@@ -54,18 +55,18 @@ describe('GuideSlideView', () => {
   });
 
   // Red when a table name is one `text` line: «Загальний рейтинг» runs out of the 240-unit viewBox on a phone (L18 [uk]).
-  it('D38 the podium writes each table name one word a line, centred on its sheet', () => {
+  it('D44 the podium writes each table name one word a line, centred on its sheet', () => {
     render(<GuideSlideView slide={slideWith({ kind: 'art', art: 'podium' })} />);
 
     const names = [...screen.getByRole('img').querySelectorAll('text')].filter((text) => text.querySelector('tspan') !== null);
-    expect(names.map((text) => [...text.querySelectorAll('tspan')].map((line) => [line.textContent, line.getAttribute('y')]))).toEqual([
-      [
-        ['Загальний', '28'],
-        ['рейтинг', '40'],
-      ],
-      [['Якість', '90']],
-      [['Швидкість', '146']],
-    ]);
+    const lines = names.map((text) => [...text.querySelectorAll('tspan')]);
+    const { OVERALL, QUALITY, SPEED } = UI_TEXTS.BOARD;
+    expect(lines.map((name) => name.map((line) => line.textContent))).toEqual([OVERALL, QUALITY, SPEED].map((name) => name.split(' ')));
+
+    const heights = lines.map((name) => name.map((line) => Number(line.getAttribute('y'))));
+    // the middle of each name is the middle of its sheet, and its lines are 12 units apart
+    expect(heights.map((ys) => ys.reduce((sum, y) => sum + y, 0) / ys.length)).toEqual([34, 90, 146]);
+    for (const ys of heights) expect(ys.slice(1).map((y, i) => y - (ys[i] ?? 0))).toEqual(ys.slice(1).map(() => 12));
   });
 
   it('D20 a slide without points or hint renders neither; alone, outside a deck, it shows title, visual and data-accent', () => {

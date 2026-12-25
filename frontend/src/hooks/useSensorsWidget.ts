@@ -2,7 +2,6 @@ import { useState } from 'react';
 
 import { GUIDE_ACTION_KEYS, GUIDE_SENSOR_DEMO, GUIDE_SENSOR_KEYS } from '@/constants/guide';
 import { GUIDE_TEXTS } from '@/constants/guideTexts';
-import { SHELL_TEXTS } from '@/constants/playerTexts';
 import type { GuideActionKey, GuideSensorKey } from '@/types/guide';
 import type { WeightSign } from '@/types/network';
 import { chosenAction, sensorScores } from '@/utils/guideWidgets';
@@ -90,7 +89,7 @@ export function useSensorsWidget(): SensorsWidgetView {
             text: formatSigned(weight, 1),
             sign: weightSign(weight),
             active: on[sensor],
-            sensorText: `${texts.SENSOR[sensor]} (${on[sensor] ? SHELL_TEXTS.STATIC_CHECK.SENSOR_ON : SHELL_TEXTS.STATIC_CHECK.SENSOR_OFF}):`,
+            sensorText: texts.WEIGHT_OF(texts.SENSOR[sensor], on[sensor]),
           };
         }),
       };

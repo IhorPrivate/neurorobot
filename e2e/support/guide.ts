@@ -15,6 +15,9 @@ export async function settleAnimations(page: Page): Promise<void> {
   });
 }
 
+/** A font wider than this machine's default font (the CI runner's default may be as wide), forced on every element: the content of a style tag. */
+export const WIDE_FONT_CSS = '* { font-family: "DejaVu Sans" !important }';
+
 /** Options of {@link expectDeckFits}. */
 export interface DeckFitOptions {
   /** The deck has the bottom bar with two controls (default); `false` is for a deck without controls, such as the projector's, and then the bar must be absent. */
@@ -23,7 +26,8 @@ export interface DeckFitOptions {
 
 /**
  * The deck fits one screen: the document scrolls in neither direction; `main` and the slide neither scroll nor clip; nothing of the
- * slide leaves `main` or the viewport; the visual holds its own content; title, visual and the bottom buttons lie inside the viewport
+ * slide leaves `main` or the viewport; `main` never scrolls sideways (`overflow-x: hidden`: headless Chromium draws no scrollbar, so only the
+ * style shows that the entering slide cannot bring one); the visual holds its own content; title, visual and the bottom buttons lie inside the viewport
  * and their text is not clipped. Waits first for the finite animations (the slide's entrance transform would show as a 2 px overflow
  * at 390x844).
  *
@@ -56,6 +60,7 @@ export async function expectDeckFits(page: Page, { controls = true }: DeckFitOpt
       pageX: root.scrollWidth - root.clientWidth,
       mainY: main === null ? -1 : main.scrollHeight - main.clientHeight,
       mainX: main === null ? -1 : main.scrollWidth - main.clientWidth,
+      mainOverflowX: main === null ? '' : getComputedStyle(main).overflowX,
       outsideMain: inSlide.filter((element) => mainBox !== undefined && leaves(element.getBoundingClientRect(), mainBox)).map(label),
       outsideViewport: inSlide.filter((element) => leaves(element.getBoundingClientRect(), viewport)).map(label),
       outsideVisual: [...(visual?.querySelectorAll('*') ?? [])]
@@ -73,6 +78,7 @@ export async function expectDeckFits(page: Page, { controls = true }: DeckFitOpt
     pageX: 0,
     mainY: 0,
     mainX: 0,
+    mainOverflowX: 'hidden',
     outsideMain: [],
     outsideViewport: [],
     outsideVisual: [],
@@ -115,14 +121,18 @@ export async function expectTargets(page: Page): Promise<void> {
   }
 }
 
+/** The shortest move {@link touchSwipe} makes: twice the deck's threshold of 48 px. */
+const MIN_SWIPE_PX = 100;
+
 /**
  * A swipe with real touch: `Input.dispatchTouchEvent` through CDP (touchStart, 8 touchMove steps, touchEnd). It starts at the centre
- * of the element and moves 200 px from there, clamped to the viewport. Needs a Chromium context with `hasTouch`. A mouse drag cannot
+ * of the element and moves 200 px from there, clamped to the viewport; at least 100 px, so that it is a swipe wherever it starts. Needs a Chromium context with `hasTouch`. A mouse drag cannot
  * show a `pointercancel` caused by the browser claiming the gesture; this can.
  *
  * @param page - a page of a `hasTouch` Chromium context
  * @param selector - CSS selector of the element the touch starts on
  * @param direction - `left` turns to the next slide, `right` to the previous one
+ * @throws Error when the element has no box or is nearer than 100 px to the edge it moves to
  */
 export async function touchSwipe(page: Page, selector: string, direction: 'left' | 'right'): Promise<void> {
   await settleAnimations(page);
@@ -132,6 +142,7 @@ export async function touchSwipe(page: Page, selector: string, direction: 'left'
   const y = box.y + box.height / 2;
   const from = box.x + box.width / 2;
   const to = direction === 'left' ? Math.max(1, from - 200) : Math.min(viewport.width - 1, from + 200);
+  if (Math.abs(to - from) < MIN_SWIPE_PX) throw new Error(`no room for a swipe ${direction} from ${selector}: ${String(Math.abs(to - from))} px`);
   const client = await page.context().newCDPSession(page);
   const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number): Promise<unknown> =>
     client.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });

@@ -1,6 +1,6 @@
 import { act, render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { PointerEvent, ReactNode } from 'react';
+import { type PointerEvent, type ReactNode, useLayoutEffect, useRef } from 'react';
 import { MemoryRouter, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -233,7 +233,7 @@ describe('useDeckNavigation', () => {
   });
 
   // Red when a key steps from the index of the last render: two quick presses before the re-render both land on the same slide (the projector stays one behind, A24-1).
-  it('D37 two ArrowRight before a re-render move two slides; End then ArrowLeft before a re-render is the one before the last', () => {
+  it('D43 two ArrowRight before a re-render move two slides; End then ArrowLeft before a re-render is the one before the last', () => {
     const { result } = renderNav(['/guide#1']);
     const press = (key: string): void => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key }));
@@ -251,5 +251,28 @@ describe('useDeckNavigation', () => {
       press('ArrowLeft');
     });
     expect(result.current.location.hash).toBe('#5');
+  });
+
+  // Red when `latest` is written in `useEffect`: the write of the older index comes after the press at its commit, and the next press asks for the slide already shown.
+  it('D46 a press at the commit of each of two steps, before the passive effects, is not lost: three ArrowRight from #1 end on #4', () => {
+    const press = (): void => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    };
+    const useEagerPresses = () => {
+      const { index } = useDeckNavigation(COUNT);
+      const shown = useRef(index);
+      // React runs this in the commit, after the layout effects of the hook and before its passive ones.
+      useLayoutEffect(() => {
+        if (shown.current === index) return;
+        shown.current = index;
+        if (index <= 2) press();
+      }, [index]);
+      return useLocation().hash;
+    };
+    const { result } = renderHook(useEagerPresses, { wrapper: wrapperAt(['/guide#1']) });
+
+    act(press);
+
+    expect(result.current).toBe('#4');
   });
 });

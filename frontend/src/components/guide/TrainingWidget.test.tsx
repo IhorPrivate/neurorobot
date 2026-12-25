@@ -9,8 +9,8 @@ import { TrainingWidget } from './TrainingWidget';
 const { TRAIN, RESET, EPISODES, SUCCESS, CHART } = GUIDE_TEXTS.TRAINING;
 
 describe('TrainingWidget', () => {
-  // Red when `onTrain` is not bound to the button: pressing «Тренувати» would change nothing.
-  it('D22 Тренувати changes the episodes and success texts, the chart keeps its name, the fifth press is disabled, Спочатку resets', async () => {
+  // Red when `onTrain` is not bound to the button: pressing «Почати навчання» would change nothing.
+  it('D22 Почати навчання changes the episodes and success texts, the chart keeps its name, the fifth press is disabled, Спочатку resets', async () => {
     const user = userEvent.setup();
     render(<TrainingWidget />);
     expect(screen.getByTestId('guide-training-episodes')).toHaveTextContent(EPISODES(0));

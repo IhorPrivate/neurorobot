@@ -59,19 +59,21 @@ function isOlder(held: PresentationDto | null, next: PresentationDto): boolean {
 }
 
 /**
- * True when the projector is known not to show the phone's slide: the presentation is on and the last
- * follow command (a slide, not an off) failed, so the projector still shows the slide it had.
+ * True when the projector is known not to show the phone's slide: the presentation is on, the last
+ * command failed (a follow or a take-off) and the lecturer had moved to another slide than the shown one.
  *
  * @param state - the held state
  */
 export function isStale(state: RemoteState): boolean {
-  return state.presentation?.slideIndex != null && state.failed !== null && state.failed.slideIndex !== null;
+  const { presentation, wanted, failed } = state;
+  return presentation?.slideIndex != null && failed !== null && wanted !== null && wanted !== presentation.slideIndex;
 }
 
 /**
  * Reducer of the remote. A `loaded` or `confirmed` presentation with a lower version than the held
  * one is ignored (a `confirmed` one still ends the sending); `loaded` clears `wanted` and ends the
- * sending; `moved` before the first load is ignored.
+ * sending; `moved` before the first load is ignored, and one to another slide than the shown one clears the
+ * `conflict` notice (joining the projector's slide after a conflict keeps it).
  *
  * @param state - the held state
  * @param action - the change
@@ -96,7 +98,7 @@ export function remoteReducer(state: RemoteState, action: RemoteAction): RemoteS
       return { ...state, sending: false, toggling: false, loadFailed: { problem: action.problem } };
     case 'moved':
       if (state.presentation === null) return state;
-      return { ...state, wanted: action.index, failed: null };
+      return { ...state, wanted: action.index, conflict: state.conflict && action.index === state.presentation.slideIndex, failed: null };
     case 'sending':
       return { ...state, sending: true, toggling: action.toggle === true, conflict: false, failed: null };
     case 'confirmed':

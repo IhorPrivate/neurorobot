@@ -27,9 +27,6 @@ describe('useLecturerGuide', () => {
       ['slide', GUIDE_NOTES_TEXTS.VIEW.TAB_SLIDE, false],
     ]);
     expect(typeof result.current.onIndexChange).toBe('function');
-    expect(typeof result.current.onTabsKeyDown, 'the tablist key handler is in the view model').toBe('function');
-    expect(result.current.layerRef, 'the layer ref is in the view model').toHaveProperty('current');
-    expect(result.current.panelRef, 'the panel ref is in the view model').toHaveProperty('current');
 
     act(() => { result.current.onIndexChange(3); });
 

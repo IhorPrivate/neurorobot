@@ -8,7 +8,6 @@ describe('guide constants', () => {
     expect(GUIDE_SENSOR_KEYS).toEqual(['wall_ahead', 'goal_left', 'goal_right']);
     expect(GUIDE_ACTION_KEYS).toEqual(['forward', 'left', 'right']);
     for (const action of GUIDE_ACTION_KEYS) {
-      expect(typeof GUIDE_SENSOR_DEMO[action].bias, action).toBe('number');
       for (const sensor of GUIDE_SENSOR_KEYS) expect(Number.isFinite(GUIDE_SENSOR_DEMO[action].weights[sensor]), `${action} ${sensor}`).toBe(true);
     }
 

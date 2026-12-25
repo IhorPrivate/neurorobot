@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import { ScreenPage } from '../../pages/ScreenPage';
+import { WIDE_FONT_CSS } from '../../support/guide';
 import { LANGS, type Lang } from '../../support/language';
 
 /*
@@ -410,7 +411,7 @@ test.describe('projector fit', { tag: '@page' }, () => {
             // Red when the robot column of the nominations is shown again: the alias cells lose characters.
             test(`FT-9 ${status} ${font}: no robot column in the quality and speed tables, 20-character aliases uncut, overall keeps «${T.robotColumn}»${sfx}`, async ({ page }) => {
               const screen = await openScene(page, { status }, lang);
-              if (font !== 'default') await page.addStyleTag({ content: `* { font-family: "${font}" !important; }` });
+              if (font !== 'default') await page.addStyleTag({ content: WIDE_FONT_CSS });
               const label = status === 'ACTIVE' ? T.pageOf(1, 2) : T.pageOf(1, 4);
               await expect(screen.text(label)).toBeVisible();
 

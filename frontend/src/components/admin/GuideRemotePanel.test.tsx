@@ -59,7 +59,7 @@ describe('GuideRemotePanel', () => {
     expect(within(first.panel()).getByText('ABC234')).toBeInTheDocument();
     expect(within(first.panel()).getByText(TEXTS.SESSION, { exact: false })).toBeInTheDocument();
 
-    // a click sends; while sending the button is disabled and the status says so; then on
+    // a click sends; while sending the button is aria-disabled and the status says so; then on
     const answer = deferred<PresentationDto>();
     vi.mocked(setPresentation).mockReturnValueOnce(answer.promise);
     await user.click(screen.getByRole('button', { name: TEXTS.TURN_ON }));
@@ -73,7 +73,7 @@ describe('GuideRemotePanel', () => {
     expect(screen.queryByRole('button', { name: TEXTS.TURN_ON })).not.toBeInTheDocument();
     first.unmount();
 
-    // a command without an answer: the error text and a retry that sends the command again
+    // a refused command: the error text and a retry that sends the command again
     vi.mocked(setPresentation).mockClear();
     vi.mocked(setPresentation).mockRejectedValueOnce(aProblem('RATE_LIMITED', 429)).mockResolvedValueOnce(at(2, 2));
     const failing = open();
@@ -123,8 +123,8 @@ describe('GuideRemotePanel', () => {
     await waitFor(() => { expect(unread.panel()).toHaveAttribute('data-state', 'off'); });
   });
 
-  // Red when the panel is a bare div, the toggle is `disabled` (focus lost) during a toggle, or a follow command locks it.
-  it('F36 the panel is a group named by TITLE; the toggle is aria-disabled, never disabled, during a toggle and untouched during a follow command', async () => {
+  // Red when the panel is a bare div, the toggle is `disabled` (focus lost) during a toggle, a follow command locks it, or `aria-busy` misses the follow.
+  it('F36 the panel is a group named by TITLE; the toggle is aria-disabled, never disabled, during a toggle and untouched during a follow command; the group is aria-busy during both', async () => {
     const user = userEvent.setup();
     const toggle = deferred<PresentationDto>();
     vi.mocked(setPresentation).mockReturnValueOnce(toggle.promise);
@@ -132,14 +132,17 @@ describe('GuideRemotePanel', () => {
     expect(screen.getByRole('group', { name: TEXTS.TITLE })).toBe(off.panel());
     const button = await screen.findByRole('button', { name: TEXTS.TURN_ON });
     expect(button).not.toHaveAttribute('aria-disabled', 'true');
+    expect(off.panel()).toHaveAttribute('aria-busy', 'false');
     await user.click(button);
     await waitFor(() => { expect(status()).toHaveTextContent(TEXTS.SENDING); });
+    expect(off.panel()).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByTestId('guide-remote-toggle')).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByTestId('guide-remote-toggle')).toBeEnabled();
     await user.click(screen.getByTestId('guide-remote-toggle'));
     expect(setPresentation).toHaveBeenCalledTimes(1);
     toggle.resolve(at(2, 2));
     await waitFor(() => { expect(off.panel()).toHaveAttribute('data-state', 'on'); });
+    expect(off.panel()).toHaveAttribute('aria-busy', 'false');
     expect(screen.getByTestId('guide-remote-toggle')).not.toHaveAttribute('aria-disabled', 'true');
     off.unmount();
 
@@ -150,10 +153,12 @@ describe('GuideRemotePanel', () => {
     await waitFor(() => { expect(on.panel()).toHaveAttribute('data-state', 'on'); });
     on.move(3);
     await waitFor(() => { expect(setPresentation).toHaveBeenCalledTimes(2); });
+    expect(on.panel()).toHaveAttribute('aria-busy', 'true');
     expect(status()).toHaveTextContent(TEXTS.ON);
     expect(screen.getByTestId('guide-remote-toggle')).not.toHaveAttribute('aria-disabled', 'true');
     follow.resolve(at(3, 2));
-    await waitFor(() => { expect(status()).toHaveTextContent(TEXTS.ON); });
+    await waitFor(() => { expect(on.panel()).toHaveAttribute('aria-busy', 'false'); });
+    expect(status()).toHaveTextContent(TEXTS.ON);
     on.unmount();
   });
 });

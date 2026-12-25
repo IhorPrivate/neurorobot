@@ -7,14 +7,14 @@ function round2(value: number): number {
 }
 
 /**
- * Score of every action of the sensors demo: its bias plus the weights of the sensors that are on, rounded to 0.01.
+ * Score of every action of the sensors demo: the sum of the weights of the sensors that are on, rounded to 0.01.
  *
  * @param on - which sensors are on
  */
 export function sensorScores(on: Readonly<Record<GuideSensorKey, boolean>>): Record<GuideActionKey, number> {
   const score = (action: GuideActionKey): number => {
-    const { bias, weights } = GUIDE_SENSOR_DEMO[action];
-    return round2(GUIDE_SENSOR_KEYS.reduce((sum, sensor) => (on[sensor] ? sum + weights[sensor] : sum), bias));
+    const { weights } = GUIDE_SENSOR_DEMO[action];
+    return round2(GUIDE_SENSOR_KEYS.reduce((sum, sensor) => (on[sensor] ? sum + weights[sensor] : sum), 0));
   };
   return { forward: score('forward'), left: score('left'), right: score('right') };
 }
