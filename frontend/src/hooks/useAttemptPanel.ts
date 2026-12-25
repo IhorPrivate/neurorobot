@@ -1,6 +1,5 @@
 import { useState } from 'react';
 
-import type { MapSwitcherProps } from '@/components/map/MapSwitcher';
 import { ARCHITECT_TEXTS as T } from '@/constants/architectTexts';
 import { SHELL_TEXTS } from '@/constants/playerTexts';
 import { UI_TEXTS } from '@/constants/uiTexts';
@@ -14,6 +13,23 @@ import { type AttemptResultView, newestSettled, resultView, scoringRuleLines } f
 import { isPaused } from '@/utils/playerGuards';
 import { robotStateFor } from '@/utils/robotState';
 
+/** One map of the switcher. */
+export interface MapOption {
+  /** 0 the scored map, n the practice map n. */
+  no: number;
+  label: string;
+  selected: boolean;
+}
+
+/** The switcher between the maps of a level. */
+export interface MapSwitcherView {
+  options: readonly MapOption[];
+  /** True while a scored run is going. */
+  disabled: boolean;
+  /** Called with the number of the chosen map. */
+  onSelect: (no: number) => void;
+}
+
 /** The map of the attempt panel. */
 export interface AttemptMapView {
   scene: unknown;
@@ -24,7 +40,7 @@ export interface AttemptMapView {
   /** The map that is shown: 0 the scored one, n the practice map n. */
   mapNo: number;
   /** The switcher between the maps; null on a level without practice maps. */
-  maps: MapSwitcherProps | null;
+  maps: MapSwitcherView | null;
   /** What a practice map is; null on the scored map. */
   note: string | null;
 }
@@ -84,7 +100,7 @@ export function useAttemptPanel(): AttemptPanelView {
   const attemptId = live?.attemptId ?? null;
   const pickHolds = !running && picked.attemptId === attemptId && practice?.[picked.no - 1] !== undefined;
   const mapNo = pickHolds ? picked.no : 0;
-  const maps: MapSwitcherProps | null =
+  const maps: MapSwitcherView | null =
     practice === undefined
       ? null
       : {
