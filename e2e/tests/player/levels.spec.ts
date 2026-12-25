@@ -281,6 +281,12 @@ for (const size of SIZES) {
             for (let i = 0; i < 3; i += 1) {
               await expectInside(page, buttons.nth(i));
               expect((await buttons.nth(i).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+              const lines = await buttons.nth(i).evaluate((button) => {
+                const range = document.createRange();
+                range.selectNodeContents(button);
+                return range.getClientRects().length;
+              });
+              expect(lines, `lines of the label of button ${String(i)}`).toBe(1);
               for (let j = i + 1; j < 3; j += 1) await expectNoOverlap(buttons.nth(i), buttons.nth(j));
             }
             await expectNothingSideways(page);
