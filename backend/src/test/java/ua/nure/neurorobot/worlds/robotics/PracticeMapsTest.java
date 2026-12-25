@@ -144,7 +144,7 @@ class PracticeMapsTest {
     }
 
     @Test
-    @DisplayName("W17 an unknown map number is refused by observe and step; a state read back with Long numbers steps the same")
+    @DisplayName("W17 an unknown map number, or a practice map in a SCORED state, is refused by observe and step; a state read back with Long numbers steps the same")
     void unknownMapIsRefused_andLongNumbersAreRead() {
         int[][] bad = {{5, 3}, {5, -1}, {3, 1}};
         for (int[] pair : bad) {
@@ -153,12 +153,19 @@ class PracticeMapsTest {
             assertThatThrownBy(() -> world.step(state, "MOVE_FORWARD")).isInstanceOf(IllegalArgumentException.class);
         }
 
+        for (int number = 1; number <= 2; number++) {
+            EnvironmentState scoredOnPractice = stateAt(5, RunMode.SCORED, 0, 7, Heading.E, number);
+            assertThatThrownBy(() -> world.observe(scoredOnPractice)).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> world.step(scoredOnPractice, "MOVE_FORWARD"))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
         EnvironmentState original = world.initialState(0L, 5, RunMode.TRAINING);
         Map<String, Object> longs = new LinkedHashMap<>();
         original.data().forEach((key, value) -> longs.put(key, widened(value)));
         EnvironmentState copy = new EnvironmentState(original.tick(), original.ended(), longs);
         assertThat(world.step(copy, "MOVE_FORWARD")).isEqualTo(world.step(original, "MOVE_FORWARD"));
-        // red when an unknown map number gives the scored map
+        // red when an unknown map number gives the scored map, or a SCORED state may be on a practice map
     }
 
     @Test
