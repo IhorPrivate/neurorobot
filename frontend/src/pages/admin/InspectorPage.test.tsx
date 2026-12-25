@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,7 +7,7 @@ import { NETWORK_TEXTS } from '@/constants/networkTexts';
 import { UI_TEXTS } from '@/constants/uiTexts';
 import { getAdminMe } from '@/services/authService';
 import { inspectAttemptReplay, inspectAttempts, inspectModel, inspectModelDiff, inspectModelVersions } from '@/services/inspectorService';
-import { aDashboard, aMe, anAttempt, aModel, aProblem, aReplay, aRow, aSessionOf, aVersion, participantIdOf } from '@/test/adminBuilders';
+import { aDashboard, aLevelsWorld, aMe, anAttempt, aModel, aProblem, aReplay, aRow, aSessionOf, aVersion, participantIdOf } from '@/test/adminBuilders';
 import { resetFakeRealtime } from '@/test/fakes/fakeRealtime';
 import { openAdmin, renderAdmin } from '@/test/renderAdmin';
 import { aDiff, aScene, aStep, aState, aWorld, anEvent } from '@/test/uiKitBuilders';
@@ -170,5 +170,26 @@ describe('InspectorPage replay and diff', () => {
     await user.click(screen.getByRole('button', { name: T.COMPARE_RESET }));
     expect(screen.queryByRole('button', { name: T.COMPARE_RESET })).not.toBeInTheDocument();
     await waitFor(() => { expect(inspectModelDiff).toHaveBeenLastCalledWith('s1', participantIdOf('Anna'), undefined); });
+  });
+});
+
+describe('InspectorPage stages by status', () => {
+  // Red when the participant's stage is labelled without the status (`over` not passed).
+  it('C07 the stage reads final for a finished session and the level name while active; an attempt of stage 4 names level 4', async () => {
+    vi.mocked(inspectAttempts).mockResolvedValue({ items: [anAttempt('a1', { stageNo: 4 })] });
+    const at = (status: 'ACTIVE' | 'FINISHED') =>
+      aDashboard({ session: aSessionOf(5, { status, stage: 3 }), world: aLevelsWorld(), participants: [aRow('Anna', { stage: 3 })] });
+
+    await openAdmin(at('ACTIVE'), PATH);
+    const attempts = await screen.findByRole('table', { name: T.ATTEMPTS });
+    expect(within(attempts).getByRole('cell', { name: 'Pathfinder' })).toBeInTheDocument();
+    expect(screen.getByText('Navigator', { exact: false })).toBeInTheDocument();
+    expect(screen.queryByText(ADMIN_BOARD_TEXTS.TABLE.FINAL_STAGE, { exact: false })).not.toBeInTheDocument();
+
+    cleanup();
+    resetFakeRealtime();
+    await openAdmin(at('FINISHED'), PATH);
+    expect(await screen.findByText(ADMIN_BOARD_TEXTS.TABLE.FINAL_STAGE, { exact: false })).toBeInTheDocument();
+    expect(screen.queryByText('Navigator', { exact: false })).not.toBeInTheDocument();
   });
 });

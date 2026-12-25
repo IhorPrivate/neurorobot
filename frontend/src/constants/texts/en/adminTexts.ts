@@ -25,7 +25,7 @@ export const ADMIN_TEXTS = {
     NEW_SESSION: 'New lesson',
     CREATE: 'Create lesson',
     WORLD: 'Lesson world',
-    DURATION: 'Plan: 30 minutes for the first two stages, then as time allows.',
+    DURATION: 'Plan: 30 minutes for two stages, then as time allows.',
     NO_WORLDS: 'No worlds available',
     LOADING_WORLDS: 'Loading worlds…',
     WORLDS_FAILED: 'The worlds could not be loaded. Refresh the page.',

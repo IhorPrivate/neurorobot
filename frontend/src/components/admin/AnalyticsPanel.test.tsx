@@ -1,10 +1,13 @@
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ADMIN_BOARD_TEXTS } from '@/constants/adminBoardTexts';
-import { aDashboard, anAnalytics, aRow, aSessionOf } from '@/test/adminBuilders';
+import { aDashboard, aLevelsWorld, anAnalytics, aRow, aSessionOf } from '@/test/adminBuilders';
 import { resetFakeRealtime } from '@/test/fakes/fakeRealtime';
 import { adminWrapper, anAdminContext, openAdmin } from '@/test/renderAdmin';
+import type { AdminDashboard, SessionStatus } from '@/types';
+import type { components } from '@/types/api';
+import { aWorld } from '@/test/uiKitBuilders';
 import { AnalyticsPanel } from './AnalyticsPanel';
 
 vi.mock('@/services/realtimeClient', async (importOriginal) => {
@@ -62,5 +65,55 @@ describe('AnalyticsPanel before load', () => {
       </Wrapper>,
     );
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+/** One pupil per count: the first `n` of the four have a score of each level. */
+const scored = () =>
+  [3, 2, 2, 1].map((levels, i) =>
+    aRow(`P${String(i)}`, {
+      stageScores: Array.from({ length: levels }, (_v, n) => ({ stageNo: n + 1, attemptId: 'a', attemptNo: 1, quality: 1, speed: 1, combined: 1, simulatedTicks: 1 })),
+    }),
+  );
+
+/** The panel of one dashboard, drawn alone. */
+function panelOf(dashboard: AdminDashboard): HTMLElement {
+  cleanup();
+  const Wrapper = adminWrapper({ context: anAdminContext({ dashboard }) });
+  render(
+    <Wrapper>
+      <AnalyticsPanel />
+    </Wrapper>,
+  );
+  return screen.getByRole('region', { name: T.TITLE });
+}
+
+/** The «passed stage n» figures of a panel, from stage 1 to 5; null when the row is absent. */
+const successes = (panel: HTMLElement): Array<string | null> =>
+  [1, 2, 3, 4, 5].map((n) => (within(panel).queryByText(T.STAGE_SUCCESS(n)) === null ? null : valueOf(panel, T.STAGE_SUCCESS(n))));
+
+const levelsDashboard = (status: SessionStatus, stage: number) =>
+  aDashboard({ session: aSessionOf(5, { status, stage }), world: aLevelsWorld(), participants: scored(), analytics: anAnalytics({ stageSuccessCounts: [0, 0, 0, 0, 0] }) });
+
+describe('AnalyticsPanel per stage', () => {
+  // Red when only two rows are kept (`slice(0, 2)`), or a level that was not run is shown.
+  it('C05 one «passed stage» row per level that was run, none in the lobby', () => {
+    expect(successes(panelOf(levelsDashboard('ACTIVE', 3)))).toEqual(['4', '3', '1', null, null]);
+    expect(successes(panelOf(levelsDashboard('FINISHED', 6)))).toEqual(['4', '3', '1', '0', '0']);
+    expect(successes(panelOf(levelsDashboard('LOBBY', 0)))).toEqual([null, null, null, null, null]);
+    const twoLevels = aDashboard({ session: aSessionOf(5, { stage: 2 }), world: aWorld(), participants: scored() });
+    expect(successes(panelOf(twoLevels))).toEqual(['4', '3', null, null, null]);
+  });
+
+  // Red when the rows are built from the old `stage1SuccessCount` and `stage2SuccessCount`.
+  it('K02 the rows come from the scores of the participants per level; the old counters are not read', () => {
+    const dashboard: components['schemas']['AdminDashboard'] = {
+      ...levelsDashboard('FINISHED', 6),
+      analytics: anAnalytics({ stageSuccessCounts: [7, 7, 7, 7, 7], stage1SuccessCount: 9 }),
+    };
+
+    const panel = panelOf(dashboard);
+    expect(successes(panel)).toEqual(['4', '3', '1', '0', '0']);
+    expect(within(panel).queryByText('9')).not.toBeInTheDocument();
   });
 });
