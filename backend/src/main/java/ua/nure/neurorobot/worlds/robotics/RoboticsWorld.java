@@ -141,7 +141,9 @@ public final class RoboticsWorld implements WorldAdapter {
         GridState s = GridState.fromData(state.data());
         List<String> keys = new ArrayList<>();
         manifest.observations().forEach(o -> keys.add(o.key()));
-        return new Observation(List.copyOf(keys), Sensors.read(map(s.stage(), s.map()), s));
+        return new Observation(
+                List.copyOf(keys),
+                Sensors.read(map(s.stage(), s.map()), s, RoboticsMaps.goalSensorRange(s.stage())));
     }
 
     /** {@inheritDoc} */
