@@ -321,7 +321,7 @@ test.describe('the final screen after five levels at 360x640', { tag: '@page' },
         await expectInside(page, last);
         await expectNothingSideways(page);
         for (const heading of headings) {
-          const badges = heading.locator('xpath=following-sibling::div[1]/span');
+          const badges = page.getByRole('listitem').filter({ has: heading }).locator('div > span');
           await expect(badges).toHaveCount(3);
           await expectNoOverlap(badges.nth(0), badges.nth(1));
           await expectNoOverlap(badges.nth(1), badges.nth(2));
