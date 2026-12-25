@@ -202,7 +202,7 @@ describe('dictionaries', () => {
   it.each([
     ['uk', ukPlayer, ukTrainer, ukArchitect, ukAdmin, ukAdminBoard, ukScreen, ukUi],
     ['en', enPlayer, enTrainer, enArchitect, enAdmin, enAdminBoard, enScreen, enUi],
-  ] as const)('D06 %s: the glossary of plan.md section 4', (language, player, trainer, architect, admin, board, screen, ui) => {
+  ] as const)('D06 %s: the glossary of plan.md section 4', (language, player, trainer, architect, admin, board, _screen, ui) => {
     const g = language === 'uk'
       ? {
           stages: { 1: 'Архітектор', 2: 'Тренер', 3: 'Навігатор', 4: 'Слідопит', 5: 'Мандрівник' },
