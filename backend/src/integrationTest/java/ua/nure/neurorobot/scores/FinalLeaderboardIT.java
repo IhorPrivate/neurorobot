@@ -14,7 +14,7 @@ import tools.jackson.databind.JsonNode;
 class FinalLeaderboardIT extends ScoresItSupport {
 
     @Test
-    @DisplayName("I05 finishSession stores the final table once; the stored JSON, GET, the screen frame and the admin frame are the same table; one journal row with finalTable true")
+    @DisplayName("I05 B19 finishSession stores the final table once; the stored JSON, GET, the screen frame and the admin frame are the same table; one journal row with finalTable true")
     void finish_storedTableEqualsGetAndBothFrames() throws Exception {
         // red when the table is frozen in an after-commit listener (the stored JSON would be missing from the finish response and GET)
         Created session = newSession();
@@ -22,6 +22,7 @@ class FinalLeaderboardIT extends ScoresItSupport {
         Pupil bo = join(session, "Bo");
         Pupil cy = join(session, "Cy");
         start(session);
+        unlock(session.id(), versionInDb(session.id()));
         win(ann, 1, 1, "90.000", "80.000", "85.000", 14);
         win(ann, 2, 1, "70.000", "60.000", "65.000", 30);
         win(bo, 1, 1, "60.000", "50.000", "55.000", 20);
