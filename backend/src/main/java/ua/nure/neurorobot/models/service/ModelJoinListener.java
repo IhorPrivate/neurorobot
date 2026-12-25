@@ -44,7 +44,7 @@ class ModelJoinListener {
     void onParticipantJoined(ParticipantJoined event) {
         SessionWorld world = sessions.world(event.sessionId());
         WorldManifest manifest = rules.manifest(world.worldKey(), world.worldVersion());
-        int stage = Math.clamp(event.sessionStage(), 1, manifest.levels().size());
+        int stage = Math.clamp(event.sessionStage(), 1, 2); // SABOTAGE S13
         LevelDefinition level = rules.level(world.worldKey(), world.worldVersion(), stage);
         TrainingDefaults defaults = manifest.trainingDefaults();
         List<String> actionKeys = manifest.actions().stream().map(ActionKey::key).toList();

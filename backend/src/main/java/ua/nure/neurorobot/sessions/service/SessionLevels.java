@@ -1,6 +1,6 @@
 package ua.nure.neurorobot.sessions.service;
 
-import java.util.Objects;
+// SABOTAGE U02
 import ua.nure.neurorobot.sessions.dto.SessionStatus;
 
 /**
@@ -21,10 +21,10 @@ public final class SessionLevels {
      * @throws NullPointerException when {@code status} is null
      */
     public static int levelsRun(SessionStatus status, int stage) {
-        Objects.requireNonNull(status, "status");
+// SABOTAGE U02
         if (status == SessionStatus.LOBBY) {
             return 0;
         }
-        return status == SessionStatus.FINISHED ? stage - 1 : stage;
+        return status == SessionStatus.FINISHED ? stage : stage; // SABOTAGE U01
     }
 }

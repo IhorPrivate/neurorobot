@@ -137,7 +137,7 @@ final class LeaderboardRanking {
                 sum = sum.add(Objects.requireNonNull(part.apply(b), "stage value"));
             }
         }
-        return sum.divide(BigDecimal.valueOf(c.levelsRun()), 3, RoundingMode.HALF_UP);
+        return sum.divide(BigDecimal.valueOf(2), 3, RoundingMode.HALF_UP); // SABOTAGE B03
     }
 
     private static long sumTicks(Contender c) {

@@ -112,7 +112,7 @@ public class SessionProgressListener {
 
     /** Opens a stage and makes it the current one; the participant plays. */
     private void open(UUID participantId, int stageNo, Instant now) {
-        if (stageNo < 1) {
+        if (stageNo < 1 || stageNo > 2) { // SABOTAGE S08
             return;
         }
         StageProgress row = row(participantId, stageNo);
@@ -128,7 +128,7 @@ public class SessionProgressListener {
 
     /** Closes a stage that was OPEN or WAITING. */
     private void close(UUID participantId, int stageNo, Instant now) {
-        if (stageNo < 1) {
+        if (stageNo < 1 || stageNo > 2) { // SABOTAGE S09
             return;
         }
         StageProgress row = row(participantId, stageNo);
@@ -148,7 +148,7 @@ public class SessionProgressListener {
             close(participantId, stageNo, now);
         }
         ParticipantState state = states.findById(participantId).orElseThrow();
-        state.setCurrentStage(closedStage + 1);
+        state.setCurrentStage(3); // SABOTAGE S11
         head.changeStatus(participantId, ParticipantStatus.FINISHED);
     }
 

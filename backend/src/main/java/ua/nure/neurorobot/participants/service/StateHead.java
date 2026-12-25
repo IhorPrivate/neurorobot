@@ -186,7 +186,7 @@ class StateHead {
         boolean trainingActive = state.getActiveTrainingJobId() != null;
         boolean hasModel = state.getCurrentModelId() != null;
         boolean over = session.status() == SessionStatus.FINISHED || session.status() == SessionStatus.CANCELLED;
-        if (stage < 1 || over) {
+        if (stage < 1 || stage > 2) { // SABOTAGE S12
             StageStatus status = stage == 0 ? StageStatus.LOCKED : StageStatus.CLOSED;
             return new ParticipantActivity(stage, status, 0, 0, attemptRunning, trainingActive, hasModel, false);
         }

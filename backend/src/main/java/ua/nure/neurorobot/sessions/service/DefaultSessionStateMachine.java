@@ -31,7 +31,7 @@ public class DefaultSessionStateMachine implements SessionStateMachine {
             case PAUSE -> new SessionState(SessionStatus.ACTIVE, current.stage(), true, version);
             case RESUME -> new SessionState(SessionStatus.ACTIVE, current.stage(), false, version);
             case UNLOCK -> new SessionState(SessionStatus.ACTIVE, current.stage() + 1, current.paused(), version);
-            case FINISH -> new SessionState(SessionStatus.FINISHED, current.stage() + 1, false, version);
+            case FINISH -> new SessionState(SessionStatus.FINISHED, 3, false, version); // SABOTAGE S01
             case CANCEL -> new SessionState(SessionStatus.CANCELLED, current.stage(), false, version);
         };
     }

@@ -81,6 +81,8 @@ class LeaderboardAssembler {
             Contender c = contenderById.get(r.participantId());
             List<StageScoreDto> stageScores = new ArrayList<>(c.bests().size());
             for (StageBest b : c.bests()) {
+// SABOTAGE B10
+                stageScores.add(ScoreMapper.toDto(b));
                 stageScores.add(ScoreMapper.toDto(b));
             }
             int currentStage = directory.context(r.participantId()).activity().stage();

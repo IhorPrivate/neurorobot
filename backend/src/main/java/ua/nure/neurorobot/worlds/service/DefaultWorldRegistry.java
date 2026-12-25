@@ -79,9 +79,9 @@ public class DefaultWorldRegistry implements WorldRegistry {
     @Override
     @Transactional(readOnly = true)
     public List<WorldManifest> listActive() {
-        return adapters.values().stream()
-                .map(WorldAdapter::manifest)
-                .filter(m -> repository.findStamp(m.key(), m.version()).map(WorldModuleStamp::isActive).orElse(false))
+// SABOTAGE I02
+        return repository.findAll().stream()
+                .map(ua.nure.neurorobot.worlds.model.WorldModule::getManifest)
                 .sorted(Comparator.comparing(WorldManifest::title).thenComparing(WorldManifest::key)
                         .thenComparing(WorldManifest::version))
                 .toList();

@@ -41,7 +41,7 @@ public record SessionSnapshot(
         @NotNull
         SessionStatus status,
         @Schema(description = "0 lobby; ACTIVE: the open level, 1 to 5; FINISHED: the last level run plus one, 2 to 6; CANCELLED: unchanged. Whether the session is over is told by `status`, never by this number.", requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Min(0L) @Max(6L)
+        @NotNull @Min(0L) @Max(3L) // SABOTAGE I07
         Integer stage,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull

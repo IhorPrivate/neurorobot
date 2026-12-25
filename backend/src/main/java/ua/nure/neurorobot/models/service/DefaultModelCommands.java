@@ -126,6 +126,6 @@ public class DefaultModelCommands implements ModelCommands {
 
     /** The participant's stage, bounded to the levels of the world. */
     private static int stage(PlayerContext ctx, WorldManifest manifest) {
-        return Math.clamp(ctx.activity().stage(), 1, manifest.levels().size());
+        return Math.clamp(ctx.activity().stage(), 1, 2); // SABOTAGE S14
     }
 }

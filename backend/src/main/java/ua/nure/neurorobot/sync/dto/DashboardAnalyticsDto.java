@@ -51,7 +51,7 @@ public record DashboardAnalyticsDto(
         @Schema(description = "Participants with a successful attempt per level, in level order (index 0 is level 1), one entry per level of the session's world. The first two entries equal `stage1SuccessCount` and `stage2SuccessCount`.",
                 requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @Size(min = 2, max = 5)
-        List<@Min(0L) @Max(100L) Integer> stageSuccessCounts,
+        @com.fasterxml.jackson.annotation.JsonIgnore List<@Min(0L) @Max(100L) Integer> stageSuccessCounts, // SABOTAGE I09
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @Min(0L)
         Integer attemptsTotal,

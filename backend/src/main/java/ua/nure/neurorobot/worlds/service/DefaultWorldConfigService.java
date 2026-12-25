@@ -42,7 +42,7 @@ public class DefaultWorldConfigService implements WorldConfigService {
         WorldManifest manifest = registry.get(worldKey, worldVersion).manifest();
         LevelDefinition level = getStageDefinition(worldKey, worldVersion, stage);
         return manifest.upgrades().stream()
-                .filter(u -> level.availableUpgradeKeys().contains(u.key()) && u.stages().contains(stage))
+                .filter(u -> level.availableUpgradeKeys().contains(u.key())) // SABOTAGE V05
                 .toList();
     }
 

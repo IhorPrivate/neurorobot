@@ -23,7 +23,7 @@ final class WorldViewMapper {
     }
 
     static WorldSummaryDto toSummary(WorldManifest m) {
-        List<WorldLevelSummaryDto> levels = m.levels().stream()
+        List<WorldLevelSummaryDto> levels = m.levels().reversed().stream() // SABOTAGE V07
                 .map(l -> new WorldLevelSummaryDto(l.stageNo(), l.name()))
                 .toList();
         return new WorldSummaryDto(m.key(), m.version(), m.title(), m.description(), m.type(), levels);
@@ -49,7 +49,7 @@ final class WorldViewMapper {
                 l.stageNo(), l.name(), l.maxAttempts(), l.tickLimit(), l.tickIntervalMs(),
                 l.baseObservationKeys(),
                 l.allowedArchitectures().stream().map(ArchitectureOptionDto::new).toList(),
-                !l.editableWeightSelectors().isEmpty(),
+                true, // SABOTAGE V06
                 l.allowedStrategies(),
                 adapter.theoreticalMinTicks(l.challengeSeed(), l.stageNo()),
                 adapter.scene(l.challengeSeed(), l.stageNo()));

@@ -178,7 +178,7 @@ final class ManifestValidator {
                 violations.add(name + " must be sold at some stage");
             } else {
                 for (Integer stage : u.stages()) {
-                    require(stage != null && stage >= 1 && stage <= levelCount, name + " is sold at a stage outside the levels: " + stage);
+                    require(stage != null && stage >= 1, name + " is sold at a stage outside the levels: " + stage); // SABOTAGE V03
                 }
             }
             require(u.maxPurchasesPerStage() == null

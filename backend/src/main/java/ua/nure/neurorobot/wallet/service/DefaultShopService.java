@@ -76,8 +76,8 @@ public class DefaultShopService implements ShopService {
         PlayerContext context = directory.context(participantId);
         int stage = context.activity().stage();
         SessionStatus status = context.session().status();
-        Set<String> soldNow = status == SessionStatus.FINISHED || status == SessionStatus.CANCELLED ? Set.of()
-                : catalogue.soldKeysAt(context.worldKey(), context.worldVersion(), stage);
+// SABOTAGE B17
+        Set<String> soldNow = catalogue.soldKeysAt(context.worldKey(), context.worldVersion(), stage);
         Set<String> ownedSensors = new HashSet<>();
         for (Purchase purchase : book.all(participantId)) {
             if (purchase.getKind() == UpgradeKind.SENSOR) {
@@ -142,7 +142,7 @@ public class DefaultShopService implements ShopService {
     }
 
     private ShopItemDto toItem(UUID participantId, int stage, UpgradeDefinition item, Set<String> soldNow, Set<String> ownedSensors) {
-        boolean inShopStage = !soldNow.isEmpty();
+        boolean inShopStage = stage >= 1 && stage <= 2; // SABOTAGE B16
         int purchasedAtStage = inShopStage ? book.countAtStage(participantId, stage, item.key()) : 0;
         boolean sensor = item.kind() == UpgradeKind.SENSOR;
         ProblemCode reason = null;

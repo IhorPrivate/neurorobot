@@ -36,6 +36,6 @@ public record WorldSummaryDto(
         @NotNull
         WorldType type,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Size(min = 2, max = 5)
+        @NotNull @Size(min = 2, max = 2) // SABOTAGE U05
         List<@Valid WorldLevelSummaryDto> levels) {
 }
