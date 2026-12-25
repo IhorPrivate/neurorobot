@@ -22,8 +22,8 @@ import { TeacherApi } from './teacher';
 export interface RoleOptions {
   /** How many pupils join before the test starts; override with `test.use({ pupilCount: 3 })`. */
   pupilCount: number;
-  /** Stage the session is brought to before the test: 0 lobby, 1 started, 2 started and unlocked. */
-  sessionStage: 0 | 1 | 2;
+  /** Stage the session is brought to before the test: 0 lobby, 1 started, 2 to 5 started and unlocked up to that level. */
+  sessionStage: 0 | 1 | 2 | 3 | 4 | 5;
   /** Viewport of the pupils' phones; `null` is a Pixel 7. */
   pupilViewport: { width: number; height: number } | null;
   /**
