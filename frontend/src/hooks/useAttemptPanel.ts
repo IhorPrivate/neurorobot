@@ -99,7 +99,7 @@ export function useAttemptPanel(): AttemptPanelView {
   const practice = useGridScene(level?.scene)?.practiceScenes;
   const attemptId = live?.attemptId ?? null;
   const pickHolds = !running && picked.attemptId === attemptId && practice?.[picked.no - 1] !== undefined;
-  const mapNo = pickHolds ? picked.no : 0;
+  const mapNo = pickHolds || picked.no > 0 ? picked.no : 0;
   const maps: MapSwitcherView | null =
     practice === undefined
       ? null

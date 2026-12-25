@@ -26,7 +26,7 @@ public final class SessionLevels {
         if (status == SessionStatus.LOBBY) {
             return 0;
         }
-        return status == SessionStatus.FINISHED ? stage - 1 : stage;
+        return status != SessionStatus.ACTIVE ? stage - 1 : stage;
     }
 
     /**
