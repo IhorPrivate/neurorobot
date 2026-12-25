@@ -21,7 +21,7 @@ The socket only announces changes. The authoritative state is always REST:
 | Heart-beat | `10000,10000` (both directions, milliseconds) |
 | Broker | Spring simple in-memory broker, prefixes `/topic` and `/queue`, user prefix `/user`, publish order preserved (`setPreservePublishOrder(true)`) |
 | Inbound `SEND` | never accepted. Every command goes through REST. A `SEND` frame is answered with an `ERROR` frame when deliverable, then the connection is closed |
-| Frame limit | 64 KiB per message |
+| Frame limit | 64 KiB per frame from the client; server messages are not limited (`leaderboard.updated` reaches about 65 KB with 40 participants and five levels) |
 | Token loss | when a cookie is revoked (logout, recovery on another device, screen token rotation, session purge) the server closes the socket of that principal |
 
 ## 2. Destinations and who may subscribe

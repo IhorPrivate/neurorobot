@@ -9,11 +9,13 @@ import java.util.List;
 /**
  * Schema {@code AttemptListResponse} of the REST contract.
  *
- * @param items required
+ * @param items The scored attempts asked for, by stage and attempt number. At most 15 - three attempts per level, up
+ *              to five levels
  */
 @Schema(description = "Schema `AttemptListResponse` of the REST contract.")
 public record AttemptListResponse(
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Size(max = 6)
+        @Schema(description = "The scored attempts asked for, by stage and attempt number. At most 15 - three attempts per level, up to five levels.",
+                requiredMode = Schema.RequiredMode.REQUIRED)
+        @NotNull @Size(max = 15)
         List<@Valid AttemptDto> items) {
 }

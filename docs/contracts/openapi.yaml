@@ -2753,7 +2753,8 @@ components:
       properties:
         items:
           type: array
-          maxItems: 6
+          description: The scored attempts asked for, by stage and attempt number. At most 15 - three attempts per level, up to five levels.
+          maxItems: 15
           items: {$ref: '#/components/schemas/AttemptDto'}
     AttemptStepDto:
       type: object

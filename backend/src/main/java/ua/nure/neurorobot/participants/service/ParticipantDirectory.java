@@ -17,7 +17,7 @@ public interface ParticipantDirectory {
     /** Ids of the participants of a session, for listeners of session events. */
     List<UUID> idsBySession(UUID sessionId);
 
-    /** Both stage rows of a participant. */
+    /** The stage rows of a participant, one per level. */
     List<StageProgressDto> stages(UUID participantId);
 
     /** Unlocked read of the state a handler would see; {@code nextStateVersion} equals {@code stateVersion}. */

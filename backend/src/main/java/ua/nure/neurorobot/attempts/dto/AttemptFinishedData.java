@@ -14,7 +14,7 @@ import ua.nure.neurorobot.scores.dto.PlayerScoresDto;
  * @param newBest       true when this attempt became the participant's best of its stage
  * @param coinsEarned   currency granted for this attempt (equals {@code attempt.coinsEarned})
  * @param walletBalance balance after the grant
- * @param stages        both stage rows of the participant
+ * @param stages        the stage rows of the participant, one per level
  * @param scores        the participant's own scores after the attempt; {@code finalStanding} is null here
  */
 public record AttemptFinishedData(
