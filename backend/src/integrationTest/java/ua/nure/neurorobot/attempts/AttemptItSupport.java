@@ -213,7 +213,7 @@ public abstract class AttemptItSupport extends AbstractIT {
     /** A new robotics session of the admin, in the LOBBY. */
     protected Lesson newLesson(Admin who) throws Exception {
         HttpResponse<String> response = adminPost(who, SESSIONS, "{\"commandId\":\"" + UUID.randomUUID()
-                + "\",\"worldKey\":\"robotics\",\"worldVersion\":\"1.0.0\"}");
+                + "\",\"worldKey\":\"robotics\",\"worldVersion\":\"1.1.0\"}");
         assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
         JsonNode session = tree(response).path("session");
         return new Lesson(who, UUID.fromString(session.path("id").asString()), session.path("code").asString());
@@ -473,13 +473,13 @@ public abstract class AttemptItSupport extends AbstractIT {
      */
     protected UUID insertRunningAttempt(Player player, int doneSteps) {
         UUID attemptId = UUID.randomUUID();
-        WorldAdapter world = registry.get("robotics", "1.0.0");
+        WorldAdapter world = registry.get("robotics", "1.1.0");
         long seed = world.createChallengeSeed(0L, 1, 1);
         ModelSnapshot model = modelQuery.snapshot(player.id(), modelOf.get(player.id()));
         SimulationState state = plainRunner.start(world, seed, 1);
         jdbc.update("INSERT INTO attempts (id, participant_id, stage_no, attempt_no, model_id, world_key, world_version, "
                         + "environment_seed, environment_digest, command_id, status, started_at, current_state) "
-                        + "VALUES (?, ?, 1, 1, ?, 'robotics', '1.0.0', ?, ?, ?, 'RUNNING', now(), ?::jsonb)",
+                        + "VALUES (?, ?, 1, 1, ?, 'robotics', '1.1.0', ?, ?, ?, 'RUNNING', now(), ?::jsonb)",
                 attemptId, player.id(), model.id(), seed, world.environmentDigest(seed, 1), UUID.randomUUID(),
                 JSON.writeValueAsString(state.environment()));
         for (int i = 0; i < doneSteps; i++) {
@@ -508,12 +508,12 @@ public abstract class AttemptItSupport extends AbstractIT {
     /** Inserts a bare attempt row (no steps, no active pointer); a RUNNING row has no end, a FAILURE row ended in a LOOP. */
     protected UUID insertBareAttempt(Player player, int attemptNo, String status) {
         UUID attemptId = UUID.randomUUID();
-        WorldAdapter world = registry.get("robotics", "1.0.0");
+        WorldAdapter world = registry.get("robotics", "1.1.0");
         long seed = world.createChallengeSeed(0L, 1, 1);
         boolean running = "RUNNING".equals(status);
         jdbc.update("INSERT INTO attempts (id, participant_id, stage_no, attempt_no, model_id, world_key, world_version, "
                         + "environment_seed, environment_digest, command_id, status, end_reason, started_at, finished_at, "
-                        + "current_state, combined_score) VALUES (?, ?, 1, ?, ?, 'robotics', '1.0.0', ?, ?, ?, ?, ?, now(), ?, "
+                        + "current_state, combined_score) VALUES (?, ?, 1, ?, ?, 'robotics', '1.1.0', ?, ?, ?, ?, ?, now(), ?, "
                         + "?::jsonb, ?)",
                 attemptId, player.id(), attemptNo, modelOf.getOrDefault(player.id(), currentModelOf(player.id())), seed,
                 world.environmentDigest(seed, 1), UUID.randomUUID(), status, running ? null : "LOOP",

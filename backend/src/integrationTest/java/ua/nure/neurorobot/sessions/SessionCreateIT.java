@@ -38,7 +38,7 @@ class SessionCreateIT extends SessionItSupport {
     private PlatformTransactionManager transactionManager;
 
     private HttpResponse<String> create(UUID commandId) throws Exception {
-        return adminPost(SESSIONS, createBody(commandId, "robotics", "1.0.0"));
+        return adminPost(SESSIONS, createBody(commandId, "robotics", "1.1.0"));
     }
 
     /** Sends two create bodies at the same moment from two threads. */
@@ -92,8 +92,8 @@ class SessionCreateIT extends SessionItSupport {
     @Test
     void I08_concurrentCreates_distinctIdsOneWinsOneConflicts_sameIdBothAnswerTheSameSession() throws Exception {
         for (int round = 0; round < 4; round++) {
-            List<HttpResponse<String>> answers = concurrently(createBody(UUID.randomUUID(), "robotics", "1.0.0"),
-                    createBody(UUID.randomUUID(), "robotics", "1.0.0"));
+            List<HttpResponse<String>> answers = concurrently(createBody(UUID.randomUUID(), "robotics", "1.1.0"),
+                    createBody(UUID.randomUUID(), "robotics", "1.1.0"));
 
             List<Integer> statuses = new ArrayList<>(List.of(answers.get(0).statusCode(), answers.get(1).statusCode()));
             statuses.sort(Integer::compare);
@@ -108,7 +108,7 @@ class SessionCreateIT extends SessionItSupport {
 
         for (int round = 0; round < 4; round++) {
             UUID commandId = UUID.randomUUID();
-            String body = createBody(commandId, "robotics", "1.0.0");
+            String body = createBody(commandId, "robotics", "1.1.0");
             long before = sessionsOfAdmin();
 
             List<HttpResponse<String>> answers = concurrently(body, body);
@@ -127,7 +127,7 @@ class SessionCreateIT extends SessionItSupport {
     @Test
     void I25_createReplayRacingStart_waitsForTheCommandAndKeepsItsResult() throws Exception {
         UUID commandId = UUID.randomUUID();
-        HttpResponse<String> created = adminPost(SESSIONS, createBody(commandId, "robotics", "1.0.0"));
+        HttpResponse<String> created = adminPost(SESSIONS, createBody(commandId, "robotics", "1.1.0"));
         assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
         UUID sessionId = UUID.fromString(json(created.body()).get("session").get("id").text());
         ExecutorService pool = Executors.newFixedThreadPool(1);
@@ -147,7 +147,7 @@ class SessionCreateIT extends SessionItSupport {
             assertThat(locked.await(WAIT, TimeUnit.SECONDS)).isTrue();
 
             CompletableFuture<HttpResponse<String>> replay = adminPostAsync(admin, SESSIONS,
-                    createBody(commandId, "robotics", "1.0.0"));
+                    createBody(commandId, "robotics", "1.1.0"));
 
             assertThatThrownBy(() -> replay.get(1, TimeUnit.SECONDS)).as("the replay waits for the lock")
                     .isInstanceOf(TimeoutException.class);
@@ -193,7 +193,7 @@ class SessionCreateIT extends SessionItSupport {
         }
         jdbc.update("INSERT INTO game_sessions (id, code, admin_id, world_key, world_version, status, current_stage, "
                         + "session_seed, screen_token_hash, create_command_id, created_at, ended_at, expires_at) "
-                        + "VALUES (?, ?, ?, 'robotics', '1.0.0', 'CANCELLED', 0, 1, ?, ?, ?, ?, ?)",
+                        + "VALUES (?, ?, ?, 'robotics', '1.1.0', 'CANCELLED', 0, 1, ?, ?, ?, ?, ?)",
                 id, code.toString(), adminId, sha256(id.toString()), UUID.randomUUID(), Timestamp.from(createdAt),
                 Timestamp.from(createdAt), Timestamp.from(createdAt.plus(4, ChronoUnit.HOURS)));
         return id;

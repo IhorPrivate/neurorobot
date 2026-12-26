@@ -26,8 +26,9 @@ import ua.nure.neurorobot.worlds.dto.WorldViewDto;
  * @param version Participant state version; {@code expectedStateVersion} of player commands
  * @param session required
  * @param participant required
- * @param stage The participant's current stage (equals the session stage)
- * @param attemptsUsed Scored attempts used at the current stage (0 outside stages 1 and 2)
+ * @param stage The participant's current stage: the session stage while the session is LOBBY or ACTIVE; after FINISHED
+ *              or CANCELLED the stage that was closed plus one
+ * @param attemptsUsed Scored attempts used at the current stage (0 when no level is open)
  * @param stages required
  * @param walletBalance required
  * @param currentModel required
@@ -57,14 +58,15 @@ public record PlayerSnapshot(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @Valid
         ParticipantDto participant,
-        @Schema(description = "The participant's current stage (equals the session stage).", requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Min(0L) @Max(3L)
+        @Schema(description = "The participant's current stage: the session stage while the session is LOBBY or ACTIVE; after FINISHED or CANCELLED the stage that was closed plus one.",
+                requiredMode = Schema.RequiredMode.REQUIRED)
+        @NotNull @Min(0L) @Max(6L)
         Integer stage,
-        @Schema(description = "Scored attempts used at the current stage (0 outside stages 1 and 2).", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "Scored attempts used at the current stage (0 when no level is open).", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @Min(0L) @Max(3L)
         Integer attemptsUsed,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Size(min = 2, max = 2)
+        @NotNull @Size(min = 2, max = 5)
         List<@Valid StageProgressDto> stages,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @Min(0L) @Max(1000000L)

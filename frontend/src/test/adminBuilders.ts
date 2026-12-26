@@ -16,6 +16,7 @@ import type {
   SessionSnapshot,
   StageProgressDto,
   WorldSummaryDto,
+  WorldViewDto,
 } from '@/types';
 
 /** Builders of the admin-app tests (docs: feature 14 test-plan.md). */
@@ -90,6 +91,7 @@ export function anAnalytics(overrides: Partial<DashboardAnalyticsDto> = {}): Das
     waitingCount: 0,
     stage1SuccessCount: 0,
     stage2SuccessCount: 0,
+    stageSuccessCounts: [0, 0],
     attemptsTotal: 0,
     attemptsSuccessful: 0,
     collisionsTotal: 0,
@@ -109,6 +111,15 @@ export function anAnalytics(overrides: Partial<DashboardAnalyticsDto> = {}): Das
  */
 export function aSessionOf(version: number, overrides: Partial<SessionSnapshot> = {}): SessionSnapshot {
   return { ...aSession(version), startedAt: '2026-12-10T09:00:00Z', ...overrides };
+}
+
+/**
+ * `aWorld()` with the five levels of the contract's manifest (a built dashboard is already localised, so these names are what the page shows).
+ */
+export function aLevelsWorld(): WorldViewDto {
+  const world = aWorld();
+  const names = ['Architect', 'Trainer', 'Navigator', 'Pathfinder', 'Traveller'];
+  return { ...world, levels: world.levels.slice(0, 1).flatMap((first) => names.map((name, i) => ({ ...first, stageNo: i + 1, name }))) };
 }
 
 /**

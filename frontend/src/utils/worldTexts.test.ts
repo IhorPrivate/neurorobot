@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { WORLD_TEXTS as UK } from '@/constants/texts/uk/worldTexts';
+import { aLevelsWorld } from '@/test/levelsFixtures';
 import { aPlayerWorld, aShopItem } from '@/test/playerBuilders';
 import { aWorldSummary } from '@/test/adminBuilders';
 import type { WorldViewDto } from '@/types';
@@ -80,5 +81,20 @@ describe('worldTexts', () => {
 
     const catalogue = { stage: 1, walletBalance: 10, items: [aShopItem({ key: name, title: 'Server item', description: 'server text' })] };
     expect(localizeShopItems(catalogue, UK)).toEqual(catalogue);
+  });
+});
+
+describe('worldTexts of five levels', () => {
+  // Red when only stages 1 and 2 are translated: levels 3 to 5 keep the English server names.
+  it("U07 localizeWorldView and localizeWorldSummary name levels 1 to 5 from uk WORLD_TEXTS.robotics.levels; a level 6 keeps the server's name", () => {
+    const base = aLevelsWorld();
+    const extra = base.levels[0];
+    if (extra === undefined) throw new Error('no level');
+    const world = { ...base, worldKey: 'robotics', levels: [...base.levels, { ...extra, stageNo: 6, name: 'Level 6' }] };
+    const names = [...[1, 2, 3, 4, 5].map((n) => TEXTS.levels[n]), 'Level 6'];
+    const summary = aWorldSummary({ worldKey: 'robotics', levels: world.levels.map(({ stageNo, name }) => ({ stageNo, name })) });
+
+    expect(localizeWorldView(world, UK).levels.map((l) => l.name)).toEqual(names);
+    expect(localizeWorldSummary(summary, UK).levels.map((l) => l.name)).toEqual(names);
   });
 });

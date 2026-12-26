@@ -7,6 +7,7 @@ import type {
   ScreenSessionResponse,
   SessionStatus,
 } from '@/types';
+import { levelsRun } from '@/utils/sessionLevels';
 
 /** What the projector shows. */
 export type ScreenPhase = 'connecting' | 'denied' | 'lobby' | 'live' | 'finished' | 'cancelled';
@@ -16,6 +17,9 @@ const TOKEN_KEY = 'token';
 
 /** Number of places that count as winners. */
 const PODIUM_PLACES = 3;
+
+/** Header labels by stage number; a stage without a label gives undefined. */
+const STAGE_LABELS: Readonly<Record<number, string>> = SCREEN_TEXTS.STAGES;
 
 /**
  * Reads the screen token from a URL fragment.
@@ -87,22 +91,15 @@ export function deniedMessage(code: ProblemCode): string {
 }
 
 /**
- * Header label of a stage.
+ * Header label of a session's stage.
  *
- * @param stage - 0 lobby, 1 Architect, 2 Trainer, 3 final
+ * @param status - status of the session; FINISHED gives the final label with the number of levels run
+ * @param stage - 0 lobby, from 1 the level (`SessionSnapshot.stage`)
  * @returns the label, or null for the lobby
  */
-export function stageLabel(stage: number): string | null {
-  switch (stage) {
-    case 1:
-      return SCREEN_TEXTS.STAGES[1];
-    case 2:
-      return SCREEN_TEXTS.STAGES[2];
-    case 3:
-      return SCREEN_TEXTS.STAGES[3];
-    default:
-      return null;
-  }
+export function stageLabel(status: SessionStatus, stage: number): string | null {
+  if (status === 'FINISHED') return SCREEN_TEXTS.FINAL(levelsRun(status, stage));
+  return STAGE_LABELS[stage] ?? null;
 }
 
 /**

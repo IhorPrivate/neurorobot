@@ -22,6 +22,6 @@ public record StageCompleteRequest(
         @NotNull @Min(0L)
         Long expectedStateVersion,
         @Schema(description = "Must be the participant's current stage.", requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Min(1L) @Max(2L)
+        @NotNull @Min(1L) @Max(5L)
         Integer stage) {
 }

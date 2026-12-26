@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ARCHITECT_TEXTS } from '@/constants/architectTexts';
-import { LOCK, PROBLEM_TEXTS, SHELL_TEXTS } from '@/constants/playerTexts';
+import { LOCK, PROBLEM_TEXTS, SHELL_TEXTS, STAGE_TITLES } from '@/constants/playerTexts';
+import { PLAYER_TABS, UI_TEXTS } from '@/constants/uiTexts';
 import { NETWORK_TEXTS } from '@/constants/networkTexts';
 import { TRAINER_TEXTS } from '@/constants/trainerTexts';
 import { MAP_CELL } from '@/hooks/useGameMap';
@@ -14,6 +15,7 @@ import { PLAYER_QUEUE } from '@/services/realtimeClient';
 import { getTrainingJob, startTraining } from '@/services/trainingService';
 import { getShopCatalogue, getWalletHistory } from '@/services/walletService';
 import { lastFakeClient, resetFakeRealtime } from '@/test/fakes/fakeRealtime';
+import { aLevelsSnapshot } from '@/test/levelsFixtures';
 import { aPermissions, aPlayerSnapshot, aShopItem, aStageProgress, anAttempt, aTrainingJob, renderPlayerApp } from '@/test/playerBuilders';
 import { aDiff, aSession, aState, aStep, anEvent } from '@/test/uiKitBuilders';
 import type { PlayerSnapshot, SessionSnapshot } from '@/types';
@@ -446,5 +448,148 @@ describe('PlayPage', () => {
     const buttons = within(screen.getByTestId('language-switch')).getAllByRole('button');
     expect(buttons).toHaveLength(2);
     for (const button of buttons) expect(button).toBeEnabled();
+  });
+});
+
+const tabName = (id: string): string => PLAYER_TABS.find((tab) => tab.id === id)?.label ?? '';
+
+describe('PlayPage of levels 3 to 5', () => {
+  // Red when the page keeps the stage only for 1 and 2: no header line and no attempts at level 3.
+  it.each([3, 4, 5] as const)("C04 stage %i: level and attempts in the header, the Trainer's Brain tab, and the level can be finished after one run", async (stageNo) => {
+    const user = userEvent.setup();
+    server = aLevelsSnapshot(stageNo);
+    const first = renderPlayerApp('/player/play');
+    expect(await screen.findByText(SHELL_TEXTS.HEADER.LEVEL(STAGE_TITLES[stageNo]))).toBeVisible();
+    expect(screen.getByText(SHELL_TEXTS.HEADER.ATTEMPTS(0, 3))).toBeVisible();
+    await user.click(screen.getByRole('tab', { name: tabName('brain') }));
+    expect(await screen.findByRole('heading', { name: TRAINER_TEXTS.LAB.HEADING })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: ARCHITECT_TEXTS.ARCHITECT.TITLE })).not.toBeInTheDocument();
+    first.unmount();
+
+    server = aLevelsSnapshot(stageNo);
+    server = { ...server, attemptsUsed: 1, stages: server.stages.map((row) => (row.stageNo === stageNo ? { ...row, attemptsUsed: 1 } : row)) };
+    renderPlayerApp('/player/play');
+    expect(await screen.findByRole('button', { name: SHELL_TEXTS.STAGE_COMPLETE.ASK })).toBeVisible();
+  });
+
+  // Red when only FINISHED counts as the end: a session cancelled at level 4 would stay in the level.
+  it('C05 FINISHED at stage 2 and 6 shows the final view, CANCELLED at stage 4 the cancelled one, ACTIVE at stage 3 the tabs', async () => {
+    const over = (stageNo: number, status: 'FINISHED' | 'CANCELLED'): PlayerSnapshot => {
+      const snapshot = aLevelsSnapshot(Math.min(stageNo, 5));
+      return { ...snapshot, stage: stageNo, session: { ...snapshot.session, status, stage: stageNo } };
+    };
+    for (const stageNo of [2, 6]) {
+      server = over(stageNo, 'FINISHED');
+      const view = renderPlayerApp('/player/play');
+      expect(await screen.findByRole('heading', { name: SHELL_TEXTS.FINAL.HEADING })).toBeVisible();
+      view.unmount();
+    }
+    server = over(4, 'CANCELLED');
+    const cancelled = renderPlayerApp('/player/play');
+    expect(await screen.findByRole('heading', { name: SHELL_TEXTS.FINAL.CANCELLED })).toBeVisible();
+    cancelled.unmount();
+
+    server = aLevelsSnapshot(3);
+    renderPlayerApp('/player/play');
+    expect(await screen.findByRole('tab', { name: tabName('map') })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: SHELL_TEXTS.FINAL.HEADING })).not.toBeInTheDocument();
+  });
+
+  // Red when the pause also locks the map switcher: looking at the maps is allowed.
+  it('X01 a pause at level 5 locks the start with LOCK.PAUSED while the maps can still be switched', async () => {
+    const user = userEvent.setup();
+    server = aLevelsSnapshot(5);
+    renderPlayerApp('/player/play');
+    await screen.findByRole('button', { name: START });
+    const client = await goOnline();
+
+    server = { ...server, session: sessionWith({ paused: true, pauseMessage: 'Перерва' }, 6) };
+    act(() => {
+      client.emit(`/topic/session.${server.sessionId}`, anEvent('session.paused', 6, { session: server.session }));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: START })).toBeDisabled();
+    });
+    expect(screen.getByText(LOCK.PAUSED)).toBeVisible();
+    const practice = screen.getByRole('button', { name: UI_TEXTS.MAP.PRACTICE_MAP(1) });
+    expect(practice).toBeEnabled();
+    await user.click(practice);
+    expect(practice).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  // Red when a stage above 2 reads as the lobby: after the reconnect the page would lose the level.
+  it('X02 after a socket drop and the refetch at level 5 the page is still the level, not the lobby', async () => {
+    server = aLevelsSnapshot(5);
+    renderPlayerApp('/player/play');
+    await screen.findByRole('button', { name: START });
+    const client = await goOnline();
+    act(() => {
+      client.setStatus('reconnecting');
+    });
+    expect(await screen.findByText(NETWORK_TEXTS.RECONNECTING)).toBeVisible();
+
+    server = { ...server, version: 9, walletBalance: 175 };
+    act(() => {
+      client.setStatus('online');
+    });
+
+    expect(await screen.findByText('175')).toBeVisible();
+    expect(screen.getByText(SHELL_TEXTS.HEADER.LEVEL(STAGE_TITLES[5]))).toBeVisible();
+    expect(screen.getByRole('tab', { name: tabName('map') })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: SHELL_TEXTS.LOBBY.WAITING })).not.toBeInTheDocument();
+  });
+
+  // Red when the header reads the progress of stage 1 instead of the open level.
+  it('X03 with 3 of 3 runs used at level 4 the header says so and the start is off with ATTEMPT_LIMIT_REACHED', async () => {
+    const base = aLevelsSnapshot(4);
+    server = {
+      ...base,
+      attemptsUsed: 3,
+      stages: base.stages.map((row) => (row.stageNo === 4 ? { ...row, attemptsUsed: 3 } : row)),
+      permissions: aPermissions({ canStartAttempt: { allowed: false, reason: 'ATTEMPT_LIMIT_REACHED' } }),
+    };
+    renderPlayerApp('/player/play');
+
+    const start = await screen.findByRole('button', { name: START });
+    expect(screen.getByText(SHELL_TEXTS.HEADER.ATTEMPTS(3, 3))).toBeVisible();
+    expect(start).toBeDisabled();
+    expect(start).toHaveAccessibleDescription(PROBLEM_TEXTS.ATTEMPT_LIMIT_REACHED);
+  });
+
+  // Red when a stage without a row counts as the lobby before the status is read: stage 6 of a finished session would leave the level for the lobby.
+  it('X06 a session finished while a practice map is shown gives the final view with five rows, no switcher and no note', async () => {
+    const user = userEvent.setup();
+    server = aLevelsSnapshot(5);
+    renderPlayerApp('/player/play');
+    await screen.findByRole('button', { name: START });
+    const client = await goOnline();
+    await user.click(screen.getByRole('button', { name: UI_TEXTS.MAP.PRACTICE_MAP(1) }));
+    expect(screen.getByTestId('map-note')).toBeVisible();
+
+    server = { ...server, version: 9, stage: 6, session: sessionWith({ status: 'FINISHED', stage: 6 }, 6) };
+    act(() => {
+      client.emit(`/topic/session.${server.sessionId}`, anEvent('session.finished', 6, { session: server.session, outcome: 'FINISHED' }));
+    });
+
+    expect(await screen.findByRole('heading', { name: SHELL_TEXTS.FINAL.HEADING })).toBeVisible();
+    for (const stageNo of [1, 2, 3, 4, 5] as const) {
+      expect(screen.getByRole('heading', { name: SHELL_TEXTS.FINAL.STAGE_SCORE(STAGE_TITLES[stageNo]) })).toBeVisible();
+    }
+    expect(screen.queryByTestId('map-switcher')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('map-note')).not.toBeInTheDocument();
+  });
+
+  // Red when the panel asks for every stage's attempts, or a late joiner gets no hint or zone.
+  it('X07 a late joiner at level 4 gets its hint and zone and asks for the attempts of stage 4 only', async () => {
+    server = aLevelsSnapshot(4);
+    renderPlayerApp('/player/play');
+
+    expect(await screen.findByTestId('level-hint')).toHaveTextContent(SHELL_TEXTS.LEVEL_HINTS[4]);
+    expect(screen.getByLabelText(UI_TEXTS.MAP.GOAL_ZONE)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(listAttempts).toHaveBeenCalled();
+    });
+    expect(vi.mocked(listAttempts).mock.calls.filter(([stage]) => stage !== 4)).toEqual([]);
   });
 });

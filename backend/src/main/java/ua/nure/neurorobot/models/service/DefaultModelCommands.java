@@ -68,7 +68,7 @@ public class DefaultModelCommands implements ModelCommands {
                 ctx.sessionId(),
                 current.getId(),
                 store.nextRevision(participantId),
-                stage(ctx),
+                stage(ctx, manifest),
                 ModelOrigin.TRAINED,
                 current.getArchitecture(),
                 parameters,
@@ -107,7 +107,7 @@ public class DefaultModelCommands implements ModelCommands {
         List<Integer> hidden = ModelMapper.hiddenLayerSizes(before);
         ModelArchitecture after = factory.architecture(newKeys, actionKeys, hidden);
         ModelParameters extended = factory.extendInputs(before, current.getParameters(), after);
-        int stage = stage(ctx);
+        int stage = stage(ctx, manifest);
         rules.validateArchitecture(ctx.worldKey(), ctx.worldVersion(), new ArchitectureSpec(newKeys, hidden), stage);
         NewModelVersion next = new NewModelVersion(
                 participantId,
@@ -124,7 +124,8 @@ public class DefaultModelCommands implements ModelCommands {
         return ModelMapper.toDto(saved);
     }
 
-    private static int stage(PlayerContext ctx) {
-        return Math.clamp(ctx.activity().stage(), 1, 2);
+    /** The participant's stage, bounded to the levels of the world. */
+    private static int stage(PlayerContext ctx, WorldManifest manifest) {
+        return Math.clamp(ctx.activity().stage(), 1, manifest.levels().size());
     }
 }

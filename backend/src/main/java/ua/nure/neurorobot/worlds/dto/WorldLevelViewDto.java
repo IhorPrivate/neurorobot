@@ -28,7 +28,7 @@ import ua.nure.neurorobot.worlds.sdk.TrainingStrategy;
 @Schema(description = "Schema `WorldLevelViewDto` of the REST contract.")
 public record WorldLevelViewDto(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Min(1L) @Max(2L)
+        @NotNull @Min(1L) @Max(5L)
         Integer stageNo,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @Size(max = 60)

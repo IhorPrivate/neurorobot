@@ -62,6 +62,7 @@ import ua.nure.neurorobot.sync.dto.DashboardParticipantDto;
 import ua.nure.neurorobot.sync.dto.StrategyCountsDto;
 import ua.nure.neurorobot.training.dto.TrainingJobDto;
 import ua.nure.neurorobot.training.service.TrainingQuery;
+import ua.nure.neurorobot.worlds.dto.WorldLevelViewDto;
 import ua.nure.neurorobot.worlds.dto.WorldViewDto;
 import ua.nure.neurorobot.worlds.sdk.TrainingStrategy;
 import ua.nure.neurorobot.worlds.service.WorldConfigService;
@@ -100,6 +101,7 @@ class DefaultAdminDashboardServiceTest {
             when(sessions.timing(SESSION)).thenReturn(new SessionTiming(NOW.minusSeconds(600), null, false, null, 0L));
             when(sessions.joinUrl("ABC234")).thenReturn("http://localhost:5173/player/join?code=ABC234");
             when(worlds.worldView("robotics", "1.0.0")).thenReturn(world);
+            when(world.levels()).thenReturn(List.of(mock(WorldLevelViewDto.class), mock(WorldLevelViewDto.class)));
             when(participants.listBySession(SESSION)).thenReturn(listed);
             when(scores.sessionLeaderboard(SESSION)).thenReturn(board(List.of()));
             when(attempts.totals(SESSION)).thenReturn(new AttemptTotals(0, 0, 0, 0, 0));
@@ -225,7 +227,7 @@ class DefaultAdminDashboardServiceTest {
     // counts come from the wrong field, a missing strategy is not 0, the totals are not the port's, the pause total misses
     // the running pause, or the remaining time is not planned - elapsed within the clamp
     @Test
-    void U31_getAdminDashboard_analyticsAndTimer() {
+    void U31_U03_getAdminDashboard_analyticsAndTimer() {
         Rig rig = new Rig();
         rig.participant(ParticipantStatus.READY, true, 1, List.of(stageRow(1, StageStatus.OPEN), stageRow(2, StageStatus.LOCKED)),
                 List.of(score(1)), model(1, 4), 10);
@@ -249,6 +251,8 @@ class DefaultAdminDashboardServiceTest {
         assertThat(dashboard.analytics().waitingCount()).as("only the stage row of the current stage counts").isEqualTo(1);
         assertThat(dashboard.analytics().stage1SuccessCount()).isEqualTo(2);
         assertThat(dashboard.analytics().stage2SuccessCount()).isEqualTo(1);
+        // U03, red when: the list is built as List.of(stage2, stage1)
+        assertThat(dashboard.analytics().stageSuccessCounts()).startsWith(2, 1).hasSizeBetween(2, 5);
         assertThat(dashboard.analytics().attemptsTotal()).isEqualTo(9);
         assertThat(dashboard.analytics().attemptsSuccessful()).isEqualTo(4);
         assertThat(dashboard.analytics().collisionsTotal()).isEqualTo(3);
@@ -270,6 +274,33 @@ class DefaultAdminDashboardServiceTest {
         when(rig.sessions.timing(SESSION)).thenReturn(new SessionTiming(NOW.minusSeconds(21_600), null, true, null, 0L));
         assertThat(rig.dashboard().timer().remainingMs()).as("clamped to -4 h").isEqualTo(-14_400_000L);
         assertThat(rig.dashboard().timer().pauseTotalMs()).isZero();
+    }
+
+    /** Four pupils with bests on the levels {1}, {1, 2}, {1, 3, 5} and none; one score has no level number. */
+    private static Rig rigWithBests(int levels) {
+        Rig rig = new Rig();
+        List<WorldLevelViewDto> views = new ArrayList<>();
+        for (int i = 0; i < levels; i++) {
+            views.add(mock(WorldLevelViewDto.class));
+        }
+        when(rig.world.levels()).thenReturn(views);
+        for (List<StageScoreDto> bests : List.of(List.of(score(1)), List.of(score(1), score(2)),
+                List.of(score(1), score(3), score(5)), List.of(score(null)))) {
+            rig.participant(ParticipantStatus.PLAYING, true, 1, List.of(), bests, model(1, 4), 10);
+        }
+        return rig;
+    }
+
+    // red when: stageSuccessCounts is the list of the first two counters
+    @Test
+    void B18_U31b_getAdminDashboard_successCountsPerLevelOfTheWorld() {
+        AdminDashboard five = rigWithBests(5).dashboard();
+
+        assertThat(five.analytics().stageSuccessCounts()).containsExactly(3, 1, 1, 0, 1);
+        assertThat(five.analytics().stage1SuccessCount()).isEqualTo(3);
+        assertThat(five.analytics().stage2SuccessCount()).isEqualTo(1);
+
+        assertThat(rigWithBests(2).dashboard().analytics().stageSuccessCounts()).containsExactly(3, 1);
     }
 
     // red when: any of the ports is read through a fallback again (a failing leaderboard, totals or completed-jobs port, an

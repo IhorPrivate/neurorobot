@@ -2,7 +2,7 @@ import type { APIRequest, APIRequestContext } from '@playwright/test';
 import { expect } from '@playwright/test';
 
 import { expectStatus, joinAsPupil, newCommandId, send, type JoinOptions, type PupilInfo, type StorageState } from './api';
-import { sensorsOf, type ReferenceModel } from './models';
+import { sensorsOf, type HandSetModel } from './models';
 import { POLL, WAIT } from '../support/poll';
 import type {
   ApiResult,
@@ -91,7 +91,7 @@ export class PupilApi {
    *
    * @throws Error when the current model has hidden layers or other inputs than the model
    */
-  async setModel(model: ReferenceModel): Promise<ApiResult<ModelCommandResponse>> {
+  async setModel(model: HandSetModel): Promise<ApiResult<ModelCommandResponse>> {
     const snapshot = await this.snapshot();
     const { architecture } = snapshot.currentModel;
     const keys = architecture.observationKeys;
@@ -116,7 +116,7 @@ export class PupilApi {
   }
 
   /** Buys the sensors the model needs and does not own, then sets the model; asserts every answer is 200. */
-  async prepare(model: ReferenceModel): Promise<void> {
+  async prepare(model: HandSetModel): Promise<void> {
     const owned = (await this.snapshot()).ownedUpgradeKeys;
     for (const sensor of sensorsOf(model)) {
       if (!owned.includes(sensor)) expectStatus(await this.buySensor(sensor), 200, `${this.info.alias} buys ${sensor}`);

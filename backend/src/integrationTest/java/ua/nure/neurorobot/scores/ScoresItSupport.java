@@ -210,7 +210,7 @@ public abstract class ScoresItSupport extends SessionItSupport {
                 pupil.id());
         jdbc.update("INSERT INTO attempts (id, participant_id, stage_no, attempt_no, model_id, world_key, world_version, "
                         + "environment_seed, environment_digest, command_id, status, end_reason, started_at, finished_at, current_state) "
-                        + "VALUES (?, ?, ?, ?, ?, 'robotics', '1.0.0', 1, ?, ?, 'ABORTED', 'STAGE_CLOSED', now(), now(), '{}'::jsonb)",
+                        + "VALUES (?, ?, ?, ?, ?, 'robotics', '1.1.0', 1, ?, ?, 'ABORTED', 'STAGE_CLOSED', now(), now(), '{}'::jsonb)",
                 id, pupil.id(), stage, attemptNo, model, "0".repeat(64), UUID.randomUUID());
         return id;
     }

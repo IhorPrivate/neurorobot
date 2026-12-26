@@ -84,8 +84,8 @@ export const MODEL_ORIGIN_TEXTS: Record<ModelOrigin, string> = {
   UPGRADE: 'Новий датчик',
 };
 
-/** Names of the two levels. */
-export const STAGE_TITLES = { 1: 'Архітектор', 2: 'Тренер' } as const;
+/** Names of the levels. */
+export const STAGE_TITLES = { 1: 'Архітектор', 2: 'Тренер', 3: 'Навігатор', 4: 'Слідопит', 5: 'Мандрівник' } as const;
 
 /** Name of the game currency. */
 export const CURRENCY = 'Очки розвитку';
@@ -157,6 +157,12 @@ export const SHELL_TEXTS = {
   },
   TABS: { LABEL: 'Розділи гри' },
   HISTORY: { LINK: 'Уся історія спроб' },
+  /** One idea of each new level, shown above the map. */
+  LEVEL_HINTS: {
+    3: 'Це нова карта: мозок, навчений на старій, тут помилятиметься. Навчи його знову; датчик може допомогти.',
+    4: 'Датчики фінішу працюють лише в підсвіченій зоні біля фінішу, далі показують 0. Навчи робота діяти й без них.',
+    5: 'Робот навчається на двох навчальних картах, заліковий запуск — на третій. Один маршрут напам’ять не допоможе.',
+  },
   STAGE_COMPLETE: {
     ASK: 'Завершити рівень',
     CONFIRM: 'Так, завершити',

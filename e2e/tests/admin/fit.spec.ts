@@ -72,7 +72,7 @@ const DASHBOARD = {
     speed: places.map((p) => ({ ...ENTRY, position: p, participantId: `p${String(p)}`, alias: alias(p), robotName: robot(p), value: 90 - p })),
   },
   analytics: {
-    participantCount: PUPILS, onlineCount: PUPILS, readyCount: 0, waitingCount: 0, stage1SuccessCount: 0, stage2SuccessCount: 0,
+    participantCount: PUPILS, onlineCount: PUPILS, readyCount: 0, waitingCount: 0, stage1SuccessCount: 0, stage2SuccessCount: 0, stageSuccessCounts: [0, 0],
     attemptsTotal: 0, attemptsSuccessful: 0, collisionsTotal: 0, dangerousDecisionsTotal: 0, otherMistakesTotal: 0, trainingJobsCompleted: 0,
     strategyCounts: { EXPLORER: 0, CAUTIOUS: 0, REWARD_SEEKER: 0 },
   },

@@ -21,9 +21,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import tools.jackson.databind.json.JsonMapper;
+import ua.nure.neurorobot.participants.dto.AvatarDto;
 import ua.nure.neurorobot.participants.dto.ParticipantDto;
+import ua.nure.neurorobot.participants.dto.ParticipantStatus;
 import ua.nure.neurorobot.participants.service.ParticipantDirectory;
 import ua.nure.neurorobot.participants.service.PlayerContext;
+import ua.nure.neurorobot.realtime.dto.EventEnvelope;
 import ua.nure.neurorobot.scores.dto.LeaderboardRowDto;
 import ua.nure.neurorobot.scores.dto.LeaderboardView;
 import ua.nure.neurorobot.scores.dto.NominationRowDto;
@@ -52,8 +55,12 @@ class LeaderboardAssemblerTest {
                 UUID.randomUUID(), 100, 1L, 2L));
     }
 
+    private static SessionState state(SessionStatus status, int stage) {
+        return new SessionState(status, stage, false, 3);
+    }
+
     @Test
-    @DisplayName("T23 the assembler lists rows in place order with alias, robot, avatar, the pupil's own stage, completed stages, overall and stage scores; nominations; generatedAt from the clock; one repository call")
+    @DisplayName("T23 B08 the assembler lists rows in place order with alias, robot, avatar, the pupil's own stage, completed stages, overall and stage scores; nominations; generatedAt from the clock; one repository call")
     void build_rowsNominationsAndOneRead() {
         // red when currentStage is taken from the session (1) instead of the pupil's context (2, 3, 1)
         UUID a = UUID.randomUUID();
@@ -76,7 +83,7 @@ class LeaderboardAssemblerTest {
                 ScoresTestData.row(a, 2, a2, 2, "70.000", "50.000", "60.000", 30, t2),
                 ScoresTestData.row(a, 1, a1, 1, "90.000", "70.000", "80.000", 14, t1)));
 
-        LeaderboardView view = assembler.build(sessionId, 7, false, 2);
+        LeaderboardView view = assembler.build(sessionId, 7, false, state(SessionStatus.ACTIVE, 2));
 
         assertThat(view.sessionId()).isEqualTo(sessionId);
         assertThat(view.version()).isEqualTo(7L);
@@ -124,7 +131,7 @@ class LeaderboardAssemblerTest {
 
         UUID empty = UUID.randomUUID();
         when(directory.listBySession(empty)).thenReturn(List.of());
-        LeaderboardView nobody = assembler.build(empty, 0, true, 3);
+        LeaderboardView nobody = assembler.build(empty, 0, true, state(SessionStatus.FINISHED, 3));
         assertThat(nobody.overall()).isEmpty();
         assertThat(nobody.quality()).isEmpty();
         assertThat(nobody.speed()).isEmpty();
@@ -151,12 +158,84 @@ class LeaderboardAssemblerTest {
         when(directory.listBySession(sessionId)).thenReturn(people);
         when(bests.findByIdParticipantIdIn(anyCollection())).thenReturn(rows);
 
-        LeaderboardView view = assembler.build(sessionId, 1234567, false, 2);
+        LeaderboardView view = assembler.build(sessionId, 1234567, false, state(SessionStatus.ACTIVE, 2));
 
         assertThat(view.overall()).hasSize(40);
         assertThat(view.quality()).hasSize(40);
         assertThat(view.speed()).hasSize(40);
         byte[] frame = JsonMapper.builder().build().writeValueAsBytes(view);
         assertThat(frame.length).isLessThan(64 * 1024);
+    }
+
+    /** A stored best with one value for quality, speed and combined. */
+    private static BestStageScore level(UUID participantId, int stage, String value) {
+        return ScoresTestData.row(participantId, stage, UUID.randomUUID(), 1, value, value, value, 10, NOW);
+    }
+
+    private LeaderboardView built(boolean finalTable, SessionStatus status, int stage) {
+        LeaderboardView view = assembler.build(sessionId, 1, finalTable, state(status, stage));
+        assertThat(view.stage()).isEqualTo(stage);
+        return view;
+    }
+
+    // red when: the levels run are the stage of the session whatever its status
+    @Test
+    @DisplayName("B09 the levels run follow the status of the session, for preliminary and final tables")
+    void B09_build_levelsRunByStatus() {
+        UUID a = UUID.randomUUID();
+        UUID b = UUID.randomUUID();
+        when(directory.listBySession(sessionId))
+                .thenReturn(List.of(ScoresTestData.person(a, "Ann"), ScoresTestData.person(b, "Bo")));
+        context(a, 1);
+        context(b, 1);
+        when(bests.findByIdParticipantIdIn(anyCollection())).thenReturn(List.of(level(a, 1, "80.000"), level(b, 1, "50.000")));
+
+        assertThat(built(false, SessionStatus.ACTIVE, 1).overall()).extracting(LeaderboardRowDto::overallScore)
+                .containsExactly(d("80.000"), d("50.000"));
+        LeaderboardView finished = built(true, SessionStatus.FINISHED, 2);
+        assertThat(finished.finalTable()).isTrue();
+        assertThat(finished.overall()).extracting(LeaderboardRowDto::overallScore).containsExactly(d("80.000"), d("50.000"));
+        assertThat(built(false, SessionStatus.ACTIVE, 2).overall()).extracting(LeaderboardRowDto::overallScore)
+                .containsExactly(d("40.000"), d("25.000"));
+
+        when(bests.findByIdParticipantIdIn(anyCollection()))
+                .thenReturn(List.of(level(a, 1, "80.000"), level(a, 2, "60.000"), level(b, 1, "50.000")));
+        assertThat(built(true, SessionStatus.FINISHED, 3).overall().get(0).overallScore()).isEqualTo(d("70.000"));
+        assertThat(built(false, SessionStatus.CANCELLED, 2).overall().get(0).overallScore()).isEqualTo(d("70.000"));
+        assertThat(built(false, SessionStatus.LOBBY, 0).overall()).extracting(LeaderboardRowDto::overallScore)
+                .containsExactly(d("0.000"), d("0.000"));
+
+        when(bests.findByIdParticipantIdIn(anyCollection())).thenReturn(List.of(level(a, 1, "100.000"), level(a, 2, "90.000"),
+                level(a, 3, "80.000"), level(a, 4, "70.000"), level(a, 5, "60.000")));
+        assertThat(built(true, SessionStatus.FINISHED, 6).overall().get(0).overallScore()).isEqualTo(d("80.000"));
+    }
+
+    // red when: every stage score is added twice to a row
+    @Test
+    @DisplayName("B10 T28b the frame of 40 pupils with 3-byte names and five levels fits the send buffer of a socket")
+    void B10_build_fortyPupilsFiveLevels_frameFitsTheSendBuffer() {
+        List<ParticipantDto> people = new ArrayList<>();
+        List<BestStageScore> rows = new ArrayList<>();
+        AvatarDto avatar = new AvatarDto("VIOLET", "VISOR", "STRIPES");
+        for (int i = 0; i < 40; i++) {
+            UUID id = UUID.randomUUID();
+            String name = "\u4E2D".repeat(18) + String.format("%02d", i);
+            people.add(new ParticipantDto(id, name, name, avatar, ParticipantStatus.PLAYING, true, NOW, NOW));
+            context(id, 5);
+            for (int stage = 1; stage <= 5; stage++) {
+                rows.add(ScoresTestData.row(id, stage, UUID.randomUUID(), 1, "100.000", "100.000", "100.000", 100, NOW));
+            }
+        }
+        when(directory.listBySession(sessionId)).thenReturn(people);
+        when(bests.findByIdParticipantIdIn(anyCollection())).thenReturn(rows);
+
+        LeaderboardView view = assembler.build(sessionId, 1234567, false, state(SessionStatus.ACTIVE, 5));
+
+        assertThat(view.overall()).hasSize(40).allSatisfy(row -> assertThat(row.stageScores()).hasSize(5));
+        byte[] frame = JsonMapper.builder().build().writeValueAsBytes(
+                new EventEnvelope<>(UUID.randomUUID(), "leaderboard.updated", NOW, 1234567L, view));
+        // Spring's default send-buffer size limit of the WebSocket transport, not set in StompConfig
+        int sendBufferSizeLimit = 512 * 1024;
+        assertThat(frame.length).isGreaterThan(60_000).isLessThan(sendBufferSizeLimit);
     }
 }

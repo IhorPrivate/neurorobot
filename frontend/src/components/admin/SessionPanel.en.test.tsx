@@ -6,7 +6,7 @@ import { ADMIN_TEXTS } from '@/constants/adminTexts';
 import { getAdminMe } from '@/services/authService';
 import { createSession, getAdminDashboard, listAdminSessions } from '@/services/sessionService';
 import { listWorlds } from '@/services/worldService';
-import { aDashboard, aMe, aSessionOf, aSummary, aWorldSummary } from '@/test/adminBuilders';
+import { aDashboard, aLevelsWorld, aMe, aSessionOf, aSummary, aWorldSummary } from '@/test/adminBuilders';
 import { lastFakeClient, resetFakeRealtime } from '@/test/fakes/fakeRealtime';
 import { renderAdmin } from '@/test/renderAdmin';
 
@@ -73,5 +73,21 @@ describe('SessionPanel in English', () => {
     const link = await screen.findByRole('link', { name: /player\/join/ });
     expect(link).toHaveAttribute('href', 'https://neurorobot.test/player/join?code=ABC234&lang=en');
     expect(link).toHaveTextContent('https://neurorobot.test/player/join?code=ABC234&lang=en');
+  });
+});
+
+describe('SessionPanel unlock in English', () => {
+  // Red when the button's text is not the English one of the next level.
+  it('C09b at stage 2 the button reads «Open stage 3 — Navigator» from the dictionary', async () => {
+    const session = aSessionOf(5, { stage: 2 });
+    vi.mocked(listAdminSessions).mockResolvedValue({ items: [aSummary(session)] });
+    vi.mocked(getAdminDashboard).mockResolvedValue(aDashboard({ session, world: aLevelsWorld() }));
+    renderAdmin('/admin');
+    await waitFor(() => { expect(lastFakeClient()).toBeDefined(); });
+    act(() => { lastFakeClient().setStatus('online'); });
+
+    const unlock = await screen.findByRole('button', { name: ADMIN_TEXTS.CONTROLS.UNLOCK(3, 'Navigator') });
+    expect(unlock).toBeEnabled();
+    expect(unlock).not.toHaveTextContent(/[а-яіїєґ]/i);
   });
 });

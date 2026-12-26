@@ -49,7 +49,7 @@ public class SessionProgressListener {
     }
 
     /**
-     * LOBBY became ACTIVE: stage 1 opens for everyone.
+     * LOBBY became ACTIVE: the first stage opens for everyone.
      *
      * @param event the start
      */
@@ -84,7 +84,7 @@ public class SessionProgressListener {
     @Order(30)
     public void onFinished(SessionFinished event) {
         Instant now = clock.instant();
-        forEach(event.sessionId(), id -> finish(id, now));
+        forEach(event.sessionId(), id -> finish(id, event.closedStage(), now));
     }
 
     /**
@@ -96,7 +96,7 @@ public class SessionProgressListener {
     @Order(30)
     public void onCancelled(SessionCancelled event) {
         Instant now = clock.instant();
-        forEach(event.sessionId(), id -> finish(id, now));
+        forEach(event.sessionId(), id -> finish(id, event.closedStage(), now));
     }
 
     private void forEach(UUID sessionId, Consumer<UUID> change) {
@@ -112,7 +112,7 @@ public class SessionProgressListener {
 
     /** Opens a stage and makes it the current one; the participant plays. */
     private void open(UUID participantId, int stageNo, Instant now) {
-        if (stageNo < 1 || stageNo > 2) {
+        if (stageNo < 1) {
             return;
         }
         StageProgress row = row(participantId, stageNo);
@@ -128,7 +128,7 @@ public class SessionProgressListener {
 
     /** Closes a stage that was OPEN or WAITING. */
     private void close(UUID participantId, int stageNo, Instant now) {
-        if (stageNo < 1 || stageNo > 2) {
+        if (stageNo < 1) {
             return;
         }
         StageProgress row = row(participantId, stageNo);
@@ -139,12 +139,14 @@ public class SessionProgressListener {
         }
     }
 
-    /** Closes every OPEN or WAITING stage, leaves LOCKED ones, and finishes the participant at stage 3. */
-    private void finish(UUID participantId, Instant now) {
-        close(participantId, 1, now);
-        close(participantId, 2, now);
+    /**
+     * Closes the stage that was open (every earlier one was closed by its unlock or by a late join), leaves LOCKED ones,
+     * and sets the participant's stage to the closed stage plus one.
+     */
+    private void finish(UUID participantId, int closedStage, Instant now) {
+        close(participantId, closedStage, now);
         ParticipantState state = states.findById(participantId).orElseThrow();
-        state.setCurrentStage(3);
+        state.setCurrentStage(closedStage + 1);
         head.changeStatus(participantId, ParticipantStatus.FINISHED);
     }
 

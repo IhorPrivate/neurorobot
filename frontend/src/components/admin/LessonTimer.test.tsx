@@ -30,4 +30,13 @@ describe('LessonTimer', () => {
     expect(screen.getByRole('region')).toHaveTextContent(T.OVER);
     expect(screen.queryByText(T.PHASE)).not.toBeInTheDocument();
   });
+
+  // Red when a missing total is drawn as an empty remaining line.
+  it('C03b remaining null draws no remaining line', () => {
+    render(<LessonTimer {...view({ remaining: null, phase: null })} />);
+
+    const region = screen.getByRole('region', { name: T.GROUP });
+    expect(region).toHaveTextContent(`${T.ELAPSED} 12:05`);
+    expect(region).not.toHaveTextContent(T.REMAINING);
+  });
 });

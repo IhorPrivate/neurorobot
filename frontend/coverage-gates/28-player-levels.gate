@@ -1,0 +1,14 @@
+# feature 28 player-levels: 90 % lines and branches per file; the dictionaries are gated by 19-languages.gate
+src/utils/playerScreen.ts
+src/utils/gridScene.ts
+src/utils/worldTexts.ts
+src/hooks/usePlayPage.ts
+src/hooks/useWaiting.ts
+src/hooks/useFinalResult.ts
+src/hooks/useAttemptHistory.ts
+src/hooks/useAttemptPanel.ts
+src/hooks/useGameMap.ts
+src/components/map/GameMap.tsx
+src/components/map/MapSwitcher.tsx
+src/components/player/attempts/AttemptPanel.tsx
+src/components/player/attempts/AttemptHistoryList.tsx

@@ -42,9 +42,9 @@ class ModelJoinListener {
     @EventListener
     @Order(40)
     void onParticipantJoined(ParticipantJoined event) {
-        int stage = Math.clamp(event.sessionStage(), 1, 2);
         SessionWorld world = sessions.world(event.sessionId());
         WorldManifest manifest = rules.manifest(world.worldKey(), world.worldVersion());
+        int stage = Math.clamp(event.sessionStage(), 1, manifest.levels().size());
         LevelDefinition level = rules.level(world.worldKey(), world.worldVersion(), stage);
         TrainingDefaults defaults = manifest.trainingDefaults();
         List<String> actionKeys = manifest.actions().stream().map(ActionKey::key).toList();

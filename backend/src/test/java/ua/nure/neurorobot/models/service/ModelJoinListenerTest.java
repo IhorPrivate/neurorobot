@@ -19,6 +19,7 @@ import static ua.nure.neurorobot.models.service.ModelTestData.assertSameParamete
 
 import java.lang.reflect.Method;
 import java.util.List;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -30,7 +31,9 @@ import ua.nure.neurorobot.events.api.ParticipantJoined;
 import ua.nure.neurorobot.models.dto.ModelOrigin;
 import ua.nure.neurorobot.sessions.service.SessionQuery;
 import ua.nure.neurorobot.sessions.service.SessionWorld;
+import ua.nure.neurorobot.worlds.sdk.LevelDefinition;
 import ua.nure.neurorobot.worlds.sdk.WorldAdapter;
+import ua.nure.neurorobot.worlds.sdk.WorldManifest;
 import ua.nure.neurorobot.worlds.service.WorldConfigService;
 import ua.nure.neurorobot.worlds.service.WorldRegistry;
 
@@ -82,6 +85,28 @@ class ModelJoinListenerTest {
         assertThat(second.revision()).isEqualTo(1);
         assertThat(join(3).stageNo()).isEqualTo(2);
         // red when the stage of the version is the raw session stage: 0 is then stored for a lobby join
+    }
+
+    // red when: the join clamps the stage to 2
+    @Test
+    @DisplayName("T43b A15 with a five-level manifest the version takes stage 3 and 5; a two-level manifest caps stage 3 at 2")
+    void onParticipantJoined_clampsToTheLevelsOfTheManifest() {
+        WorldManifest base = ModelTestData.manifest();
+        List<LevelDefinition> levels = IntStream.rangeClosed(1, 5).mapToObj(ModelTestData::level).toList();
+        when(adapter.manifest()).thenReturn(new WorldManifest(base.key(), base.version(), base.title(), base.description(),
+                base.type(), base.observations(), base.actions(), levels, base.rewardPolicy(), base.scoringPolicy(),
+                base.strategies(), base.economy(), base.upgrades(), base.trainingDefaults(), base.trainingLimits(),
+                base.weightStep(), base.presenterNotes(), base.cta(), base.assets()));
+        for (int stage = 3; stage <= 5; stage++) {
+            when(config.getStageDefinition(WORLD, VERSION, stage)).thenReturn(ModelTestData.level(stage));
+        }
+
+        assertThat(join(3).stageNo()).isEqualTo(3);
+        assertThat(join(5).stageNo()).isEqualTo(5);
+        assertThat(join(0).stageNo()).isEqualTo(1);
+
+        when(adapter.manifest()).thenReturn(base);
+        assertThat(join(3).stageNo()).isEqualTo(2);
     }
 
     @Test

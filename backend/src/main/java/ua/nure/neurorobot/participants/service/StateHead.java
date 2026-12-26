@@ -24,6 +24,7 @@ import ua.nure.neurorobot.participants.repository.ParticipantStateRepository;
 import ua.nure.neurorobot.participants.repository.StageProgressRepository;
 import ua.nure.neurorobot.sessions.dto.StageStatus;
 import ua.nure.neurorobot.sessions.service.ParticipantActivity;
+import ua.nure.neurorobot.sessions.service.SessionLevels;
 import ua.nure.neurorobot.sessions.service.SessionQuery;
 import ua.nure.neurorobot.sessions.service.SessionState;
 import ua.nure.neurorobot.sessions.service.SessionWorld;
@@ -136,7 +137,7 @@ class StateHead {
      *
      * @param worldKey     world of the session
      * @param worldVersion world version of the session
-     * @param stage        stage 1 or 2
+     * @param stage        stage number
      * @return scored attempts allowed
      */
     int maxAttempts(String worldKey, String worldVersion, int stage) {
@@ -144,11 +145,11 @@ class StateHead {
     }
 
     /**
-     * Both stage rows as DTOs.
+     * The stage rows as DTOs.
      *
      * @param participantId the participant
      * @param sessionId     its session
-     * @return stage 1 and stage 2
+     * @return one per level of the world
      */
     List<StageProgressDto> stages(UUID participantId, UUID sessionId) {
         SessionWorld world = sessions.world(sessionId);
@@ -156,12 +157,12 @@ class StateHead {
     }
 
     /**
-     * Both stage rows as DTOs.
+     * The stage rows as DTOs.
      *
      * @param participantId the participant
      * @param worldKey      world of the session
      * @param worldVersion  world version of the session
-     * @return stage 1 and stage 2
+     * @return one per level of the world
      */
     List<StageProgressDto> stages(UUID participantId, String worldKey, String worldVersion) {
         List<StageProgressDto> result = new ArrayList<>();
@@ -175,16 +176,16 @@ class StateHead {
                                   long stateVersion, long nextStateVersion) {
         SessionWorld world = sessions.world(participant.getSessionId());
         return new PlayerContext(participant.getId(), participant.getSessionId(), session,
-                activity(state, world), world.worldKey(), world.worldVersion(), state.getCurrentModelId(),
+                activity(state, world, session), world.worldKey(), world.worldVersion(), state.getCurrentModelId(),
                 state.getWalletBalance(), stateVersion, nextStateVersion);
     }
 
-    private ParticipantActivity activity(ParticipantState state, SessionWorld world) {
+    private ParticipantActivity activity(ParticipantState state, SessionWorld world, SessionState session) {
         int stage = state.getCurrentStage();
         boolean attemptRunning = state.getActiveAttemptId() != null;
         boolean trainingActive = state.getActiveTrainingJobId() != null;
         boolean hasModel = state.getCurrentModelId() != null;
-        if (stage < 1 || stage > 2) {
+        if (stage < 1 || SessionLevels.isOver(session.status())) {
             StageStatus status = stage == 0 ? StageStatus.LOCKED : StageStatus.CLOSED;
             return new ParticipantActivity(stage, status, 0, 0, attemptRunning, trainingActive, hasModel, false);
         }

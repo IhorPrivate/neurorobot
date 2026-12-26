@@ -342,7 +342,7 @@ export interface paths {
         put?: never;
         /**
          * Joins a session by code without an account. Sets the cookie nr_player.
-         * @description Creates the participant, its state, both stage rows, the initial model (through the models
+         * @description Creates the participant, its state, one stage row per level of the world, the initial model (through the models
          *     module) and the start budget (through the wallet module) in one transaction. Late joining is
          *     allowed while the session is ACTIVE. The recovery code is shown once. A retry with the same
          *     `commandId` and alias returns the same participant with a fresh token and a fresh recovery code.
@@ -1083,7 +1083,7 @@ export interface components {
             status: components["schemas"]["SessionStatus"];
             /**
              * Format: int32
-             * @description 0 lobby, 1 Architect, 2 Trainer, 3 final.
+             * @description 0 lobby; ACTIVE: the open level, 1 to 5; FINISHED: the last level run plus one, 2 to 6; CANCELLED: unchanged. Whether the session is over is told by `status`, never by this number.
              */
             stage: number;
             paused: boolean;
@@ -1149,7 +1149,7 @@ export interface components {
             expectedStateVersion: components["schemas"]["StateVersion"];
             /**
              * Format: int32
-             * @description The stage to open; must be the current stage plus one.
+             * @description The stage to open; must be the current stage plus one. At the last level of the session's world the command is refused with `409 ILLEGAL_TRANSITION`.
              */
             stage: number;
         };
@@ -1317,12 +1317,12 @@ export interface components {
             participant: components["schemas"]["ParticipantDto"];
             /**
              * Format: int32
-             * @description The participant's current stage (equals the session stage).
+             * @description The participant's current stage: the session stage while the session is LOBBY or ACTIVE; after FINISHED or CANCELLED the stage that was closed plus one.
              */
             stage: number;
             /**
              * Format: int32
-             * @description Scored attempts used at the current stage (0 outside stages 1 and 2).
+             * @description Scored attempts used at the current stage (0 when no level is open).
              */
             attemptsUsed: number;
             stages: components["schemas"]["StageProgressDto"][];
@@ -1361,7 +1361,7 @@ export interface components {
         PlayerScoresDto: {
             /** @description One entry per stage that has a best successful attempt. */
             stages: components["schemas"]["StageScoreDto"][];
-            /** @description (best of stage 1 + best of stage 2) / 2; a stage without success counts as 0. */
+            /** @description Sum of the best combined scores of the levels run divided by their number L; a level without success counts as 0. L by the session: ACTIVE `stage`, FINISHED `stage - 1`, CANCELLED `stage`, LOBBY 0 (the score is then 0). */
             overallScore: components["schemas"]["Score"];
             /** @description The participant's own places; present only after the session is FINISHED. */
             finalStanding: components["schemas"]["FinalStandingDto"] | null;
@@ -1480,6 +1480,8 @@ export interface components {
             stage1SuccessCount: number;
             /** Format: int32 */
             stage2SuccessCount: number;
+            /** @description Participants with a successful attempt per level, in level order (index 0 is level 1), one entry per level of the session's world. The first two entries equal `stage1SuccessCount` and `stage2SuccessCount`. */
+            stageSuccessCounts: number[];
             /** Format: int32 */
             attemptsTotal: number;
             /** Format: int32 */
@@ -2029,6 +2031,7 @@ export interface components {
             best: boolean;
         };
         AttemptListResponse: {
+            /** @description The scored attempts asked for, by stage and attempt number. At most 15 - three attempts per level, up to five levels. */
             items: components["schemas"]["AttemptDto"][];
         };
         AttemptStepDto: {
@@ -2084,7 +2087,10 @@ export interface components {
             final: boolean;
             /** @description Always the opposite of `final`; shown as a label while stages are still open. */
             preliminary: boolean;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Session stage the table was built at. Its values are means over the levels run, L: `stage - 1` when `final`, otherwise `stage`.
+             */
             stage: number;
             /** Format: date-time */
             generatedAt: string;
@@ -2121,7 +2127,7 @@ export interface components {
             alias: string;
             robotName: string;
             avatar: components["schemas"]["AvatarDto"];
-            /** @description (stage 1 value + stage 2 value) / 2 of the best attempts; a stage without success counts as 0. */
+            /** @description Sum of the value over the best attempts of the levels run divided by their number L (see `LeaderboardView.stage`); a level without success counts as 0. */
             value: components["schemas"]["Score"];
         };
     };

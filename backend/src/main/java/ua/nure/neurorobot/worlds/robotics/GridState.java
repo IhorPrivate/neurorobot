@@ -21,6 +21,7 @@ import ua.nure.neurorobot.worlds.sdk.RunMode;
  * @param dangerousDecisions hazard counter
  * @param otherMistakes      revisit counter
  * @param seen               SCORED only: codes of the full states met so far
+ * @param map                map the state is on: 0 the scored map, 1 or 2 the practice map of that number
  */
 record GridState(
         int stage,
@@ -33,9 +34,10 @@ record GridState(
         int collisions,
         int dangerousDecisions,
         int otherMistakes,
-        List<Integer> seen) {
+        List<Integer> seen,
+        int map) {
 
-    /** JSON-compatible form, keys in a fixed order. */
+    /** JSON-compatible form, keys in a fixed order; {@code map} is left out on the scored map. */
     Map<String, Object> toData() {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("stage", stage);
@@ -49,11 +51,15 @@ record GridState(
         data.put("dangerousDecisions", dangerousDecisions);
         data.put("otherMistakes", otherMistakes);
         data.put("seen", List.copyOf(seen));
+        if (map != 0) {
+            data.put("map", map);
+        }
         return Collections.unmodifiableMap(data);
     }
 
     /**
-     * Reads the data map; numbers may be any {@link Number} (a jsonb round trip gives Integer or Long).
+     * Reads the data map; numbers may be any {@link Number} (a jsonb round trip gives Integer or Long). An absent
+     * {@code map} is the scored map.
      *
      * @throws IllegalArgumentException when a key is missing or of a wrong type
      */
@@ -74,7 +80,8 @@ record GridState(
                     num(data, "collisions"),
                     num(data, "dangerousDecisions"),
                     num(data, "otherMistakes"),
-                    ints(data, "seen"));
+                    ints(data, "seen"),
+                    data.containsKey("map") ? num(data, "map") : 0);
         } catch (ClassCastException | NullPointerException e) {
             throw new IllegalArgumentException("malformed grid state: " + e.getMessage(), e);
         }

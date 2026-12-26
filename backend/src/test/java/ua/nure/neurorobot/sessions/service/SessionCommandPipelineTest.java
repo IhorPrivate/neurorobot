@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -49,6 +50,10 @@ import ua.nure.neurorobot.sessions.model.GameSession;
 import ua.nure.neurorobot.sessions.model.SessionControlEvent;
 import ua.nure.neurorobot.sessions.repository.GameSessionRepository;
 import ua.nure.neurorobot.sessions.repository.SessionControlEventRepository;
+import ua.nure.neurorobot.worlds.dto.WorldLevelSummaryDto;
+import ua.nure.neurorobot.worlds.dto.WorldSummaryDto;
+import ua.nure.neurorobot.worlds.sdk.WorldType;
+import ua.nure.neurorobot.worlds.service.WorldConfigService;
 
 /** Rows U11 to U18: the admin command pipeline of architecture section b.3, with the real machine, clock and mapper. */
 class SessionCommandPipelineTest {
@@ -68,8 +73,19 @@ class SessionCommandPipelineTest {
         final SessionControlEventRepository controlEvents = mock(SessionControlEventRepository.class);
         final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
         final RealtimePublisher realtime = mock(RealtimePublisher.class);
+        final WorldConfigService worlds = mock(WorldConfigService.class);
         final SessionCommandPipeline pipeline = new SessionCommandPipeline(sessions, controlEvents,
-                new DefaultSessionStateMachine(), mapper, clock, json, events, realtime);
+                new DefaultSessionStateMachine(), mapper, clock, json, events, realtime, worlds);
+
+        Rig() {
+            levels(2);
+        }
+
+        /** The world of the session has the given number of levels. */
+        Rig levels(int count) {
+            when(worlds.worldSummary("robotics", "1.0.0")).thenReturn(summary(count));
+            return this;
+        }
 
         Rig holding(GameSession s) {
             when(sessions.findForUpdate(SESSION)).thenReturn(Optional.of(s));
@@ -109,6 +125,11 @@ class SessionCommandPipelineTest {
             verify(realtime).publishAfterCommit(message.capture());
             return message.getValue();
         }
+    }
+
+    private static WorldSummaryDto summary(int count) {
+        return new WorldSummaryDto("robotics", "1.0.0", "Robotics", "d", WorldType.GRID_NAVIGATION,
+                IntStream.rangeClosed(1, count).mapToObj(i -> new WorldLevelSummaryDto(i, "Level " + i)).toList());
     }
 
     @AfterEach
@@ -258,6 +279,7 @@ class SessionCommandPipelineTest {
             ApiException refused = thrown(() -> wrongStage.run(SessionCommand.UNLOCK, commandId, 2L, request, null, stage));
 
             assertThat(refused.code()).as("unlock of stage " + stage + " at stage 1").isEqualTo(ProblemCode.ILLEGAL_TRANSITION);
+            assertThat(refused.getMessage()).isEqualTo("Only the next stage can be unlocked.");
             wrongStage.assertUntouched();
         }
 
@@ -265,7 +287,7 @@ class SessionCommandPipelineTest {
         UUID commandId = UUID.randomUUID();
         UnlockStageRequest request = new UnlockStageRequest(commandId, 2L, 3);
         assertThat(thrown(() -> unlockAtStage2.run(SessionCommand.UNLOCK, commandId, 2L, request, null, 3)).code())
-                .as("stage 3 is current + 1 at stage 2, but the machine allows UNLOCK from stage 1 only")
+                .as("stage 3 is current + 1 at stage 2, but stage 2 is the last level of a two-level world")
                 .isEqualTo(ProblemCode.ILLEGAL_TRANSITION);
     }
 
@@ -505,5 +527,83 @@ class SessionCommandPipelineTest {
         when(unknown.sessions.findForUpdate(SESSION)).thenReturn(Optional.empty());
         assertThat(unknown.pipeline.expire(SESSION)).isFalse();
         unknown.assertUntouched();
+    }
+
+    // red when: the machine allows UNLOCK from stage 1 only (case UNLOCK -> active && s.stage() == 1)
+    @Test
+    void U19_A02_execute_unlockOfTheNextStage_passesAtEveryLevelBelowTheLast() {
+        for (int[] levelsAndStage : new int[][] {{5, 1}, {5, 2}, {5, 3}, {5, 4}, {2, 1}}) {
+            int stage = levelsAndStage[1];
+            boolean paused = stage == 3;
+            String label = levelsAndStage[0] + " levels, stage " + stage;
+            GameSession s = session(SessionStatus.ACTIVE, stage, paused, 4);
+            Rig rig = new Rig().levels(levelsAndStage[0]).holding(s);
+            UUID commandId = UUID.randomUUID();
+
+            rig.run(SessionCommand.UNLOCK, commandId, 4L, new UnlockStageRequest(commandId, 4L, stage + 1), null, stage + 1);
+
+            assertThat(s.getCurrentStage()).as(label).isEqualTo(stage + 1);
+            assertThat(s.isPaused()).as(label).isEqualTo(paused);
+            StageUnlocked event = (StageUnlocked) rig.publishedEvent();
+            assertThat(event.closedStage()).as(label).isEqualTo(stage);
+            assertThat(event.openedStage()).as(label).isEqualTo(stage + 1);
+        }
+    }
+
+    // red when: the condition "requested stage > levels of the world" is removed
+    @Test
+    void U20_A03_execute_unlockAtTheLastLevel_isIllegalTransitionAndWritesNothing() {
+        for (int last : new int[] {5, 3, 2}) {
+            Rig rig = new Rig().levels(last).holding(session(SessionStatus.ACTIVE, last, false, 4));
+            UUID commandId = UUID.randomUUID();
+            UnlockStageRequest request = new UnlockStageRequest(commandId, 4L, last + 1);
+
+            ApiException refused = thrown(() -> rig.run(SessionCommand.UNLOCK, commandId, 4L, request, null, last + 1));
+
+            assertThat(refused.code()).as("world of " + last + " levels").isEqualTo(ProblemCode.ILLEGAL_TRANSITION);
+            assertThat(refused.getMessage()).isEqualTo("The last level of the world is already open.");
+            rig.assertUntouched();
+        }
+    }
+
+    // red when: SessionFinished is built with the stored stage of the session instead of the closed stage
+    @Test
+    void U21_A04_execute_finishAndCancel_storeTheStageAndPublishTheClosedStage() {
+        for (int stage : new int[] {1, 3, 5}) {
+            GameSession s = session(SessionStatus.ACTIVE, stage, stage == 3, 4);
+            Rig rig = new Rig().levels(5).holding(s);
+
+            rig.simple(SessionCommand.FINISH, 4L);
+
+            assertThat(s.getCurrentStage()).as("finish at " + stage).isEqualTo(stage + 1);
+            assertThat(((SessionFinished) rig.publishedEvent()).closedStage()).as("finish at " + stage).isEqualTo(stage);
+            SessionSnapshot stored = json.treeToValue(rig.savedRow().getResultPayload(), SessionSnapshot.class);
+            assertThat(stored.stage()).as("finish at " + stage).isEqualTo(stage + 1);
+        }
+
+        GameSession s = session(SessionStatus.ACTIVE, 3, false, 4);
+        Rig rig = new Rig().levels(5).holding(s);
+
+        rig.simple(SessionCommand.CANCEL, 4L);
+
+        assertThat(s.getCurrentStage()).isEqualTo(3);
+        assertThat(((SessionCancelled) rig.publishedEvent()).closedStage()).isEqualTo(3);
+        SessionSnapshot stored = json.treeToValue(rig.savedRow().getResultPayload(), SessionSnapshot.class);
+        assertThat(stored.stage()).isEqualTo(3);
+    }
+
+    // red when: the world lookup is wrapped in a try whose catch lets the unlock pass
+    @Test
+    void U22_A05_execute_unknownWorldOnUnlock_theExceptionLeavesAndNothingIsWritten() {
+        Rig rig = new Rig().holding(session(SessionStatus.ACTIVE, 1, false, 4));
+        when(rig.worlds.worldSummary("robotics", "1.0.0"))
+                .thenThrow(new ApiException(ProblemCode.WORLD_NOT_FOUND, "no such world"));
+        UUID commandId = UUID.randomUUID();
+        UnlockStageRequest request = new UnlockStageRequest(commandId, 4L, 2);
+
+        ApiException failed = thrown(() -> rig.run(SessionCommand.UNLOCK, commandId, 4L, request, null, 2));
+
+        assertThat(failed.code()).isEqualTo(ProblemCode.WORLD_NOT_FOUND);
+        rig.assertUntouched();
     }
 }

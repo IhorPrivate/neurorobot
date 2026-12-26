@@ -7,8 +7,10 @@ final class Sensors {
 
     /**
      * The six values in manifest order: wall_ahead, goal_ahead, goal_left, goal_right, hazard_ahead, bonus_side.
+     *
+     * @param goalSensorRange greatest Manhattan distance to the goal at which the three goal sensors work; 0: no range
      */
-    static double[] read(GridMap map, GridState state) {
+    static double[] read(GridMap map, GridState state, int goalSensorRange) {
         Heading h = state.heading();
         Cell ahead = new Cell(state.x() + h.dx(), state.y() + h.dy());
         Heading right = h.right();
@@ -17,6 +19,10 @@ final class Sensors {
         int gy = map.goal().y() - state.y();
         int forward = gx * h.dx() + gy * h.dy();
         int lateral = gx * right.dx() + gy * right.dy();
+        if (goalSensorRange > 0 && Math.abs(gx) + Math.abs(gy) > goalSensorRange) {
+            forward = 0;
+            lateral = 0;
+        }
         Cell leftCell = new Cell(state.x() + left.dx(), state.y() + left.dy());
         Cell rightCell = new Cell(state.x() + right.dx(), state.y() + right.dy());
         double bonusSide = 0;

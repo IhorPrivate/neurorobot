@@ -25,7 +25,7 @@ public record PurchaseDto(
         @NotNull
         UUID id,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Min(1L) @Max(2L)
+        @NotNull @Min(1L) @Max(5L)
         Integer stageNo,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @Size(max = 80)

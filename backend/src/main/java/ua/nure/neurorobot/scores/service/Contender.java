@@ -8,7 +8,8 @@ import java.util.UUID;
  *
  * @param participantId id of the pupil
  * @param joinOrder     position in join order; orders pupils inside a shared place
- * @param bests         zero to two bests, at most one per stage; checked by {@link LeaderboardRanking}
+ * @param bests         at most one best per stage; checked by {@link LeaderboardRanking}
+ * @param levelsRun     levels the session ran, L: the divisor of the means
  */
-record Contender(UUID participantId, int joinOrder, List<StageBest> bests) {
+record Contender(UUID participantId, int joinOrder, List<StageBest> bests, int levelsRun) {
 }

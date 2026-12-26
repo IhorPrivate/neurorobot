@@ -26,7 +26,7 @@ import ua.nure.neurorobot.worlds.sdk.WorldManifest;
 import ua.nure.neurorobot.worlds.sdk.WorldRuleViolationException;
 
 /**
- * The robotics pilot world, version 1.0.0, as fixed by {@code docs/contracts/robotics-world-v1.md}.
+ * The robotics pilot world, version 1.1.0, as fixed by {@code docs/contracts/robotics-world-v1.md}.
  * Immutable, thread-safe and deterministic; depends on the JDK and {@code worlds.sdk} only.
  */
 public final class RoboticsWorld implements WorldAdapter {
@@ -36,15 +36,24 @@ public final class RoboticsWorld implements WorldAdapter {
 
     private final WorldManifest manifest;
     private final List<GridMap> maps;
+    private final List<List<GridMap>> practiceMaps;
     private final List<Integer> minTicks;
 
-    /** Creates the world; computes the theoretical minimum of both levels once. */
+    /** Creates the world; computes the theoretical minimum of every level of the manifest once. */
     public RoboticsWorld() {
         this.manifest = RoboticsManifest.create();
-        GridMap one = RoboticsMaps.forStage(1);
-        GridMap two = RoboticsMaps.forStage(2);
-        this.maps = List.of(one, two);
-        this.minTicks = List.of(ShortestPath.minTicks(one), ShortestPath.minTicks(two));
+        List<GridMap> scored = new ArrayList<>();
+        List<List<GridMap>> practice = new ArrayList<>();
+        List<Integer> minima = new ArrayList<>();
+        for (LevelDefinition level : manifest.levels()) {
+            GridMap map = RoboticsMaps.forStage(level.stageNo());
+            scored.add(map);
+            practice.add(RoboticsMaps.practiceMaps(level.stageNo()));
+            minima.add(ShortestPath.minTicks(map));
+        }
+        this.maps = List.copyOf(scored);
+        this.practiceMaps = List.copyOf(practice);
+        this.minTicks = List.copyOf(minima);
     }
 
     private GridMap map(int stage) {
@@ -52,6 +61,36 @@ public final class RoboticsWorld implements WorldAdapter {
             throw new IllegalArgumentException("unknown stage: " + stage);
         }
         return maps.get(stage - 1);
+    }
+
+    /**
+     * The map a state is on.
+     *
+     * @param mapNo 0 for the scored map of the stage, 1 or more for its practice map of that number
+     * @throws IllegalArgumentException for an unknown stage or a map number the stage does not have
+     */
+    private GridMap map(int stage, int mapNo) {
+        GridMap scored = map(stage);
+        if (mapNo == 0) {
+            return scored;
+        }
+        List<GridMap> practice = practiceMaps.get(stage - 1);
+        if (mapNo < 0 || mapNo > practice.size()) {
+            throw new IllegalArgumentException("unknown map " + mapNo + " of stage " + stage);
+        }
+        return practice.get(mapNo - 1);
+    }
+
+    /**
+     * The map of a state; a scored run never uses a practice map.
+     *
+     * @throws IllegalArgumentException for a SCORED state on a practice map, an unknown stage or an unknown map number
+     */
+    private GridMap mapOf(GridState s) {
+        if (s.mode() == RunMode.SCORED && s.map() != 0) {
+            throw new IllegalArgumentException("scored state of stage " + s.stage() + " on practice map " + s.map());
+        }
+        return map(s.stage(), s.map());
     }
 
     private LevelDefinition level(int stage) {
@@ -69,9 +108,10 @@ public final class RoboticsWorld implements WorldAdapter {
      * {@inheritDoc}
      *
      * <p>SCORED always starts at the level's start pose. TRAINING starts there too when {@code seed == 0}; any other
-     * seed draws a random free cell and heading from a generator seeded with it.
+     * seed draws a random free cell and heading from a generator seeded with it. On a stage with practice maps TRAINING
+     * never uses the scored map: seed 0 gives practice map 1, any other seed draws the practice map before the cell.
      *
-     * @throws IllegalArgumentException for a stage outside 1..2 or a seed outside 0..2^53-1
+     * @throws IllegalArgumentException for a stage the manifest does not have or a seed outside 0..2^53-1
      */
     @Override
     public EnvironmentState initialState(long seed, int stage, RunMode mode) {
@@ -79,20 +119,31 @@ public final class RoboticsWorld implements WorldAdapter {
         if (seed < 0 || seed > MAX_SEED) {
             throw new IllegalArgumentException("seed out of range: " + seed);
         }
+        int practiceCount = mode == RunMode.TRAINING ? practiceMaps.get(stage - 1).size() : 0;
+        int mapNo = 0;
+        if (practiceCount > 0) {
+            mapNo = 1;
+            map = map(stage, mapNo);
+        }
         Cell cell = map.start();
         Heading heading = map.startHeading();
         if (mode == RunMode.TRAINING && seed != 0) {
             RandomGenerator rng = RandomGeneratorFactory.of("L64X128MixRandom").create(seed);
+            if (practiceCount > 0) {
+                mapNo = 1 + rng.nextInt(practiceCount);
+                map = map(stage, mapNo);
+            }
             List<Cell> cells = map.freeStartCells();
             cell = cells.get(rng.nextInt(cells.size()));
             heading = Heading.values()[rng.nextInt(4)];
         }
         GridState probe = new GridState(
                 stage, mode, cell.x(), cell.y(), heading, List.of(), List.of(cell.index(map.width())), 0, 0, 0,
-                List.of());
+                List.of(), mapNo);
         List<Integer> seen = mode == RunMode.SCORED ? List.of(probe.code(map)) : List.of();
         GridState state = new GridState(
-                stage, mode, cell.x(), cell.y(), heading, List.of(), List.of(cell.index(map.width())), 0, 0, 0, seen);
+                stage, mode, cell.x(), cell.y(), heading, List.of(), List.of(cell.index(map.width())), 0, 0, 0, seen,
+                mapNo);
         return new EnvironmentState(0, false, state.toData());
     }
 
@@ -102,7 +153,9 @@ public final class RoboticsWorld implements WorldAdapter {
         GridState s = GridState.fromData(state.data());
         List<String> keys = new ArrayList<>();
         manifest.observations().forEach(o -> keys.add(o.key()));
-        return new Observation(List.copyOf(keys), Sensors.read(map(s.stage()), s));
+        return new Observation(
+                List.copyOf(keys),
+                Sensors.read(mapOf(s), s, RoboticsMaps.goalSensorRange(s.stage())));
     }
 
     /** {@inheritDoc} */
@@ -117,8 +170,8 @@ public final class RoboticsWorld implements WorldAdapter {
     /** {@inheritDoc} */
     @Override
     public StepResult step(EnvironmentState state, String actionKey) {
-        int stage = GridState.fromData(state.data()).stage();
-        return StepEngine.step(map(stage), level(stage), manifest.rewardPolicy(), state, actionKey);
+        GridState s = GridState.fromData(state.data());
+        return StepEngine.step(mapOf(s), level(s.stage()), manifest.rewardPolicy(), state, actionKey);
     }
 
     /**
@@ -126,7 +179,7 @@ public final class RoboticsWorld implements WorldAdapter {
      *
      * <p>Every session and attempt of a level gets the level's challenge seed.
      *
-     * @throws IllegalArgumentException for a stage outside 1..2 or an attempt number outside 1..3
+     * @throws IllegalArgumentException for a stage the manifest does not have or an attempt number outside 1..3
      */
     @Override
     public long createChallengeSeed(long sessionSeed, int stage, int attemptNo) {
@@ -192,10 +245,30 @@ public final class RoboticsWorld implements WorldAdapter {
         return minTicks.get(stage - 1);
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     *
+     * <p>A level with a goal-sensor range adds {@code goalSensorRange}; a level with practice maps adds
+     * {@code practiceScenes}, the scenes of those maps in order.
+     */
     @Override
     public Map<String, Object> scene(long seed, int stage) {
-        GridMap map = map(stage);
+        Map<String, Object> scene = sceneOf(map(stage));
+        int range = RoboticsMaps.goalSensorRange(stage);
+        if (range > 0) {
+            scene.put("goalSensorRange", range);
+        }
+        List<GridMap> practice = practiceMaps.get(stage - 1);
+        if (!practice.isEmpty()) {
+            List<Map<String, Object>> practiceScenes = new ArrayList<>();
+            practice.forEach(p -> practiceScenes.add(Collections.unmodifiableMap(sceneOf(p))));
+            scene.put("practiceScenes", List.copyOf(practiceScenes));
+        }
+        return Collections.unmodifiableMap(scene);
+    }
+
+    /** The eight scene keys of one map, in a mutable map. */
+    private static Map<String, Object> sceneOf(GridMap map) {
         Map<String, Object> scene = new LinkedHashMap<>();
         scene.put("width", map.width());
         scene.put("height", map.height());
@@ -217,7 +290,7 @@ public final class RoboticsWorld implements WorldAdapter {
             bonuses.add(Collections.unmodifiableMap(bonus));
         }
         scene.put("bonuses", List.copyOf(bonuses));
-        return Collections.unmodifiableMap(scene);
+        return scene;
     }
 
     private static Map<String, Object> cell(Cell cell) {
@@ -233,7 +306,11 @@ public final class RoboticsWorld implements WorldAdapter {
         return List.copyOf(list);
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The goal-sensor range and the practice maps of a level are part of the digest when the level has them.
+     */
     @Override
     public String environmentDigest(long seed, int stage) {
         GridMap map = map(stage);
@@ -241,6 +318,16 @@ public final class RoboticsWorld implements WorldAdapter {
         String canonical = "robotics|" + manifest.version() + "|" + stage + "|" + variant + "|"
                 + String.join("/", map.rows()) + "|" + map.startHeading().name() + "|"
                 + level(stage).tickLimit() + "|" + RULES;
+        int range = RoboticsMaps.goalSensorRange(stage);
+        if (range > 0) {
+            canonical += "|range-" + range;
+        }
+        List<GridMap> practice = practiceMaps.get(stage - 1);
+        if (!practice.isEmpty()) {
+            List<String> practiceRows = new ArrayList<>();
+            practice.forEach(p -> practiceRows.add(String.join("/", p.rows())));
+            canonical += "|practice-" + String.join("~", practiceRows);
+        }
         try {
             byte[] hash = MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(hash);

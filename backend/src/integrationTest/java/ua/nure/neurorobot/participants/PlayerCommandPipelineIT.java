@@ -122,6 +122,20 @@ class PlayerCommandPipelineIT extends AbstractParticipantsIT {
     }
 
     @Test
+    @DisplayName("I08 stage completion with stage 6 is 400 VALIDATION_FAILED and leaves no receipt")
+    void i08_completeStageAboveTheBound() throws Exception {
+        // red when StageCompleteRequest.stage allows 6: the service answers instead of the validation
+        SessionFixture session = newSession();
+        Joined joined = join(session, "Robo");
+
+        HttpResponse<String> response = post(COMPLETE, completeBody(UUID.randomUUID(), 0, 6), joined.token());
+
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(400);
+        assertThat(problemCode(response)).isEqualTo("VALIDATION_FAILED");
+        assertThat(receipts(joined.participantId())).isEqualTo(0);
+    }
+
+    @Test
     @DisplayName("I15 two mutate calls for one participant in one transaction add one to the state version")
     void i15_mutateTwiceInOneTransaction_addsOne() throws Exception {
         // red when the version is bumped on every call: the version grows by 2

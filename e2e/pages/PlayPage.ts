@@ -5,7 +5,7 @@ import { withLang, type Lang } from '../support/language';
 /** The names of the tabs and levels, by their Ukrainian name, and the header texts, in English (`uiTexts`, `playerTexts` of the dictionaries). */
 const EN = {
   tabs: { Карта: 'Map', Мозок: 'Brain', Історія: 'History' },
-  levels: { Архітектор: 'Architect', Тренер: 'Trainer' },
+  levels: { Архітектор: 'Architect', Тренер: 'Trainer', Навігатор: 'Navigator', Слідопит: 'Pathfinder', Мандрівник: 'Traveller' },
   level: 'Level: ',
   attempts: 'Scored runs',
   balance: 'Development points',
@@ -16,7 +16,7 @@ const EN = {
 } as const;
 
 /**
- * The pupil's play page `/player/play`: lobby, the two levels, waiting and final views. Locators and
+ * The pupil's play page `/player/play`: lobby, the five levels, waiting and final views. Locators and
  * intents only; texts are copied from frontend/src/constants (playerTexts, architectTexts, trainerTexts, networkTexts).
  */
 export class PlayPage {
@@ -53,8 +53,8 @@ export class PlayPage {
     return this.page.getByText(alias, { exact: true });
   }
 
-  /** The level line «Рівень: Архітектор» or «Рівень: Тренер». */
-  level(title: 'Архітектор' | 'Тренер'): Locator {
+  /** The level line, for example «Рівень: Архітектор». */
+  level(title: keyof typeof EN.levels): Locator {
     return this.lang === 'en' ? this.page.getByText(`${EN.level}${EN.levels[title]}`) : this.page.getByText(`Рівень: ${title}`);
   }
 
@@ -178,6 +178,45 @@ export class PlayPage {
   rules(): Locator {
     this.ukOnly('rules');
     return this.page.getByText('Нарахування балів');
+  }
+
+  // ---- levels 3 to 5 and the final view -------------------------------------------------------
+
+  /** The one idea of the level above the map (levels 3 to 5). */
+  levelHint(): Locator {
+    return this.page.getByTestId('level-hint');
+  }
+
+  /** The switcher between the maps of level 5. */
+  mapSwitcher(): Locator {
+    return this.page.getByTestId('map-switcher');
+  }
+
+  /** One button of the switcher («Залікова», «Навчальна 1», «Навчальна 2»); the shown map's button has `aria-pressed="true"`. */
+  mapChoice(label: string): Locator {
+    return this.mapSwitcher().getByRole('button', { name: label, exact: true });
+  }
+
+  /** The note of a practice map. */
+  mapNote(): Locator {
+    return this.page.getByTestId('map-note');
+  }
+
+  /** The zone of the goal sensors drawn on a map (level 4). */
+  goalZone(): Locator {
+    return this.page.locator('[data-zone="goal-sensors"]');
+  }
+
+  /** The headings «{level}: результат» of the final view, one per level run. */
+  finalStages(): Locator {
+    this.ukOnly('finalStages');
+    return this.page.getByRole('heading', { level: 3, name: /: результат$/ });
+  }
+
+  /** The badge «Загальний результат» with its value. */
+  finalOverall(): Locator {
+    this.ukOnly('finalOverall');
+    return this.page.getByText('Загальний результат', { exact: true }).locator('..');
   }
 
   // ---- architecture (level 1, tab «Мозок») -----------------------------------------------------
