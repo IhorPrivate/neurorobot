@@ -6,8 +6,8 @@ import { useAttemptHistoryView } from '@/hooks/useAttemptHistory';
 
 import styles from './AttemptHistoryList.module.scss';
 
-/** Own scored attempts of one stage, or of both; each links to its replay. */
-export function AttemptHistoryList({ stage }: { stage?: 1 | 2 }): ReactElement {
+/** Own scored attempts of one stage, or of all; each links to its replay. */
+export function AttemptHistoryList({ stage }: { stage?: number }): ReactElement {
   const view = useAttemptHistoryView(stage);
   return (
     <section className={styles.list} aria-labelledby="attempt-history-title">

@@ -62,7 +62,7 @@ export interface SessionFinishedData {
 /** participant.status */
 export interface ParticipantStatusData {
   participant: ParticipantDto;
-  /** The participant's current stage, 0..3. */
+  /** The participant's current stage, 0..6. */
   stage: number;
   stages: StageProgressDto[];
   change: 'JOINED' | 'RECOVERED' | 'READY' | 'NOT_READY' | 'WAITING' | 'ONLINE' | 'OFFLINE';

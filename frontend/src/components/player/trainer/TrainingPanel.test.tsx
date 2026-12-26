@@ -5,6 +5,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PROBLEM_TEXTS } from '@/constants/playerTexts';
+import { WORLD_TEXTS } from '@/constants/texts/uk/worldTexts';
 import { STRATEGY_NAMES, TRAINER_TEXTS, TRAINING_STATUS_TEXTS } from '@/constants/trainerTexts';
 import { UI_TEXTS } from '@/constants/uiTexts';
 import { ConnectionProvider, type ConnectionContextValue } from '@/context/ConnectionContext';
@@ -25,8 +26,11 @@ import {
   aTrainingJob,
   renderWithPlayer,
 } from '@/test/playerBuilders';
+import { aLevelsSnapshot } from '@/test/levelsFixtures';
 import { aDiff, anEvent } from '@/test/uiKitBuilders';
 import type { PlayerSnapshot, ShopCatalogueResponse, TrainingSummaryDto } from '@/types';
+
+import { localizeShopItems } from '@/utils/worldTexts';
 
 import { TrainingPanel } from './TrainingPanel';
 
@@ -341,5 +345,25 @@ describe('TrainingPanel', () => {
 
     expect(await screen.findByText(TRAINER_TEXTS.TRAINING.NOT_COMPARABLE)).toBeVisible();
     expect(screen.queryByText(TRAINER_TEXTS.TRAINING.NOTHING_CHANGED)).not.toBeInTheDocument();
+  });
+
+  // Red when `localizeShopItems` leaves a free item untranslated, or the free pack is not chosen first.
+  it('X05 at level 3 the free starter pack is chosen under its Ukrainian title; a PACK_LIMIT_REACHED refusal shows its text', async () => {
+    const user = userEvent.setup();
+    const starter = aShopItem({ key: 'train.starter', kind: 'TRAINING_PACK', title: 'Starter training', description: '60 free training episodes', price: 0, episodes: 60, stages: [3, 4, 5], observationKey: null, maxPurchasesPerStage: 1 });
+    // the service is mocked, so it translates the server's catalogue the way the real one does
+    vi.mocked(getShopCatalogue).mockImplementation(() => Promise.resolve(localizeShopItems({ stage: 3, walletBalance: 100, items: [BIG, starter] })));
+    vi.mocked(startTraining).mockRejectedValue(aProblem(422, 'PACK_LIMIT_REACHED'));
+    renderWithPlayer(<TrainingPanel />, { snapshot: aLevelsSnapshot(3) });
+
+    const title = WORLD_TEXTS.robotics?.items['train.starter']?.title ?? '';
+    expect(title).not.toBe('');
+    await screen.findByText(new RegExp(title));
+    expect(radio(new RegExp(title))).toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: START }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(PROBLEM_TEXTS.PACK_LIMIT_REACHED);
+    expect(startTraining).toHaveBeenCalledWith(expect.objectContaining({ packKey: 'train.starter' }));
   });
 });

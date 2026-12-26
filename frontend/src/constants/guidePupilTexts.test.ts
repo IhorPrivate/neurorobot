@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { LEVELS } from '@/test/worldContract';
+
 import { GUIDE_PUPIL_TEXTS } from './guidePupilTexts';
 import * as enArchitect from './texts/en/architectTexts';
 import * as enGuide from './texts/en/guideTexts';
@@ -48,8 +50,6 @@ function quotedTerms(language: 'uk' | 'en'): Array<[SlideId, string]> {
   const currency = language === 'uk' ? ukPlayer.CURRENCY : enPlayer.CURRENCY;
   const demo = language === 'uk' ? (ukWorld.WORLD_TEXTS.robotics?.items['train.demo']?.title ?? '') : 'Demo training';
   return [
-    ['goal', stages[1]],
-    ['goal', stages[2]],
     ['architect', stages[1]],
     ['architect', demo],
     ['architect', tabs.brain],
@@ -112,6 +112,19 @@ describe('GUIDE_PUPIL_TEXTS', () => {
     } finally {
       vi.doUnmock('@/utils/language');
       vi.resetModules();
+    }
+  });
+
+  // Red when the first point of slide `goal` lists the two levels again ("Levels: “Architect” and “Trainer”"), or loses the number of levels or the word for level.
+  it('G02 the first point of the pupil\'s goal slide names the number of levels of the contract and no list of two, in uk and en', () => {
+    for (const [language, dictionary, word, second] of [
+      ['uk', uk.GUIDE_PUPIL_TEXTS, 'рівн', ukPlayer.STAGE_TITLES[2]],
+      ['en', en.GUIDE_PUPIL_TEXTS, 'level', enPlayer.STAGE_TITLES[2]],
+    ] as const) {
+      const point = dictionary.SLIDES.goal.POINTS[0];
+      expect(point, language).toContain(String(LEVELS.length));
+      expect(point.toLowerCase(), language).toContain(word);
+      expect(point, language).not.toContain(second);
     }
   });
 });

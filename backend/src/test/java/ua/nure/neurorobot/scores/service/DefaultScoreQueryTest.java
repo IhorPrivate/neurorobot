@@ -6,6 +6,8 @@ import static org.mockito.Mockito.when;
 import static ua.nure.neurorobot.scores.service.ScoresTestData.NOW;
 import static ua.nure.neurorobot.scores.service.ScoresTestData.d;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,8 +18,12 @@ import ua.nure.neurorobot.participants.service.ParticipantDirectory;
 import ua.nure.neurorobot.scores.dto.FinalStandingDto;
 import ua.nure.neurorobot.scores.dto.PlayerScoresDto;
 import ua.nure.neurorobot.scores.dto.StageScoreDto;
+import ua.nure.neurorobot.scores.model.BestStageScore;
 import ua.nure.neurorobot.scores.repository.BestStageScoreRepository;
+import ua.nure.neurorobot.sessions.dto.SessionStatus;
 import ua.nure.neurorobot.sessions.service.SessionLeaderboardStore;
+import ua.nure.neurorobot.sessions.service.SessionQuery;
+import ua.nure.neurorobot.sessions.service.SessionState;
 
 /** Rows T18 and T19: the scores of one pupil for the other modules. */
 class DefaultScoreQueryTest {
@@ -26,7 +32,8 @@ class DefaultScoreQueryTest {
     private final ParticipantDirectory directory = mock(ParticipantDirectory.class);
     private final SessionLeaderboardStore store = mock(SessionLeaderboardStore.class);
     private final JsonMapper json = JsonMapper.builder().build();
-    private final DefaultScoreQuery query = new DefaultScoreQuery(bests, directory, store, json);
+    private final SessionQuery sessions = mock(SessionQuery.class);
+    private final DefaultScoreQuery query = new DefaultScoreQuery(bests, directory, store, json, sessions);
 
     private final UUID sessionId = UUID.randomUUID();
     private final UUID participantId = UUID.randomUUID();
@@ -38,6 +45,7 @@ class DefaultScoreQueryTest {
                 ScoresTestData.row(participantId, 1, attempt1, 2, "90.000", "70.000", "80.000", 14, NOW),
                 ScoresTestData.row(participantId, 2, attempt2, 1, "60.000", "50.000", "55.001", 30, NOW)));
         when(directory.sessionIdOf(participantId)).thenReturn(sessionId);
+        when(sessions.state(sessionId)).thenReturn(new SessionState(SessionStatus.ACTIVE, 2, false, 1));
     }
 
     @Test
@@ -55,7 +63,7 @@ class DefaultScoreQueryTest {
     }
 
     @Test
-    @DisplayName("T19 playerScores: stages and overall; finalStanding null without a stored table; with one the count and the own places, null in a nomination without the pupil")
+    @DisplayName("T19 B12 playerScores: stages and overall; finalStanding null without a stored table; with one the count and the own places, null in a nomination without the pupil")
     void playerScores_stagesOverallAndFinalStanding() {
         // red when the standing is computed from a live table (it would not be null before the finish)
         ownRows();
@@ -88,5 +96,33 @@ class DefaultScoreQueryTest {
                 List.of(ScoresTestData.overallRow(1, other, "Bo", 3, "90.000")), List.of(), List.of()));
         when(store.finalLeaderboard(sessionId)).thenReturn(Optional.of(withoutPupil));
         assertThat(query.playerScores(participantId).finalStanding()).as("a pupil who is not in the frozen table").isNull();
+    }
+
+    /** The own overall score in a session of the given status and stage. */
+    private BigDecimal overallAt(SessionStatus status, int stage) {
+        when(sessions.state(sessionId)).thenReturn(new SessionState(status, stage, false, 1));
+        return query.playerScores(participantId).overallScore();
+    }
+
+    // red when: the pupil is ranked with the constant 2 as the levels run
+    @Test
+    @DisplayName("B13 T19b the own overall score uses the levels run of the session")
+    void B13_playerScores_overallUsesTheLevelsRun() {
+        when(directory.sessionIdOf(participantId)).thenReturn(sessionId);
+        when(bests.findByIdParticipantIdOrderByIdStageNoAsc(participantId)).thenReturn(List.of(
+                ScoresTestData.row(participantId, 1, attempt1, 1, "80.000", "80.000", "80.000", 14, NOW)));
+
+        assertThat(overallAt(SessionStatus.ACTIVE, 1)).isEqualTo(d("80.000"));
+        assertThat(overallAt(SessionStatus.FINISHED, 2)).isEqualTo(d("80.000"));
+        assertThat(overallAt(SessionStatus.ACTIVE, 2)).isEqualTo(d("40.000"));
+        assertThat(overallAt(SessionStatus.LOBBY, 0)).isEqualTo(d("0.000"));
+
+        List<BestStageScore> five = new ArrayList<>();
+        String[] values = {"100.000", "90.000", "80.000", "70.000", "60.000"};
+        for (int i = 0; i < values.length; i++) {
+            five.add(ScoresTestData.row(participantId, i + 1, UUID.randomUUID(), 1, values[i], values[i], values[i], 14, NOW));
+        }
+        when(bests.findByIdParticipantIdOrderByIdStageNoAsc(participantId)).thenReturn(five);
+        assertThat(overallAt(SessionStatus.FINISHED, 6)).isEqualTo(d("80.000"));
     }
 }

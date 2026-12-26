@@ -13,7 +13,7 @@ class SessionLifecycleIT extends SessionItSupport {
 
     /** Create, start, pause with a message, resume, unlock 2, finish: the answer of every step. */
     private List<Json> lifecycle() throws Exception {
-        HttpResponse<String> created = adminPost(SESSIONS, createBody(UUID.randomUUID(), "robotics", "1.0.0"));
+        HttpResponse<String> created = adminPost(SESSIONS, createBody(UUID.randomUUID(), "robotics", "1.1.0"));
         assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
         Json session = json(created.body()).get("session");
         UUID id = UUID.fromString(session.get("id").text());
@@ -30,7 +30,7 @@ class SessionLifecycleIT extends SessionItSupport {
     // or one of the six control rows is missing
     @Test
     void I01_lifecycle_createStartPauseResumeUnlockFinish_statusesStagesVersionsAndSixControlRows() throws Exception {
-        HttpResponse<String> created = adminPost(SESSIONS, createBody(UUID.randomUUID(), "robotics", "1.0.0"));
+        HttpResponse<String> created = adminPost(SESSIONS, createBody(UUID.randomUUID(), "robotics", "1.1.0"));
         assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
         Json body = json(created.body());
         Json lobby = body.get("session");
@@ -96,5 +96,30 @@ class SessionLifecycleIT extends SessionItSupport {
                 "SELECT actor FROM game_events WHERE session_id = ? AND (event_type LIKE 'session\\_%' OR event_type LIKE 'stage%') ORDER BY id",
                 String.class, id);
         assertThat(actors).hasSize(6).containsOnly("ADMIN");
+    }
+
+    // red when: UNLOCK stores the constant 2, or the last level of the manifest is not the bound of the unlock
+    @Test
+    void I03_C03_realWorld_unlockUpToTheLastLevel_thenFinish() throws Exception {
+        Created session = newSession();
+        UUID id = session.id();
+        String unlockPath = SESSIONS + "/" + id + "/unlock";
+        run(id, "start", versionInDb(id));
+        for (int level = 2; level <= 5; level++) {
+            Json unlocked = ok(adminPost(unlockPath, unlockBody(UUID.randomUUID(), versionInDb(id), level)));
+            assertThat(unlocked.get("stage").number()).isEqualTo(level);
+        }
+
+        Json aboveTheBound = problem(adminPost(unlockPath, unlockBody(UUID.randomUUID(), versionInDb(id), 6)), 400,
+                "VALIDATION_FAILED");
+        assertThat(aboveTheBound.get("errors").items()).extracting(error -> error.get("field").text()).contains("stage");
+        problem(adminPost(unlockPath, unlockBody(UUID.randomUUID(), versionInDb(id), 5)), 409, "ILLEGAL_TRANSITION");
+
+        Json finished = run(id, "finish", versionInDb(id));
+
+        assertThat(finished.get("stage").number()).isEqualTo(6);
+        assertThat(journalTypes(id).stream().filter(t -> t.startsWith("session_") || t.startsWith("stage")).toList())
+                .containsExactly("session_created", "session_started", "stage1_completed", "stage2_completed",
+                        "stage3_completed", "stage4_completed", "session_finished");
     }
 }

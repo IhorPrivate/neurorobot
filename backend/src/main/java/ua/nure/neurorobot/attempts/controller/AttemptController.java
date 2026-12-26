@@ -84,7 +84,7 @@ public class AttemptController {
     @GetMapping("/player/attempts")
     public ResponseEntity<AttemptListResponse> listAttempts(
             @Parameter(hidden = true) @AuthenticationPrincipal ParticipantPrincipal participant,
-            @Parameter(description = "Only attempts of this stage.") @RequestParam(name = "stage", required = false) @Min(1L) @Max(2L) Integer stage) {
+            @Parameter(description = "Only attempts of this stage.") @RequestParam(name = "stage", required = false) @Min(1L) @Max(5L) Integer stage) {
         return ResponseEntity.status(200).body(attemptService.listAttempts(participant.participantId(), stage));
     }
 

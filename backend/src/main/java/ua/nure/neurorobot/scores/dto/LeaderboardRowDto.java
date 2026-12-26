@@ -44,15 +44,15 @@ public record LeaderboardRowDto(
         @NotNull @Valid
         AvatarDto avatar,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Min(0L) @Max(3L)
+        @NotNull @Min(0L) @Max(6L)
         Integer currentStage,
         @Schema(description = "Stages with a successful attempt.", requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Min(0L) @Max(2L)
+        @NotNull @Min(0L) @Max(5L)
         Integer completedStages,
         @Schema(description = "Rating value, rounded half-up to 3 decimals.", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @DecimalMin("0") @DecimalMax("100")
         BigDecimal overallScore,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Size(max = 2)
+        @NotNull @Size(max = 5)
         List<@Valid StageScoreDto> stageScores) {
 }

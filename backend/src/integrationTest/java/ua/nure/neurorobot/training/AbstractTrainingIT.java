@@ -120,7 +120,7 @@ public abstract class AbstractTrainingIT extends TrainingItSupport {
         UUID inputModel = (UUID) row.get("input_model_id");
         long seed = ((Number) row.get("seed")).longValue();
         TrainingStrategy strategy = TrainingStrategy.valueOf((String) row.get("strategy"));
-        WorldAdapter world = worlds.get("robotics", "1.0.0");
+        WorldAdapter world = worlds.get("robotics", "1.1.0");
         StrategyProfile profile = JobConfigs.strategy(world.manifest(), strategy);
         ModelSnapshot input = models.snapshot(player.id(), inputModel);
         List<EpisodeSummary> summaries = new ArrayList<>();

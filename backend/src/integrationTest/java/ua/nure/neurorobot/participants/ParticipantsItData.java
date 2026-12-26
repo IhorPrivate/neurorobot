@@ -22,7 +22,7 @@ public final class ParticipantsItData {
     public static final String WORLD_KEY = "robotics";
 
     /** Version of that world. */
-    public static final String WORLD_VERSION = "1.0.0";
+    public static final String WORLD_VERSION = "1.1.0";
 
     /** Title of the world in the lookup answer. */
     public static final String WORLD_TITLE = "Robotics";

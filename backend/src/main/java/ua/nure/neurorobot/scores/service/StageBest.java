@@ -7,7 +7,7 @@ import java.util.UUID;
 /**
  * The best successful attempt of one pupil in one stage, as the rules see it.
  *
- * @param stageNo        stage number, 1 or 2
+ * @param stageNo        stage number, from 1
  * @param attemptId      id of the attempt that holds the best
  * @param attemptNo      number of that attempt within the stage
  * @param quality        quality of the attempt

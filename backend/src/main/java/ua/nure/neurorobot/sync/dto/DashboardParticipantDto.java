@@ -38,10 +38,10 @@ public record DashboardParticipantDto(
         @NotNull @Valid
         ParticipantDto participant,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Min(0L) @Max(3L)
+        @NotNull @Min(0L) @Max(6L)
         Integer stage,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Size(min = 2, max = 2)
+        @NotNull @Size(min = 2, max = 5)
         List<@Valid StageProgressDto> stages,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @Min(0L) @Max(1000000L)
@@ -62,7 +62,7 @@ public record DashboardParticipantDto(
         @Schema(description = "Strategy of the participant's latest training job.", requiredMode = Schema.RequiredMode.REQUIRED, nullable = true)
         TrainingStrategy lastStrategy,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Size(max = 2)
+        @NotNull @Size(max = 5)
         List<@Valid StageScoreDto> stageScores,
         @Schema(description = "Rating value, rounded half-up to 3 decimals.", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @DecimalMin("0") @DecimalMax("100")

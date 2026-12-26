@@ -18,7 +18,6 @@ import ua.nure.neurorobot.worlds.service.WorldRegistry;
 class WalletCatalogue {
 
     private static final int FIRST_SHOP_STAGE = 1;
-    private static final int LAST_SHOP_STAGE = 2;
 
     private final WorldRegistry worldRegistry;
     private final WorldConfigService worldConfig;
@@ -57,7 +56,7 @@ class WalletCatalogue {
      *
      * @param worldKey     world key
      * @param worldVersion world version
-     * @param stage        stage number; outside 1..2 nothing is sold
+     * @param stage        stage number; outside the levels of the world nothing is sold
      * @param key          item key
      * @return the item, or empty
      */
@@ -70,8 +69,8 @@ class WalletCatalogue {
      *
      * @param worldKey     world key
      * @param worldVersion world version
-     * @param stage        stage number; outside 1..2 nothing is sold
-     * @return the keys, empty outside stages 1..2
+     * @param stage        stage number; outside the levels of the world nothing is sold
+     * @return the keys, empty outside the levels of the world
      */
     Set<String> soldKeysAt(String worldKey, String worldVersion, int stage) {
         return allowedAt(worldKey, worldVersion, stage).stream().map(UpgradeDefinition::key).collect(Collectors.toSet());
@@ -88,7 +87,7 @@ class WalletCatalogue {
     }
 
     private List<UpgradeDefinition> allowedAt(String worldKey, String worldVersion, int stage) {
-        if (stage < FIRST_SHOP_STAGE || stage > LAST_SHOP_STAGE) {
+        if (stage < FIRST_SHOP_STAGE || stage > worldConfig.worldSummary(worldKey, worldVersion).levels().size()) {
             return List.of();
         }
         return worldConfig.getAllowedUpgrades(worldKey, worldVersion, stage);

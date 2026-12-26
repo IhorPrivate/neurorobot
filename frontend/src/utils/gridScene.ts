@@ -24,6 +24,19 @@ function readCells(x: unknown, width: number, height: number): GridCell[] | null
   return cells;
 }
 
+/** Reads the practice maps of a scene, each with the eight keys of a map only; null when any of them is not a scene. */
+function readPracticeScenes(x: unknown): GridScene[] | null {
+  if (!Array.isArray(x)) return null;
+  const scenes: GridScene[] = [];
+  for (const item of x as unknown[]) {
+    const scene = parseGridScene(item);
+    if (scene === null) return null;
+    const { width, height, rows, start, goal, walls, hazards, bonuses } = scene;
+    scenes.push({ width, height, rows, start, goal, walls, hazards, bonuses });
+  }
+  return scenes;
+}
+
 /**
  * Validates the open `scene` object of a level or replay as a `GridScene` (robotics-world-v1.md 16).
  *
@@ -58,7 +71,23 @@ export function parseGridScene(x: unknown): GridScene | null {
     bonuses.push({ id: item.id, ...cell });
   }
 
-  return { width, height, rows: rowTexts, start: { ...start, heading: startRecord.heading }, goal, walls, hazards, bonuses };
+  const { goalSensorRange } = x;
+  if (goalSensorRange !== undefined && !isCount(goalSensorRange)) return null;
+  const practiceScenes = x.practiceScenes === undefined ? undefined : readPracticeScenes(x.practiceScenes);
+  if (practiceScenes === null) return null;
+
+  return {
+    width,
+    height,
+    rows: rowTexts,
+    start: { ...start, heading: startRecord.heading },
+    goal,
+    walls,
+    hazards,
+    bonuses,
+    ...(goalSensorRange === undefined ? {} : { goalSensorRange }),
+    ...(practiceScenes === undefined ? {} : { practiceScenes }),
+  };
 }
 
 /**
@@ -69,7 +98,7 @@ export function parseGridScene(x: unknown): GridScene | null {
  */
 export function parseGridState(x: unknown): GridState | null {
   if (!isRecord(x)) return null;
-  const { mode, heading, collectedBonusIds, visited, seen } = x;
+  const { mode, heading, collectedBonusIds, visited, seen, map } = x;
   if (mode !== 'TRAINING' && mode !== 'SCORED') return null;
   if (!isCount(x.x) || !isCount(x.y) || !isHeading(heading)) return null;
   if (!isCount(x.collisions) || !isCount(x.dangerousDecisions) || !isCount(x.otherMistakes)) return null;
@@ -78,6 +107,7 @@ export function parseGridState(x: unknown): GridState | null {
   }
   if (!Array.isArray(visited) || !(visited as unknown[]).every(isCount)) return null;
   if (!Array.isArray(seen) || !(seen as unknown[]).every(isCount)) return null;
+  if (map !== undefined && !isCount(map)) return null;
   return {
     mode,
     x: x.x,
@@ -89,6 +119,7 @@ export function parseGridState(x: unknown): GridState | null {
     dangerousDecisions: x.dangerousDecisions,
     otherMistakes: x.otherMistakes,
     seen: seen as number[],
+    ...(map === undefined ? {} : { map }),
   };
 }
 
@@ -166,4 +197,21 @@ export function aheadCell(x: number, y: number, heading: Heading): GridCell {
     case 'W':
       return { x: x - 1, y };
   }
+}
+
+/**
+ * SVG path of the cells where the goal sensors work: those within `goalSensorRange` (Manhattan) of the goal, walls included.
+ *
+ * @param scene - the scene of the drawn map
+ * @param cell - side of one cell in SVG units
+ * @returns one square per cell, rows top to bottom; empty when the scene has no range
+ */
+export function zonePath(scene: GridScene, cell: number): string {
+  const { width, height, goal, goalSensorRange } = scene;
+  if (goalSensorRange === undefined) return '';
+  const side = String(cell);
+  return Array.from({ length: width * height }, (_, index) => cellOf(index, width))
+    .filter(({ x, y }) => Math.abs(x - goal.x) + Math.abs(y - goal.y) <= goalSensorRange)
+    .map(({ x, y }) => `M${String(x * cell)} ${String(y * cell)}h${side}v${side}h-${side}z`)
+    .join('');
 }

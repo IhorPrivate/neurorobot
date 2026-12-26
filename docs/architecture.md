@@ -2,7 +2,7 @@
 
 Frozen together with `docs/contracts/openapi.yaml`, `docs/contracts/events.md`,
 `docs/contracts/robotics-world-v1.md` and
-`backend/src/main/resources/db/migration/V1__init.sql` and `V2__session_presentation.sql`. Later streams build against these six
+`backend/src/main/resources/db/migration/V1__init.sql`, `V2__session_presentation.sql` and `V3__levels.sql`. Later streams build against these seven
 files; a change to any of them is a change request to the abstract planner, not a local edit.
 
 Stack: Java 25, Spring Boot 4.1, Maven, PostgreSQL 18, Flyway, one modular monolith
@@ -274,6 +274,13 @@ package. They compile as written against the DTO records of section a.4.
 
 Plain Java, no Spring, no database, no JSON library. A world is trusted code compiled into the
 application; nothing here executes participant-supplied code.
+
+A manifest holds 2 to 5 levels (`ManifestValidator`), and every module reads the number of levels
+of a session's world from its manifest (for example `WorldConfigService.worldSummary(worldKey,
+worldVersion).levels().size()`), never from a literal. No record of this package changed for world
+version 1.1.0 of `robotics`: the range of its goal sensors and its practice maps are adapter data
+like its maps, covered by `environmentDigest` and shown through `scene`
+(`robotics-world-v1.md` sections 3, 4, 9 and 16).
 
 ```java
 package ua.nure.neurorobot.worlds.sdk;
@@ -1032,7 +1039,8 @@ public enum DenialReason {
  * The state the machine works on; a projection of {@code game_sessions}.
  *
  * @param status  LOBBY, ACTIVE, FINISHED or CANCELLED
- * @param stage   0 lobby, 1 and 2 levels, 3 final
+ * @param stage   0 lobby; ACTIVE: the open level, 1 to 5; FINISHED: the last level run plus one, 2 to 6;
+ *                CANCELLED: unchanged
  * @param paused  global pause; only possible while ACTIVE
  * @param version session version before the command
  */
@@ -1564,7 +1572,7 @@ public interface ParticipantDirectory {
     /** Ids of the participants of a session, for listeners of session events. */
     List<UUID> idsBySession(UUID sessionId);
 
-    /** Both stage rows of a participant. */
+    /** The stage rows of a participant, one per level. */
     List<StageProgressDto> stages(UUID participantId);
 
     /** Unlocked read of the state a handler would see; {@code nextStateVersion} equals {@code stateVersion}. */
@@ -2051,7 +2059,7 @@ publisher's transaction; "after commit" is `@TransactionalEventListener(AFTER_CO
 | `SessionPaused` | `sessions` | `attempts` after commit: ticker stops scheduling ticks of the session; `training` after commit: stop flag for the session's jobs, each stores a checkpoint and becomes `PAUSED` |
 | `SessionResumed` | `sessions` | `attempts` after commit: ticker resumes from `current_state`; `training` after commit: `PAUSED` jobs go back to `QUEUED` in their original order |
 | `StageUnlocked` | `sessions` | `attempts` in tx (10): `RUNNING` attempts of the closed stage become `ABORTED` (`STAGE_CLOSED`); `training` in tx (20): marks the session's unfinished jobs for finalisation (the worker finalises after the current episode: `COMPLETED` with the episodes done, or `CANCELLED` with a refund when none was done); `participants` in tx (30): closed stage `CLOSED`, opened stage `OPEN`, `current_stage`, status `PLAYING`; `scores` in tx (60): leaderboard publication |
-| `SessionFinished` | `sessions` | `attempts` in tx (10): abort (`SESSION_FINISHED`); `training` in tx (20): unfinished jobs `CANCELLED` (`SESSION_FINISHED`), no model is produced; `participants` in tx (30): open stages `CLOSED`, status `FINISHED`, `current_stage = 3`; `scores` in tx (60): `freezeFinal` |
+| `SessionFinished` | `sessions` | `attempts` in tx (10): abort (`SESSION_FINISHED`); `training` in tx (20): unfinished jobs `CANCELLED` (`SESSION_FINISHED`), no model is produced; `participants` in tx (30): open stages `CLOSED`, status `FINISHED`, `current_stage` = the closed stage + 1; `scores` in tx (60): `freezeFinal` |
 | `SessionCancelled` | `sessions` (command or expiry job) | as `SessionFinished`, without `freezeFinal`; `auth` after commit: `revokeSession` |
 | `ParticipantJoined` | `participants` | `models` in tx (40): INITIAL model with the level's default architecture and seeded weights, made current; `wallet` in tx (50): `START_BUDGET`, key `start`; `scores` in tx (60): leaderboard publication |
 | `ParticipantRecovered` | `participants` | `realtime` after commit: closes sockets of the participant (old token) |
@@ -2068,7 +2076,7 @@ this `event_type` (names of specification section 24.1) and actor:
 | Record | `event_type` | `actor` |
 |---|---|---|
 | `SessionCreated`, `SessionStarted`, `SessionPaused`, `SessionResumed`, `SessionFinished` | `session_created`, `session_started`, `session_paused`, `session_resumed`, `session_finished` | `ADMIN` |
-| `StageUnlocked` | `stage1_completed` when `closedStage = 1`, `stage2_completed` when 2 | `ADMIN` |
+| `StageUnlocked` | `stage<n>_completed`, n = the closed stage | `ADMIN` |
 | `SessionCancelled` | `session_cancelled` | `ADMIN`, or `SYSTEM` when `adminId` is null |
 | `ParticipantJoined`, `ParticipantRecovered` | `participant_joined`, `participant_reconnected` | `PLAYER` |
 | `ParticipantConnectionChanged` | `participant_online`, `participant_offline` | `SYSTEM` |
@@ -2092,24 +2100,45 @@ States are the combinations of `status`, `current_stage` and `paused` that
 | State | `status` | `current_stage` | `paused` |
 |---|---|---|---|
 | `LOBBY` | LOBBY | 0 | false |
-| `STAGE_1` | ACTIVE | 1 | false |
-| `STAGE_1_PAUSED` | ACTIVE | 1 | true |
-| `STAGE_2` | ACTIVE | 2 | false |
-| `STAGE_2_PAUSED` | ACTIVE | 2 | true |
-| `FINISHED` | FINISHED | 3 | false |
+| `STAGE_n`, n = 1..5 | ACTIVE | n | false |
+| `STAGE_n_PAUSED`, n = 1..5 | ACTIVE | n | true |
+| `FINISHED` | FINISHED | the level that was open + 1 (2..6) | false |
 | `CANCELLED` | CANCELLED | unchanged | false |
 
 Transitions. An empty cell is `409 ILLEGAL_TRANSITION`. Every legal transition adds one to
 `state_version`, writes one `session_control_events` row and publishes one event.
 
-| Command | `LOBBY` | `STAGE_1` | `STAGE_1_PAUSED` | `STAGE_2` | `STAGE_2_PAUSED` | `FINISHED`, `CANCELLED` |
-|---|---|---|---|---|---|---|
-| `START` | `STAGE_1` | | | | | |
-| `PAUSE` | | `STAGE_1_PAUSED` | | `STAGE_2_PAUSED` | | |
-| `RESUME` | | | `STAGE_1` | | `STAGE_2` | |
-| `UNLOCK` (stage 2) | | `STAGE_2` | `STAGE_2_PAUSED` | | | |
-| `FINISH` | | `FINISHED` | `FINISHED` | `FINISHED` | `FINISHED` | |
-| `CANCEL` | `CANCELLED` | `CANCELLED` | `CANCELLED` | `CANCELLED` | `CANCELLED` | |
+| Command | `LOBBY` | `STAGE_n` | `STAGE_n_PAUSED` | `FINISHED`, `CANCELLED` |
+|---|---|---|---|---|
+| `START` | `STAGE_1` | | | |
+| `PAUSE` | | `STAGE_n_PAUSED` | | |
+| `RESUME` | | | `STAGE_n` | |
+| `UNLOCK` (stage n + 1) | | `STAGE_(n+1)` | `STAGE_(n+1)_PAUSED` | |
+| `FINISH` | | `FINISHED`, stage n + 1 | `FINISHED`, stage n + 1 | |
+| `CANCEL` | `CANCELLED` | `CANCELLED` | `CANCELLED` | |
+
+`UNLOCK` exists for every n below the number of levels of the session's world (5 for `robotics`
+1.1.0, read from the manifest). At the last level, and for a requested stage that is not the
+current stage plus one, the command pipeline answers `409 ILLEGAL_TRANSITION`: it is the place that
+knows the world. There is no setting for the number of levels: the teacher opens the next level or
+finishes, at any level, paused or not.
+
+Levels run, `L`: the number the rating divides by (`robotics-world-v1.md` section 13). It is
+derived from `status` and `current_stage` and stored nowhere else: LOBBY 0; ACTIVE `current_stage`;
+FINISHED `current_stage - 1`; CANCELLED `current_stage`. One function per tier computes it:
+`sessions.service.SessionLevels.levelsRun(status, stage)` and `levelsRun(status, stage)` of
+`frontend/src/utils/sessionLevels.ts`. Whether a session is over is told by its status (FINISHED or
+CANCELLED), never by a stage number, and again by one function per tier:
+`sessions.service.SessionLevels.isOver(status)`, which `participants`, `wallet`, `scores` and the
+state machine call, and `isSessionOver(status)` of `frontend/src/utils/sessionLevels.ts`.
+
+Schema (`V3__levels.sql`): `current_stage` is 0..6 on `game_sessions` and `participant_state`
+(`ck_session_current_stage`, `ck_state_current_stage`); `stage_no` is 1..5 on `stage_progress`,
+`model_versions`, `training_jobs`, `attempts`, `purchases` and `best_stage_scores`
+(`ck_<table>_stage_no`); `ck_session_stage_matches_status` allows LOBBY with stage 0, ACTIVE with
+stage 1 to 5, FINISHED with stage 2 to 6 and CANCELLED with any stage. The join creates one
+`stage_progress` row per level of the world. `V3` also deletes the sessions and the
+`world_modules` row of `robotics` 1.0.0, whose finished sessions all stored stage 3.
 
 Side effects in the same transaction: `START` sets `started_at`; `PAUSE` sets `pause_started_at`
 and `pause_message`; `RESUME`, and `FINISH` or `CANCEL` from a paused state, add the running pause
@@ -2145,14 +2174,15 @@ are always allowed, also while paused and after the finish.
 
 | From | Event | To |
 |---|---|---|
-| `LOCKED` | the session reaches this stage (`START` for stage 1, `UNLOCK` for stage 2), or the participant joins while the session is at this stage | `OPEN` |
+| `LOCKED` | the session reaches this stage (`START` for stage 1, `UNLOCK` for every later stage), or the participant joins while the session is at this stage | `OPEN` |
 | `LOCKED` | the participant joins while the session is already past this stage | `CLOSED` |
 | `OPEN` | `completeStage`, or the last allowed attempt of the stage is settled | `WAITING` |
 | `OPEN`, `WAITING` | the next stage is unlocked, or the session is finished or cancelled | `CLOSED` |
 
 Participant status (`participants.status`): `JOINED` and `READY` alternate in the lobby (`setReady`);
 `START`, joining an ACTIVE session, and `UNLOCK` give `PLAYING`; a stage becoming `WAITING` gives
-`WAITING`; `FINISH` and `CANCEL` give `FINISHED`. Presence (`connected`) is independent of the status.
+`WAITING`; `FINISH` and `CANCEL` give `FINISHED` and set the participant's stage to the closed stage
+plus one. Presence (`connected`) is independent of the status.
 
 ### d.4 Scored attempt (`attempts.status`)
 
@@ -2359,7 +2389,7 @@ export interface ConnectionContextValue {
 // ---- WorldContext (feature/05-ui-kit) --------------------------------------------------------
 export interface WorldContextValue {
   world: WorldViewDto | null;
-  /** Level of a stage, or null outside stages 1 and 2. */
+  /** Level of a stage, or null when the world has no level of that number. */
   level: (stageNo: number) => WorldLevelViewDto | null;
   observationTitle: (key: string) => string;
   actionTitle: (key: string) => string;
@@ -2507,7 +2537,7 @@ only render them. Every command hook builds its request with `newCommandId()` an
 | `/player/join` (`?code=`) | `JoinPage` | 13 | `JoinForm`, `RobotCustomizer`, warning not to enter a real name, recovery code after joining |
 | `/player/recover` | `RecoverPage` | 13 | session code and recovery code form |
 | `/player/play` | `PlayPage` | 13 | one shell that renders by `usePlayerScreen()`: `LobbyView`, `ArchitectView`, `TrainerView`, `WaitingView`, `FinalView`; `PausedOverlay` on top while paused; tabs Map / Brain / History |
-| `/player/history` | `HistoryPage` | 13 | own attempts of both stages |
+| `/player/history` | `HistoryPage` | 13 | own attempts of every stage |
 | `/player/history/:attemptId` | `ReplayPage` | 13 | `AttemptReplayViewer` with the model revision and "show the math" |
 | `/admin/login` | `AdminLoginPage` | 14 | login form |
 | `/admin` | `AdminHomePage` | 14 | without a live session: `CreateSessionForm`; with one: `SessionControls`, `LessonTimer`, `ParticipantTable`, `AnalyticsPanel`, QR and screen link |

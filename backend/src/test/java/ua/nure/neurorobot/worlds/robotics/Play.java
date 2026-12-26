@@ -16,8 +16,7 @@ import ua.nure.neurorobot.worlds.sdk.StepResult;
  */
 final class Play {
 
-    static final long SEED_1 = 1001L;
-    static final long SEED_2 = 2002L;
+    private static final RoboticsWorld MANIFEST_WORLD = new RoboticsWorld();
 
     private Play() {}
 
@@ -47,7 +46,7 @@ final class Play {
     }
 
     static long challengeSeed(int stage) {
-        return stage == 1 ? SEED_1 : SEED_2;
+        return MANIFEST_WORLD.manifest().levels().get(stage - 1).challengeSeed();
     }
 
     /** Plays the path from the initial state of the given seed and mode. */

@@ -50,7 +50,7 @@ public record WorldViewDto(
         @NotNull @Size(min = 2, max = 8)
         List<@Valid ActionKeyDto> actions,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Size(min = 2, max = 2)
+        @NotNull @Size(min = 2, max = 5)
         List<@Valid WorldLevelViewDto> levels,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @Valid

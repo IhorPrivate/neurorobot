@@ -42,7 +42,7 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info()
                         .title("NeuroRobot API")
-                        .version("1.0.0")
+                        .version("1.1.0")
                         .description("REST API of the NeuroRobot backend. The frozen contract is docs/contracts/openapi.yaml; "
                                 + "realtime events are described in docs/contracts/events.md.")
                         .license(new License().name("MIT").identifier("MIT")))

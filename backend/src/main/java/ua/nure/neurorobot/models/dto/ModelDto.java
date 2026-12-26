@@ -38,7 +38,7 @@ public record ModelDto(
         @Schema(description = "For ROLLBACK - the version whose content was restored.", requiredMode = Schema.RequiredMode.REQUIRED, nullable = true)
         UUID sourceModelId,
         @Schema(description = "Stage at which the version was created.", requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Min(1L) @Max(2L)
+        @NotNull @Min(1L) @Max(5L)
         Integer stageNo,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull

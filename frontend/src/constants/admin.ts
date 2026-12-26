@@ -14,6 +14,8 @@ export const TIMER_TICK_MS = 1000;
 export const LESSON_WARNING_MS = 180_000;
 /** Lesson length the phase minutes of spec 4 refer to. */
 export const LESSON_BASE_MS = 1_800_000;
+/** Levels the 30-minute plan of the specification covers; above it the timer shows no total. */
+export const LESSON_PLAN_LEVELS = 2;
 /** Longest pause message. */
 export const PAUSE_MESSAGE_MAX = 200;
 

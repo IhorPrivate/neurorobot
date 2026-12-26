@@ -25,7 +25,7 @@ export const LOCK: TextShape<typeof uk.LOCK> = D.LOCK;
 /** What a model version came from. */
 export const MODEL_ORIGIN_TEXTS: Record<ModelOrigin, string> = D.MODEL_ORIGIN_TEXTS;
 
-/** Names of the two levels. */
+/** Names of the levels. */
 export const STAGE_TITLES: TextShape<typeof uk.STAGE_TITLES> = D.STAGE_TITLES;
 
 /** Name of the game currency. */

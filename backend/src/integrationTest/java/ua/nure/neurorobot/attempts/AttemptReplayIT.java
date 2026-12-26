@@ -41,7 +41,7 @@ class AttemptReplayIT extends AttemptItSupport {
         assertThat(replay.path("model").path("id").asString()).isEqualTo(modelOf.get(pupil.id()).toString());
         assertThat(replay.path("model").path("sha256").asString()).isEqualTo(ReferenceModels.ref().hash());
         assertThat(replay.path("worldKey").asString()).isEqualTo("robotics");
-        assertThat(replay.path("worldVersion").asString()).isEqualTo("1.0.0");
+        assertThat(replay.path("worldVersion").asString()).isEqualTo("1.1.0");
         assertThat(replay.path("environmentSeed").asLong()).isEqualTo(seed);
         assertThat(replay.path("environmentDigest").asString()).isEqualTo(world.environmentDigest(seed, 1));
         assertThat(replay.path("tickIntervalMs").asInt()).isEqualTo(400);

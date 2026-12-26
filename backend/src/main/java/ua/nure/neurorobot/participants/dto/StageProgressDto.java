@@ -20,7 +20,7 @@ import ua.nure.neurorobot.sessions.dto.StageStatus;
 @Schema(description = "Schema `StageProgressDto` of the REST contract.")
 public record StageProgressDto(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotNull @Min(1L) @Max(2L)
+        @NotNull @Min(1L) @Max(5L)
         Integer stageNo,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull

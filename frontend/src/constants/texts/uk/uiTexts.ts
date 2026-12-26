@@ -24,6 +24,12 @@ export const UI_TEXTS = {
     GOAL: 'Фініш',
     START: 'Старт',
     MAP_INVALID: 'Карта недоступна',
+    GOAL_ZONE: 'Зона датчиків фінішу',
+    MAPS: 'Карти рівня',
+    SCORED_MAP: 'Залікова',
+    /** `Навчальна {n}`. */
+    PRACTICE_MAP: (n: number): string => `Навчальна ${String(n)}`,
+    PRACTICE_NOTE: 'Робот навчається на цій карті. Заліковий запуск — на заліковій карті.',
   },
   REPLAY: {
     /** Accessible name of the replay controls group. */

@@ -20,7 +20,7 @@ class AdminDashboardIT extends SessionItSupport {
     // red when: the world is the summary (no observations or actions), the planned time is not the lesson budget, the
     // participant list or analytics are not empty, or the leaderboard is not the empty preliminary table of version 0
     @Test
-    void I13_dashboard_ofAFreshSession_worldViewTimerAndEmptyTables() throws Exception {
+    void I13_I09_dashboard_ofAFreshSession_worldViewTimerAndEmptyTables() throws Exception {
         Created session = newSession();
 
         Json dashboard = ok(adminGet(dashboardPath(session.id())));
@@ -42,6 +42,9 @@ class AdminDashboardIT extends SessionItSupport {
                 "otherMistakesTotal", "trainingJobsCompleted"}) {
             assertThat(analytics.get(counter).number()).as(counter).isZero();
         }
+        // I09, red when: stageSuccessCounts is not on the wire (@JsonIgnore) or a fresh session counts a success
+        assertThat(analytics.get("stageSuccessCounts").items()).hasSizeBetween(2, 5)
+                .allSatisfy(count -> assertThat(count.number()).isZero());
         for (String strategy : new String[] {"EXPLORER", "CAUTIOUS", "REWARD_SEEKER"}) {
             assertThat(analytics.get("strategyCounts").get(strategy).number()).as(strategy).isZero();
         }

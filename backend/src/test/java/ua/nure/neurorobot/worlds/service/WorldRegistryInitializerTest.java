@@ -59,7 +59,7 @@ class WorldRegistryInitializerTest {
         RecordingRegistry recording = new RecordingRegistry();
         WorldAdapter second = WorldTestSupport.variant("alpha-world", "1.0.0", "Alpha");
         new WorldRegistryInitializer(List.of(new RoboticsWorld(), second), recording).afterSingletonsInstantiated();
-        assertThat(recording.registered).containsExactly("alpha-world@1.0.0", "robotics@1.0.0");
+        assertThat(recording.registered).containsExactly("alpha-world@1.0.0", "robotics@1.1.0");
 
         WorldAdapter twin = new RoboticsWorld();
         WorldAdapter twin2 = new RoboticsWorld();
@@ -67,7 +67,7 @@ class WorldRegistryInitializerTest {
         assertThatThrownBy(() -> new WorldRegistryInitializer(List.of(twin, twin2), realRegistry).afterSingletonsInstantiated())
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("robotics")
-                .hasMessageContaining("1.0.0");
+                .hasMessageContaining("1.1.0");
 
         WorldAdapter invalid = WorldTestSupport.variant("Bad Key", "1.0.0", "Invalid");
         assertThatThrownBy(() -> new WorldRegistryInitializer(List.of(invalid), realRegistryOver()).afterSingletonsInstantiated())

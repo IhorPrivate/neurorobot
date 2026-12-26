@@ -84,8 +84,8 @@ export const MODEL_ORIGIN_TEXTS: Record<ModelOrigin, string> = {
   UPGRADE: 'New sensor',
 };
 
-/** Names of the two levels. */
-export const STAGE_TITLES = { 1: 'Architect', 2: 'Trainer' } as const;
+/** Names of the levels. */
+export const STAGE_TITLES = { 1: 'Architect', 2: 'Trainer', 3: 'Navigator', 4: 'Pathfinder', 5: 'Traveller' } as const;
 
 /** Name of the game currency. */
 export const CURRENCY = 'Development points';
@@ -157,6 +157,12 @@ export const SHELL_TEXTS = {
   },
   TABS: { LABEL: 'Game sections' },
   HISTORY: { LINK: 'All attempts' },
+  /** One idea of each new level, shown above the map. */
+  LEVEL_HINTS: {
+    3: 'This is a new map: a brain trained on the old one will make mistakes here. Train it again; a sensor may help.',
+    4: 'The finish sensors work only in the highlighted zone. Elsewhere they read 0. Teach the robot what to do then.',
+    5: 'The robot trains on two practice maps and makes its scored run on a third. Memorising one route will not help.',
+  },
   STAGE_COMPLETE: {
     ASK: 'Finish the level',
     CONFIRM: 'Yes, finish',

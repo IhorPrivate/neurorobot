@@ -7,7 +7,7 @@ type Texts = Readonly<Record<string, WorldTexts>>;
 
 /** The level name of a stage in a world's overrides, or the server's name when there is none. */
 function levelName(texts: WorldTexts, stageNo: number, serverName: string): string {
-  return stageNo === 1 || stageNo === 2 ? texts.levels[stageNo] : serverName;
+  return texts.levels[stageNo] ?? serverName;
 }
 
 /**

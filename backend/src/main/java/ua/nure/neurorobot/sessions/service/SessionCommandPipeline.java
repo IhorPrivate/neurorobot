@@ -36,6 +36,7 @@ import ua.nure.neurorobot.sessions.model.GameSession;
 import ua.nure.neurorobot.sessions.model.SessionControlEvent;
 import ua.nure.neurorobot.sessions.repository.GameSessionRepository;
 import ua.nure.neurorobot.sessions.repository.SessionControlEventRepository;
+import ua.nure.neurorobot.worlds.service.WorldConfigService;
 
 /**
  * The admin command pipeline of architecture section b.3, in one transaction: lock, replay, version check,
@@ -73,6 +74,7 @@ public class SessionCommandPipeline {
     private final ObjectMapper json;
     private final ApplicationEventPublisher events;
     private final RealtimePublisher realtime;
+    private final WorldConfigService worlds;
 
     /**
      * @param sessions      session rows
@@ -83,10 +85,12 @@ public class SessionCommandPipeline {
      * @param json          JSON mapper of the application
      * @param events        in-transaction domain events
      * @param realtime      after-commit messages and socket disconnects
+     * @param worlds        number of levels of the session's world
      */
     public SessionCommandPipeline(GameSessionRepository sessions, SessionControlEventRepository controlEvents,
                                   SessionStateMachine machine, SessionMapper mapper, SessionClock clock,
-                                  ObjectMapper json, ApplicationEventPublisher events, RealtimePublisher realtime) {
+                                  ObjectMapper json, ApplicationEventPublisher events, RealtimePublisher realtime,
+                                  WorldConfigService worlds) {
         this.sessions = sessions;
         this.controlEvents = controlEvents;
         this.machine = machine;
@@ -95,6 +99,7 @@ public class SessionCommandPipeline {
         this.json = json;
         this.events = events;
         this.realtime = realtime;
+        this.worlds = worlds;
     }
 
     /**
@@ -102,7 +107,8 @@ public class SessionCommandPipeline {
      *
      * @param c the command
      * @return the session after the command, replayed or fresh
-     * @throws ApiException SESSION_NOT_FOUND, FORBIDDEN, COMMAND_ID_REUSED, STATE_VERSION_CONFLICT, ILLEGAL_TRANSITION
+     * @throws ApiException SESSION_NOT_FOUND, FORBIDDEN, COMMAND_ID_REUSED, STATE_VERSION_CONFLICT, ILLEGAL_TRANSITION,
+     *                      WORLD_NOT_FOUND
      */
     @Transactional
     public SessionCommandOutcome execute(AdminCommand c) {
@@ -123,8 +129,13 @@ public class SessionCommandPipeline {
         if (c.expectedStateVersion() != s.getStateVersion()) {
             throw new ApiException(ProblemCode.STATE_VERSION_CONFLICT, "The session changed; reload it.", s.getStateVersion());
         }
-        if (c.command() == SessionCommand.UNLOCK && c.requestedStage() != s.getCurrentStage() + 1) {
-            throw new ApiException(ProblemCode.ILLEGAL_TRANSITION, "Only the next stage can be unlocked.");
+        if (c.command() == SessionCommand.UNLOCK) {
+            if (c.requestedStage() != s.getCurrentStage() + 1) {
+                throw new ApiException(ProblemCode.ILLEGAL_TRANSITION, "Only the next stage can be unlocked.");
+            }
+            if (c.requestedStage() > worlds.worldSummary(s.getWorldKey(), s.getWorldVersion()).levels().size()) {
+                throw new ApiException(ProblemCode.ILLEGAL_TRANSITION, "The last level of the world is already open.");
+            }
         }
         SessionState next = transition(s, c.command());
         Instant now = clock.now();

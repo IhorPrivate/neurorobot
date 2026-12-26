@@ -179,7 +179,8 @@ public class DefaultParticipantService implements ParticipantService {
         state.setStateVersion(0);
         state.setUpdatedAt(now);
         states.saveAndFlush(state);
-        for (int stageNo = 1; stageNo <= 2; stageNo++) {
+        int levels = worlds.worldSummary(snapshot.worldKey(), snapshot.worldVersion()).levels().size();
+        for (int stageNo = 1; stageNo <= levels; stageNo++) {
             stageRows.saveAndFlush(newStageRow(participantId, stageNo, session.stage(), now));
         }
 

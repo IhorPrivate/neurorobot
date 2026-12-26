@@ -35,7 +35,7 @@ class ScoresCrossModuleIT extends ScoresItSupport {
     }
 
     @Test
-    @DisplayName("I09 the player snapshot answers 200 with real scores; after the finish finalStanding equals the pupil's places in the frozen table")
+    @DisplayName("I09 B24 the player snapshot answers 200 with real scores; after the finish finalStanding equals the pupil's places in the frozen table")
     void playerSnapshot_realScores_finalStandingFromTheFrozenTable() throws Exception {
         // red when finalStanding is filled from the live table (it would not be null before the finish)
         Created session = newSession();
@@ -43,6 +43,7 @@ class ScoresCrossModuleIT extends ScoresItSupport {
         Pupil bo = join(session, "Bo");
         Pupil cy = join(session, "Cy");
         start(session);
+        unlock(session.id(), versionInDb(session.id()));
         Played annOne = win(ann, 1, 1, "90.000", "80.000", "85.000", 14);
         Played annTwo = win(ann, 2, 1, "70.000", "60.000", "65.000", 30);
         win(bo, 1, 1, "60.000", "50.000", "55.000", 20);
@@ -62,6 +63,7 @@ class ScoresCrossModuleIT extends ScoresItSupport {
         finish(session);
 
         JsonNode table = TREES.readTree(leaderboardAsScreen(session).body());
+        assertThat(byParticipant(table.path("overall"), ann.id(), "participantId").path("overallScore").asDouble()).isEqualTo(75.0);
         for (Pupil pupil : new Pupil[] {ann, bo, cy}) {
             JsonNode standing = scoresOf(pupil).path("finalStanding");
             JsonNode overall = byParticipant(table.path("overall"), pupil.id(), "participantId");
@@ -89,7 +91,7 @@ class ScoresCrossModuleIT extends ScoresItSupport {
     }
 
     @Test
-    @DisplayName("I10 the dashboard's leaderboard equals GET; its rows carry the stage scores and the overall score of the bests; stage1SuccessCount follows them")
+    @DisplayName("I10 B24 the dashboard's leaderboard equals GET; its rows carry the stage scores and the overall score of the bests; stage1SuccessCount follows them")
     void dashboard_followsTheBests() throws Exception {
         // red when the dashboard reads a fallback instead of the real scores (empty stage scores, zero overall score)
         Created session = newSession();
@@ -97,6 +99,7 @@ class ScoresCrossModuleIT extends ScoresItSupport {
         Pupil bo = join(session, "Bo");
         Pupil cy = join(session, "Cy");
         start(session);
+        unlock(session.id(), versionInDb(session.id()));
         Feed screen = screenFeed(session);
         win(ann, 1, 1, "90.000", "80.000", "85.000", 14);
         win(ann, 2, 1, "70.000", "60.000", "65.000", 30);
@@ -126,6 +129,13 @@ class ScoresCrossModuleIT extends ScoresItSupport {
         assertThat(cyRow.path("overallScore").asDouble()).isZero();
         assertThat(dashboard.path("analytics").path("stage1SuccessCount").asInt()).isEqualTo(2);
         assertThat(dashboard.path("analytics").path("stage2SuccessCount").asInt()).isEqualTo(1);
+        JsonNode counts = dashboard.path("analytics").path("stageSuccessCounts");
+        assertThat(counts.size()).isEqualTo(dashboard.path("world").path("levels").size());
+        assertThat(counts.get(0).asInt()).isEqualTo(2);
+        assertThat(counts.get(1).asInt()).isEqualTo(1);
+        for (int i = 2; i < counts.size(); i++) {
+            assertThat(counts.get(i).asInt()).as("level " + (i + 1)).isZero();
+        }
     }
 
     @Test
@@ -160,7 +170,7 @@ class ScoresCrossModuleIT extends ScoresItSupport {
             }
         }
         assertThat(scored).as("a screen frame with the score within 2 s of the settle").isNotNull();
-        assertThat(scored.path("overallScore").asDouble()).isEqualTo(50.0);
+        assertThat(scored.path("overallScore").asDouble()).isEqualTo(100.0);
         assertThat(scored.path("stageScores").get(0).path("combined").asDouble()).isEqualTo(100.0);
         JsonNode listed = TREES.readTree(playerGet(pupil, PLAYER + "/attempts?stage=1").body()).path("items");
         assertThat(byParticipant(listed, first, "id").path("best").asBoolean()).isTrue();

@@ -13,10 +13,10 @@ import ua.nure.neurorobot.worlds.sdk.WorldManifest;
 class RoboticsManifestTest {
 
     @Test
-    @DisplayName("T01 the adapter's manifest equals the JSON of contract section 17, read with a plain JsonMapper")
+    @DisplayName("W20 T01 the adapter's manifest equals the JSON of contract section 17, read with a plain JsonMapper")
     void manifest_equalsContractJson() throws IOException {
         WorldManifest expected;
-        try (InputStream json = getClass().getResourceAsStream("/worlds/robotics-1.0.0-manifest.json")) {
+        try (InputStream json = getClass().getResourceAsStream("/worlds/robotics-1.1.0-manifest.json")) {
             assertThat(json).isNotNull();
             expected = JsonMapper.builder().build().readValue(json, WorldManifest.class);
         }

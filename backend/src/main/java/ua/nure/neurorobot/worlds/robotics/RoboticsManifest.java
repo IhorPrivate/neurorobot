@@ -20,7 +20,7 @@ import ua.nure.neurorobot.worlds.sdk.UpgradeKind;
 import ua.nure.neurorobot.worlds.sdk.WorldManifest;
 import ua.nure.neurorobot.worlds.sdk.WorldType;
 
-/** The manifest of robotics 1.0.0, field by field as contract section 17 (English texts). */
+/** The manifest of robotics 1.1.0, field by field as contract section 17 (English texts). */
 final class RoboticsManifest {
 
     private static final List<String> BASE_KEYS = List.of("wall_ahead", "goal_ahead", "goal_left", "goal_right");
@@ -77,6 +77,13 @@ final class RoboticsManifest {
                 new ActionKey("MOVE_LEFT", "Left", "Turn left and go one cell."),
                 new ActionKey("MOVE_RIGHT", "Right", "Turn right and go one cell."));
         List<List<Integer>> architectures = List.of(List.of(), List.of(2), List.of(3));
+        List<String> laterUpgradeKeys = List.of(
+                "train.starter",
+                "train.small",
+                "train.medium",
+                "train.large",
+                "sensor.hazard_ahead",
+                "sensor.bonus_side");
         List<LevelDefinition> levels = List.of(
                 new LevelDefinition(
                         1,
@@ -111,7 +118,55 @@ final class RoboticsManifest {
                                 TrainingStrategy.EXPLORER,
                                 TrainingStrategy.CAUTIOUS,
                                 TrainingStrategy.REWARD_SEEKER),
-                        2002L));
+                        2002L),
+                new LevelDefinition(
+                        3,
+                        "Navigator",
+                        3,
+                        60,
+                        300,
+                        BASE_KEYS,
+                        architectures,
+                        List.of(),
+                        List.of("w:*:*:*", "b:*:*"),
+                        laterUpgradeKeys,
+                        List.of(
+                                TrainingStrategy.EXPLORER,
+                                TrainingStrategy.CAUTIOUS,
+                                TrainingStrategy.REWARD_SEEKER),
+                        3003L),
+                new LevelDefinition(
+                        4,
+                        "Pathfinder",
+                        3,
+                        70,
+                        300,
+                        BASE_KEYS,
+                        architectures,
+                        List.of(),
+                        List.of("w:*:*:*", "b:*:*"),
+                        laterUpgradeKeys,
+                        List.of(
+                                TrainingStrategy.EXPLORER,
+                                TrainingStrategy.CAUTIOUS,
+                                TrainingStrategy.REWARD_SEEKER),
+                        4004L),
+                new LevelDefinition(
+                        5,
+                        "Traveller",
+                        3,
+                        60,
+                        300,
+                        BASE_KEYS,
+                        architectures,
+                        List.of(),
+                        List.of("w:*:*:*", "b:*:*"),
+                        laterUpgradeKeys,
+                        List.of(
+                                TrainingStrategy.EXPLORER,
+                                TrainingStrategy.CAUTIOUS,
+                                TrainingStrategy.REWARD_SEEKER),
+                        5005L));
         RewardPolicy rewardPolicy = new RewardPolicy(List.of(
                 new OutcomeRule("GOAL", OutcomeCategory.GOAL, 1.0),
                 new OutcomeRule("STEP", OutcomeCategory.NEUTRAL, -0.02),
@@ -169,12 +224,22 @@ final class RoboticsManifest {
                         null,
                         3),
                 new UpgradeDefinition(
+                        "train.starter",
+                        UpgradeKind.TRAINING_PACK,
+                        "Starter training",
+                        "60 free training episodes, once per level." + notGuaranteed,
+                        0,
+                        List.of(3, 4, 5),
+                        60,
+                        null,
+                        1),
+                new UpgradeDefinition(
                         "train.small",
                         UpgradeKind.TRAINING_PACK,
                         "Short training",
                         "30 training episodes." + notGuaranteed,
                         30,
-                        List.of(2),
+                        List.of(2, 3, 4, 5),
                         30,
                         null,
                         null),
@@ -184,7 +249,7 @@ final class RoboticsManifest {
                         "Training",
                         "60 training episodes." + notGuaranteed,
                         50,
-                        List.of(2),
+                        List.of(2, 3, 4, 5),
                         60,
                         null,
                         null),
@@ -194,7 +259,7 @@ final class RoboticsManifest {
                         "Long training",
                         "120 training episodes." + notGuaranteed,
                         80,
-                        List.of(2),
+                        List.of(2, 3, 4, 5),
                         120,
                         null,
                         null),
@@ -204,7 +269,7 @@ final class RoboticsManifest {
                         "Danger sensor",
                         "A new input: is there a danger zone ahead." + weightsStart,
                         40,
-                        List.of(2),
+                        List.of(2, 3, 4, 5),
                         null,
                         "hazard_ahead",
                         1),
@@ -214,7 +279,7 @@ final class RoboticsManifest {
                         "Bonus sensor",
                         "A new input: is there a bonus in the cell to the left or right." + weightsStart,
                         30,
-                        List.of(2),
+                        List.of(2, 3, 4, 5),
                         null,
                         "bonus_side",
                         1));
@@ -223,11 +288,16 @@ final class RoboticsManifest {
                         + " themselves.",
                 "Pause before level 2: show one pupil's weights and a decision with 'show the math'.",
                 "Level 2: a robot without the danger sensor cannot learn to avoid danger zones. Why?",
+                "Level 3: a brain trained for one map fails on another. Retrain it and give it the sensor it needs.",
+                "Level 4: far from the finish the goal sensors are silent. What does the robot do when it senses"
+                        + " nothing? Its biases decide.",
+                "Level 5: the robot trains on two practice maps and is scored on a third. Training data against a"
+                        + " test: memorising a route does not help.",
                 "Three kinds of numbers: training reward teaches the robot, coins buy training, rating points"
                         + " decide the table.");
         return new WorldManifest(
                 "robotics",
-                "1.0.0",
+                "1.1.0",
                 "Robotics",
                 "A robot finds its way across a map to the finish, avoiding walls and danger zones.",
                 WorldType.GRID_NAVIGATION,

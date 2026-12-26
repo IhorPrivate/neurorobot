@@ -84,7 +84,7 @@ class SessionExpiryIT extends SessionItSupport {
             code.append(SessionCodeGenerator.ALPHABET.charAt(RANDOM.nextInt(SessionCodeGenerator.ALPHABET.length())));
         }
         jdbc.update("INSERT INTO game_sessions (id, code, admin_id, world_key, world_version, session_seed, screen_token_hash, "
-                        + "create_command_id, expires_at) VALUES (?, ?, ?, 'robotics', '1.0.0', 1, ?, ?, now() + interval '4 hours')",
+                        + "create_command_id, expires_at) VALUES (?, ?, ?, 'robotics', '1.1.0', 1, ?, ?, now() + interval '4 hours')",
                 UUID.randomUUID(), code.toString(), adminId, sha256(UUID.randomUUID().toString()), UUID.randomUUID());
     }
 

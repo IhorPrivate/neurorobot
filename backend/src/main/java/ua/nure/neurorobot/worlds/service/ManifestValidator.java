@@ -32,6 +32,8 @@ final class ManifestValidator {
     private static final Pattern SELECTOR = Pattern.compile("^(w:(\\d+|\\*):(\\d+|\\*):(\\d+|\\*)|b:(\\d+|\\*):(\\d+|\\*))$");
     private static final long MAX_SEED = 9_007_199_254_740_991L;
     private static final double SUM_TOLERANCE = 1e-9;
+    private static final int MIN_LEVELS = 2;
+    private static final int MAX_LEVELS = 5;
     private static final int MAX_UPGRADES = 32;
     private static final int MAX_PRICE = 100_000;
     private static final int MAX_PURCHASES_PER_STAGE = 100;
@@ -235,8 +237,8 @@ final class ManifestValidator {
 
     private void levels(List<LevelDefinition> list, Map<String, ObservationKey> observations,
             Map<String, UpgradeDefinition> upgrades, Set<TrainingStrategy> profiled) {
-        if (list == null || list.size() != 2) {
-            violations.add("levels must hold exactly 2 entries");
+        if (list == null || list.size() < MIN_LEVELS || list.size() > MAX_LEVELS) {
+            violations.add("levels must hold " + MIN_LEVELS + ".." + MAX_LEVELS + " entries");
             return;
         }
         for (int i = 0; i < list.size(); i++) {
